@@ -1,0 +1,181 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api from '../api.js';
+import { IconEye, IconEyeOff, IconPlay, IconMail, IconCheckCircle, IconClock } from '../components/Icons.jsx';
+import { Alert, useToast } from '../components/Toast.jsx';
+import WaveGrid from '../components/WaveGrid.jsx';
+
+export default function Login({ onLogin }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const toast = useToast();
+
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      const { data } = await api.post('/auth/login', { email: email.trim(), password });
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data.user));
+      onLogin?.(data.user);
+      toast?.success(`Welcome back, ${data.user.name}.`);
+      navigate('/dashboard');
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Invalid email or password';
+      setError(msg);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="login-page">
+      <div className="login-side">
+        <WaveGrid color="rgba(125, 198, 247, 0.72)" spacing={28} amplitude={10} speed={0.0014} dotSize={1.7} />
+        <div className="login-side-eyebrow">
+          <span className="login-side-bar" />
+          <span>Eezylife Systems · Training Hub</span>
+        </div>
+
+        <div className="login-side-copy">
+          <h2>Internal video training, built for your team.</h2>
+          <p>
+            One clean hub for OneDrive and YouTube sessions, monthly deadlines, automated
+            email reminders, and team progress tracking.
+          </p>
+        </div>
+
+        <div className="login-showcase">
+          <div className="showcase-top">
+            <span className="showcase-win-dot" />
+            <span className="showcase-win-dot" />
+            <span className="showcase-win-dot" />
+            <span className="showcase-url">training.eezylife.in</span>
+          </div>
+          <div className="showcase-body">
+            <div className="showcase-video">
+              <div className="showcase-play">
+                <IconPlay size={18} />
+              </div>
+              <div className="showcase-video-meta">
+                <strong>Monthly Team Briefing</strong>
+                <span>OneDrive & YouTube · 10 pts</span>
+              </div>
+              <div className="showcase-progress">
+                <div className="showcase-progress-fill" />
+              </div>
+            </div>
+            <div className="showcase-pills">
+              <div className="showcase-item">
+                <IconClock size={14} />
+                <div>
+                  <strong>1st–15th</strong>
+                  <span>Monthly window</span>
+                </div>
+              </div>
+              <div className="showcase-item">
+                <IconMail size={14} />
+                <div>
+                  <strong>3-day alert</strong>
+                  <span>Email reminders</span>
+                </div>
+              </div>
+              <div className="showcase-item">
+                <IconCheckCircle size={14} />
+                <div>
+                  <strong>Live feed</strong>
+                  <span>Likes & Q&A</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="login-form-wrap">
+        <WaveGrid color="rgba(47, 134, 195, 0.42)" spacing={26} amplitude={8} speed={0.0011} dotSize={1.45} />
+        <form className="login-card" onSubmit={submit}>
+          <div className="login-card-brand">
+            <img src="/eezylife-logo.png" alt="Eezylife Systems" className="login-card-logo" />
+            <span className="login-card-eyebrow">
+              <span className="login-eyebrow-dot" />
+              <span>Training Hub</span>
+            </span>
+          </div>
+
+          <div className="login-card-divider" />
+
+          <div>
+            <h1>Sign in</h1>
+            <p className="subtitle">Use your registered work email and password to continue.</p>
+          </div>
+
+          <div className="field">
+            <label htmlFor="login-email">Work email</label>
+            <input
+              id="login-email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="name@company.in"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="login-password">Password</label>
+            <div className="pw-wrap">
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                placeholder="Enter password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                onKeyUp={e => setCapsLock(e.getModifierState?.('CapsLock') || false)}
+                onBlur={() => setCapsLock(false)}
+              />
+              <button
+                type="button"
+                className="pw-toggle"
+                onClick={() => setShowPassword(s => !s)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                title={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <IconEyeOff size={17} /> : <IconEye size={17} />}
+              </button>
+            </div>
+            {capsLock && (
+              <span style={{ color: 'var(--amber)', fontSize: 12, fontWeight: 500 }}>
+                Caps Lock is on.
+              </span>
+            )}
+          </div>
+
+          {error && (
+            <Alert type="error" onClose={() => setError('')}>
+              {error}
+            </Alert>
+          )}
+
+          <button type="submit" className="btn btn-brand login-submit" disabled={busy}>
+            {busy ? 'Signing in…' : 'Sign in'}
+          </button>
+
+          <div className="login-card-footer">
+            <span>Need help signing in? Contact your administrator.</span>
+            <span className="login-brand-foot">Eezylife Systems · Internal Learning Portal</span>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,29 @@
+import 'dotenv/config';            // must be first so env vars exist for all modules
+import express from 'express';
+import mongoose from 'mongoose';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import authRoutes from './routes/auth.js';
+import adminRoutes from './routes/admin.js';
+import trainingRoutes from './routes/trainings.js';
+import { startJobs } from './jobs/scheduler.js';
+
+const app = express();
+app.use(helmet());
+app.use(cors({ origin: process.env.CLIENT_URL }));
+app.use(express.json({ limit: '5mb' }));
+
+app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }), authRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/trainings', trainingRoutes);
+
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ message: 'Server error' });
+});
+
+await mongoose.connect(process.env.MONGO_URI);
+console.log('MongoDB connected');
+startJobs();
+app.listen(process.env.PORT || 5000, () => console.log('API running on port', process.env.PORT || 5000));
