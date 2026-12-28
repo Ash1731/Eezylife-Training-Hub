@@ -6,8 +6,21 @@ const userSchema = new mongoose.Schema({
   passwordHash: { type: String, required: true },
   role: { type: String, enum: ['admin', 'employee'], default: 'employee' },
   department: { type: String, default: '' },
+  designation: { type: String, default: '' },
+  manager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  managerName: { type: String, default: '', trim: true },
   assignedTopic: { type: String, default: '' },
   trainingDate: { type: Date },
+  managedAccounts: {
+    type: [
+      {
+        accountName: { type: String, default: '', trim: true },
+        name: { type: String, required: true, trim: true },
+        category: { type: String, enum: ['ecommerce', 'quickcommerce', 'other'], default: 'ecommerce' },
+      },
+    ],
+    default: [],
+  },
   tempPassword: { type: String, default: '' },
   welcomeEmailSentAt: { type: Date },
   active: { type: Boolean, default: true },

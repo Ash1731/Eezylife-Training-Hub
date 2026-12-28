@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import Training from '../models/Training.js';
 import Assignment from '../models/Assignment.js';
 import AuditLog from '../models/AuditLog.js';
+import Setting from '../models/Setting.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { parseVideoUrl } from '../utils/embedUrl.js';
 import { sendMail } from '../utils/mailer.js';
@@ -210,6 +211,96 @@ router.patch('/employees/:id/role', async (req, res) => {
     details: `${target.name} role changed to ${nextRole}`,
   });
   res.json({ ok: true, role: target.role, email: target.email });
+});
+
+// Toggle whether the Account Managers table is live/visible to all employees
+router.get('/account-managers/live', async (req, res) => {
+  const doc = await Setting.findOne({ key: 'account_managers_live' }).lean();
+  res.json({ isLive: !!doc?.value });
+});
+
+router.patch('/account-managers/live', async (req, res) => {
+  const isLive = !!req.body.isLive;
+  await Setting.findOneAndUpdate(
+    { key: 'account_managers_live' },
+    { value: isLive },
+    { upsert: true, new: true }
+  );
+  const actor = await User.findById(req.user.id).select('name email role').lean();
+  await logAudit({
+    req,
+    user: actor,
+    action: isLive ? 'ACCOUNTS_PUBLISHED_LIVE' : 'ACCOUNTS_HIDDEN',
+    category: 'employee',
+    targetType: 'Setting',
+    targetLabel: 'Account Managers',
+    details: isLive
+      ? 'Made Account Managers table visible to all employees (read-only)'
+      : 'Hid Account Managers table from employees',
+  });
+  res.json({ ok: true, isLive });
+});
+
+// Update an employee's managed Ecommerce / Quick Commerce accounts, designation, and reporting manager (TL)
+router.patch('/employees/:id/accounts', async (req, res) => {
+  const raw = Array.isArray(req.body.accounts) ? req.body.accounts : [];
+  const allowed = new Set(['ecommerce', 'quickcommerce', 'other']);
+  const seen = new Set();
+  const clean = [];
+  for (const item of raw) {
+    const accountName = String(item?.accountName || '').trim();
+    const name = String(item?.name || '').trim();
+    const category = allowed.has(item?.category) ? item.category : 'ecommerce';
+    if (!name) continue;
+    const key = `${accountName.toLowerCase()}:${category}:${name.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push({ accountName, name, category });
+  }
+
+  const update = { managedAccounts: clean };
+  if (req.body.designation !== undefined) {
+    update.designation = String(req.body.designation || '').trim();
+  }
+  if (req.body.managerName !== undefined) {
+    const rawMgrName = String(req.body.managerName || '').trim();
+    update.managerName = rawMgrName;
+    if (!rawMgrName) {
+      update.manager = null;
+    } else {
+      const escaped = rawMgrName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const matched = await User.findOne({
+        name: { $regex: new RegExp(`^${escaped}$`, 'i') },
+        _id: { $ne: req.params.id },
+      }).select('_id').lean();
+      update.manager = matched ? matched._id : null;
+    }
+  } else if (req.body.manager !== undefined) {
+    const mgrId = req.body.manager ? String(req.body.manager).trim() : '';
+    update.manager = mgrId && mgrId !== String(req.params.id) ? mgrId : null;
+  }
+
+  const target = await User.findByIdAndUpdate(req.params.id, update, { new: true }).select('-passwordHash');
+  if (!target) return res.status(404).json({ message: 'Employee not found' });
+
+  const actor = await User.findById(req.user.id).select('name email role').lean();
+  await logAudit({
+    req,
+    user: actor,
+    action: 'ACCOUNTS_UPDATED',
+    category: 'employee',
+    targetType: 'User',
+    targetLabel: target.email,
+    details: `Updated accounts/team for ${target.name} (${clean.length} channel${clean.length === 1 ? '' : 's'}${target.designation ? `, ${target.designation}` : ''})`,
+  });
+
+  res.json({
+    ok: true,
+    managedAccounts: target.managedAccounts,
+    designation: target.designation,
+    manager: target.manager,
+    managerName: target.managerName,
+  });
 });
 
 router.patch('/employees/:id/active', async (req, res) => {

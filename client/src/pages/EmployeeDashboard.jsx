@@ -4,6 +4,8 @@ import api from '../api.js';
 import Layout from '../components/Layout.jsx';
 import VideoCard from '../components/VideoCard.jsx';
 import Countdown from '../components/Countdown.jsx';
+import AccountManagers from './AccountManagers.jsx';
+import BrandMeetings from './BrandMeetings.jsx';
 import { Alert, useToast } from '../components/Toast.jsx';
 import {
   IconHome,
@@ -13,6 +15,8 @@ import {
   IconPlay,
   IconClock,
   IconGlobe,
+  IconBriefcase,
+  IconCalendar,
 } from '../components/Icons.jsx';
 
 function extractYtPreview(url = '') {
@@ -59,6 +63,7 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
   const [library, setLibrary] = useState([]);
   const [mine, setMine] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
+  const [acctData, setAcctData] = useState({ isLive: false, items: [] });
   const [loading, setLoading] = useState(true);
 
   const [form, setForm] = useState({
@@ -89,14 +94,16 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
   async function loadAll() {
     setLoading(true);
     try {
-      const [libRes, mineRes, boardRes] = await Promise.all([
+      const [libRes, mineRes, boardRes, acctRes] = await Promise.all([
         api.get('/trainings/library'),
         api.get('/trainings/mine'),
         api.get('/trainings/leaderboard'),
+        api.get('/trainings/account-managers'),
       ]);
       setLibrary(libRes.data);
       setMine(mineRes.data);
       setLeaderboard(boardRes.data);
+      setAcctData(acctRes.data || { isLive: false, items: [] });
     } finally {
       setLoading(false);
     }
@@ -111,6 +118,8 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
     { key: 'feed', label: 'All Videos Feed', icon: <IconGlobe /> },
     { key: 'mine', label: 'My Trainings', icon: <IconVideo /> },
     { key: 'submit', label: 'Submit Video', icon: <IconUpload /> },
+    ...(acctData.isLive ? [{ key: 'accounts', label: 'Account Managers', icon: <IconBriefcase /> }] : []),
+    { key: 'meetings', label: 'Brand Meetings', icon: <IconCalendar /> },
     { key: 'points', label: 'Leaderboard & Points', icon: <IconAward /> },
   ];
 
@@ -608,6 +617,11 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
           </div>
         </>
       )}
+
+      {section === 'accounts' && acctData.isLive && (
+        <AccountManagers employees={acctData.items} readOnly />
+      )}
+      {section === 'meetings' && <BrandMeetings user={user} isAdmin={false} />}
 
       {section === 'points' && (
         <>

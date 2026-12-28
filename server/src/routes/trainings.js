@@ -2,6 +2,7 @@ import { Router } from 'express';
 import Assignment from '../models/Assignment.js';
 import Training from '../models/Training.js';
 import User from '../models/User.js';
+import Setting from '../models/Setting.js';
 import { requireAuth } from '../middleware/auth.js';
 import { parseVideoUrl } from '../utils/embedUrl.js';
 import { logAudit } from '../utils/audit.js';
@@ -32,6 +33,21 @@ router.get('/mine', async (req, res) => {
         },
       }))
   );
+});
+
+// Read-only Account Managers directory (visible to employees only when Admin sets it Live)
+router.get('/account-managers', async (req, res) => {
+  const doc = await Setting.findOne({ key: 'account_managers_live' }).lean();
+  const isLive = !!doc?.value;
+  if (!isLive && req.user.role !== 'admin') {
+    return res.json({ isLive: false, items: [] });
+  }
+  const users = await User.find({ email: { $ne: 'your.name@yourcompany.com' } })
+    .select('name department designation manager managerName role managedAccounts')
+    .sort({ name: 1 })
+    .lean();
+
+  res.json({ isLive, items: users });
 });
 
 // Team leaderboard: active employees ranked by earned points and completions

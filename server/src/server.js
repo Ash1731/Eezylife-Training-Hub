@@ -7,16 +7,19 @@ import rateLimit from 'express-rate-limit';
 import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 import trainingRoutes from './routes/trainings.js';
+import meetingRoutes from './routes/meetings.js';
 import { startJobs } from './jobs/scheduler.js';
 
 const app = express();
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL }));
 app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: false }));
 
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }), authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/trainings', trainingRoutes);
+app.use('/api/meetings', meetingRoutes);
 
 app.use((err, req, res, next) => {
   console.error(err);

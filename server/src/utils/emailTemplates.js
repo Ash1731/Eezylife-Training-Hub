@@ -138,3 +138,66 @@ export function reminderEmail({ name, title, topic, scheduledAt, whenText, porta
     ctaUrl: portalUrl,
   });
 }
+
+export function meetingReminderEmail({ name, brandName, frequency, meetingDate, agenda, meetingLink, slotLabel, doneUrl, notDoneUrl, portalUrl }) {
+  const freqLabel = frequency === 'monthly' ? 'Monthly Review' : 'Weekly Sync';
+  const dateText = meetingDate ? new Date(meetingDate).toLocaleString() : 'Scheduled soon';
+  const reminderTag = slotLabel ? ` (${slotLabel})` : '';
+  const accent = frequency === 'monthly' ? '#6d28d9' : '#2f86c3';
+  const agendaHtml = agenda
+    ? `<div style="font-size:13px;color:#374151;margin-top:8px;"><strong>Agenda:</strong> ${agenda}</div>`
+    : '';
+  const joinHtml = meetingLink
+    ? `<div style="font-size:13px;margin-top:10px;"><a href="${meetingLink}" target="_blank" style="display:inline-block;padding:8px 14px;background:${accent};color:#ffffff;font-weight:600;text-decoration:none;border-radius:6px;">Join Client Meeting &rarr;</a></div>`
+    : '';
+  const emailResponseBtns = doneUrl && notDoneUrl
+    ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:14px 0 4px;">
+        <tr>
+          <td style="padding-right:10px;">
+            <a href="${doneUrl}" target="_blank" style="display:inline-block;padding:11px 20px;background:#059669;color:#ffffff;text-decoration:none;font-size:13.5px;font-weight:700;border-radius:6px;">
+              &#10003; Mark as Done
+            </a>
+          </td>
+          <td>
+            <a href="${notDoneUrl}" target="_blank" style="display:inline-block;padding:11px 20px;background:#dc2626;color:#ffffff;text-decoration:none;font-size:13.5px;font-weight:700;border-radius:6px;">
+              &#10005; Not Done (Add Reason)
+            </a>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  return baseLayout({
+    preheader: `Please connect with ${brandName} for your ${freqLabel}, and mark Done or Not Done with reason.`,
+    heading: `Client Meeting Reminder: ${brandName}${reminderTag}`,
+    bodyHtml: `
+      <p style="margin:0 0 12px;">Hi <strong>${name}</strong>,</p>
+      <p style="margin:0 0 14px;">This is a friendly reminder to <strong>connect with the client (${brandName}) and complete your ${freqLabel.toLowerCase()}</strong>.</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:14px 0;background:#f2f7fb;border:1px solid #cde2f3;border-left:4px solid ${accent};border-radius:8px;">
+        <tr>
+          <td style="padding:14px 16px;">
+            <div style="font-size:16px;font-weight:700;color:#0e2436;margin-bottom:4px;">${brandName}</div>
+            <div style="font-size:13px;color:#185c8c;">Meeting Type: <strong>${freqLabel}</strong></div>
+            <div style="font-size:13px;color:#185c8c;">Scheduled Date &amp; Time: <strong>${dateText}</strong></div>
+            ${agendaHtml}
+            ${joinHtml}
+          </td>
+        </tr>
+      </table>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #d97706;border-radius:8px;">
+        <tr>
+          <td style="padding:14px 16px;color:#78350f;font-size:13px;line-height:1.55;">
+            <div style="font-weight:700;font-size:13.5px;margin-bottom:6px;color:#92400e;">Respond Directly From This Email:</div>
+            <div style="margin-bottom:4px;">1. <strong>Connect with the client</strong> and conduct the meeting as scheduled.</div>
+            <div style="margin-bottom:4px;">2. Click <strong>Mark as Done</strong> if completed (optional note).</div>
+            <div>3. Click <strong>Not Done (Add Reason)</strong> if missed or pending (reason required).</div>
+            ${emailResponseBtns}
+          </td>
+        </tr>
+      </table>
+      <p style="margin:12px 0 0;color:#4b5563;font-size:13px;">Or open the portal below to view all your assigned brand meetings.</p>
+    `,
+    ctaLabel: 'Open Brand Meetings',
+    ctaUrl: portalUrl,
+  });
+}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api.js';
-import { IconSearch, IconLogout, IconEye, IconEyeOff } from './Icons.jsx';
+import { IconSearch, IconLogout, IconEye, IconEyeOff, IconMenu, IconX } from './Icons.jsx';
 import { initialsOf } from './VideoCard.jsx';
 import { Alert, useToast } from './Toast.jsx';
 import ProfileModal from './ProfileModal.jsx';
@@ -24,6 +24,7 @@ export default function Layout({
   const [pwError, setPwError] = useState('');
   const [pwSaving, setPwSaving] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const todayDay = new Date().getDate();
   const inWindow = todayDay >= 1 && todayDay <= 15;
@@ -108,6 +109,16 @@ export default function Layout({
     <>
       <header className="topbar">
         <div className="topbar-left">
+          {navItems.length > 0 && (
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open navigation menu"
+            >
+              <IconMenu size={20} />
+            </button>
+          )}
           <Link to="/dashboard" className="brand" aria-label="Eezylife Training Hub">
             <img src="/eezylife-logo.png" alt="Eezylife Systems" className="brand-logo" />
             <span className="brand-divider" />
@@ -163,19 +174,81 @@ export default function Layout({
         </div>
       </header>
 
+      {navItems.length > 0 && drawerOpen && (
+        <div
+          className="mobile-drawer-backdrop"
+          onMouseDown={e => { if (e.target === e.currentTarget) setDrawerOpen(false); }}
+        >
+          <aside className="mobile-drawer" aria-label="Mobile navigation">
+            <div className="mobile-drawer-head">
+              <div className="sidebar-workspace" style={{ margin: 0, flex: 1 }}>
+                <span className="sidebar-ws-avatar">{initialsOf(user?.name)}</span>
+                <div className="sidebar-ws-meta">
+                  <strong>{user?.name || 'Eezylife Member'}</strong>
+                  <span className="sidebar-ws-role">
+                    <span className="sidebar-ws-dot" />
+                    {user?.role === 'admin' ? 'Admin Workspace' : 'Employee Portal'}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="mobile-drawer-close"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Close navigation menu"
+              >
+                <IconX size={18} />
+              </button>
+            </div>
+            <div className="sidebar-label" style={{ padding: '12px 16px 6px' }}>Navigation</div>
+            <nav className="mobile-drawer-nav">
+              {navItems.map(item => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`nav-item${activeKey === item.key ? ' active' : ''}`}
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    if (onSelectNav) onSelectNav(item.key);
+                    else navigate(item.to || '/dashboard');
+                  }}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </nav>
+            <div className="sidebar-bottom" style={{ padding: 14 }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ width: '100%', justifyContent: 'center', background: 'rgba(255,255,255,0.08)', color: '#fff', borderColor: 'rgba(255,255,255,0.16)' }}
+                onClick={() => { setDrawerOpen(false); handleLogout(); }}
+              >
+                <IconLogout size={15} />
+                Sign out
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
       <div className="app-shell">
         {navItems.length > 0 && (
-          <aside className="sidebar">
+          <aside className="sidebar" aria-label="Primary navigation">
             <div className="sidebar-workspace">
-              <span className="sidebar-ws-dot" />
+              <span className="sidebar-ws-avatar">{initialsOf(user?.name)}</span>
               <div className="sidebar-ws-meta">
-                <strong>{user?.role === 'admin' ? 'Admin Workspace' : 'Employee Portal'}</strong>
-                <span>{user?.name || 'Eezylife Member'}</span>
+                <strong>{user?.name || 'Eezylife Member'}</strong>
+                <span className="sidebar-ws-role">
+                  <span className="sidebar-ws-dot" />
+                  {user?.role === 'admin' ? 'Admin Workspace' : 'Employee Portal'}
+                </span>
               </div>
             </div>
 
             <div className="sidebar-label">Navigation</div>
-            <div className="sidebar-nav-list">
+            <nav className="sidebar-nav-list">
               {navItems.map(item => (
                 <button
                   key={item.key}
@@ -187,7 +260,7 @@ export default function Layout({
                   <span>{item.label}</span>
                 </button>
               ))}
-            </div>
+            </nav>
           </aside>
         )}
 
@@ -206,46 +279,55 @@ export default function Layout({
                 </span>
               </div>
             )}
-            {navItems.length > 0 && (
-              <nav className="mobile-nav" aria-label="Section navigation">
-                {navItems.map(item => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={`chip${activeKey === item.key ? ' active' : ''}`}
-                    onClick={() => (onSelectNav ? onSelectNav(item.key) : navigate(item.to || '/dashboard'))}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </nav>
-            )}
             {children}
           </div>
-
-          <footer className="app-footer">
-            <div className="app-footer-inner">
-              <div className="app-footer-left">
-                <span className="app-footer-logo-pill">
-                  <img src="/eezylife-logo.png" alt="Eezylife Systems" className="footer-logo-sm" />
-                </span>
-                <span className="app-footer-title">Training Hub</span>
-                <span className="app-footer-tagline">We Strive For Your Growth</span>
-              </div>
-
-              <div className="app-footer-pill">
-                1st–15th Monthly Window · 3-Day Reminders
-              </div>
-
-              <div className="app-footer-right">
-                <Link to="/dashboard">Dashboard</Link>
-                <Link to="/feed">All Videos Feed</Link>
-                <span className="app-footer-copy">© {new Date().getFullYear()} Eezylife Systems</span>
-              </div>
-            </div>
-          </footer>
         </main>
       </div>
+
+      <footer className="app-footer-full">
+        <div className="aff-inner">
+          <div className="aff-brand-col">
+            <div className="aff-brand-row">
+              <span className="aff-logo-badge">
+                <img src="/eezylife-logo.png" alt="Eezylife Systems" className="aff-logo" />
+              </span>
+              <div>
+                <strong>Training Hub</strong>
+                <span>We Strive For Your Growth</span>
+              </div>
+            </div>
+            <p className="aff-desc">
+              Internal workspace for monthly employee trainings, account management, and weekly/monthly client brand meetings.
+            </p>
+          </div>
+
+          <div className="aff-col">
+            <div className="aff-col-title">Portal</div>
+            <nav className="aff-links" aria-label="Footer links">
+              <Link to="/dashboard">Dashboard</Link>
+              <Link to="/feed">All Videos Feed</Link>
+              <button type="button" onClick={() => setProfileOpen(true)}>My Profile</button>
+              <button type="button" className="aff-signout" onClick={handleLogout}>Sign out</button>
+            </nav>
+          </div>
+
+          <div className="aff-col">
+            <div className="aff-col-title">System Status</div>
+            <div className="aff-status-card">
+              <div className="aff-status-row">
+                <span className={`aff-dot ${inWindow ? 'is-open' : 'is-notice'}`} />
+                <span>Training window: <strong>1st–15th</strong></span>
+              </div>
+              <div className="aff-status-sub">Auto meeting reminders · 2× day-before (9 AM &amp; 6 PM)</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="aff-bottom">
+          <span>© {new Date().getFullYear()} Eezylife Systems · All rights reserved</span>
+          <span>Internal Learning &amp; Operations Portal</span>
+        </div>
+      </footer>
 
       {profileOpen && (
         <ProfileModal

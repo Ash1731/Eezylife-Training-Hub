@@ -1,0 +1,908 @@
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import api from '../api.js';
+import { useToast } from '../components/Toast.jsx';
+import { IconDownload, IconSearch, IconX, IconEdit } from '../components/Icons.jsx';
+
+const ECOM_PRESETS = ['Amazon', 'Flipkart', 'Meesho', 'Myntra', 'Ajio', 'Nykaa'];
+const QCOM_PRESETS = ['Blinkit', 'Zepto', 'Swiggy Instamart', 'BigBasket'];
+
+const CATEGORY_META = {
+  ecommerce: { label: 'Ecommerce', cls: 'acct-ecom' },
+  quickcommerce: { label: 'Quick Commerce', cls: 'acct-qcom' },
+  other: { label: 'Other', cls: 'acct-other' },
+};
+
+function getRoleTheme(designation = '') {
+  const d = String(designation || '').trim().toLowerCase();
+  if (!d) return { badge: 'role-badge-default', avatar: '', card: '', text: 'role-text-default' };
+  if (d.includes('trainee') || d.includes('intern')) {
+    return { badge: 'role-badge-trainee', avatar: 'role-avatar-trainee', card: 'role-card-trainee', text: 'role-text-trainee' };
+  }
+  if (d.includes('senior') || d.includes('sr.') || d.includes('sr ') || d.includes('lead') || d.includes('tl') || d.includes('manager')) {
+    return { badge: 'role-badge-senior', avatar: 'role-avatar-senior', card: 'role-card-senior', text: 'role-text-senior' };
+  }
+  if (d.includes('executive') || d.includes('excutive') || d.includes('exicutive') || d.includes('commerce')) {
+    return { badge: 'role-badge-exec', avatar: 'role-avatar-exec', card: 'role-card-exec', text: 'role-text-exec' };
+  }
+  return { badge: 'role-badge-default', avatar: '', card: '', text: 'role-text-default' };
+}
+
+function initials(name = '') {
+  return (name || 'U')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(p => p[0]?.toUpperCase() || '')
+    .join('');
+}
+
+function groupByBrand(list = []) {
+  const map = new Map();
+  list.forEach((a, idx) => {
+    const label = (a?.accountName || '').trim() || 'Untagged';
+    const key = (a?.accountName || '').trim().toLowerCase();
+    if (!map.has(key)) map.set(key, { key, label, items: [] });
+    map.get(key).items.push({ ...a, _idx: idx });
+  });
+  return Array.from(map.values());
+}
+
+export default function AccountManagers({ employees = [], onReload, readOnly = false }) {
+  const toast = useToast();
+  const [search, setSearch] = useState('');
+  const [catFilter, setCatFilter] = useState('all'); // all | ecommerce | quickcommerce | unassigned
+  const [viewMode, setViewMode] = useState('hierarchy'); // table | hierarchy
+  const [isLive, setIsLive] = useState(false);
+  const [liveBusy, setLiveBusy] = useState(false);
+
+  const [editing, setEditing] = useState(null);
+  const [draftAccounts, setDraftAccounts] = useState([]);
+  const [draftDesignation, setDraftDesignation] = useState('');
+  const [draftManagerName, setDraftManagerName] = useState('');
+  const [brandInput, setBrandInput] = useState('');
+  const [pickedEcom, setPickedEcom] = useState([]);
+  const [pickedQcom, setPickedQcom] = useState([]);
+  const [otherInput, setOtherInput] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (readOnly) return;
+    api.get('/admin/account-managers/live')
+      .then(({ data }) => setIsLive(!!data.isLive))
+      .catch(() => {});
+  }, [readOnly]);
+
+  useEffect(() => {
+    if (!editing) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = e => {
+      if (e.key === 'Escape' && !saving) setEditing(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [editing, saving]);
+
+  async function toggleLive() {
+    setLiveBusy(true);
+    try {
+      const next = !isLive;
+      const { data } = await api.patch('/admin/account-managers/live', { isLive: next });
+      setIsLive(!!data.isLive);
+      toast?.success(
+        data.isLive
+          ? 'Account Managers table is now LIVE for all employees (read-only).'
+          : 'Account Managers table is now hidden from employees.'
+      );
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not update visibility.');
+    } finally {
+      setLiveBusy(false);
+    }
+  }
+
+  const stats = useMemo(() => {
+    let brandCount = 0;
+    let ecomCount = 0;
+    let qcomCount = 0;
+    let unassigned = 0;
+    for (const emp of employees) {
+      const list = emp.managedAccounts || [];
+      if (list.length === 0) unassigned += 1;
+      brandCount += groupByBrand(list).length;
+      ecomCount += list.filter(a => a.category === 'ecommerce').length;
+      qcomCount += list.filter(a => a.category === 'quickcommerce').length;
+    }
+    return { managers: employees.length, brandCount, ecomCount, qcomCount, unassigned };
+  }, [employees]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return employees.filter(emp => {
+      const list = emp.managedAccounts || [];
+      if (catFilter === 'ecommerce' && !list.some(a => a.category === 'ecommerce')) return false;
+      if (catFilter === 'quickcommerce' && !list.some(a => a.category === 'quickcommerce')) return false;
+      if (catFilter === 'unassigned' && list.length > 0) return false;
+      if (!q) return true;
+      return (
+        emp.name?.toLowerCase().includes(q) ||
+        emp.department?.toLowerCase().includes(q) ||
+        list.some(a =>
+          a.name?.toLowerCase().includes(q) ||
+          a.accountName?.toLowerCase().includes(q)
+        )
+      );
+    });
+  }, [employees, search, catFilter]);
+
+  const empMap = useMemo(() => {
+    const m = new Map();
+    for (const e of employees) m.set(String(e._id), e);
+    return m;
+  }, [employees]);
+
+  const empNameMap = useMemo(() => {
+    const m = new Map();
+    for (const e of employees) {
+      if (e.name) m.set(e.name.trim().toLowerCase(), e);
+    }
+    return m;
+  }, [employees]);
+
+  function getManagerLabel(emp) {
+    if (emp.manager && empMap.has(String(emp.manager))) {
+      return empMap.get(String(emp.manager)).name;
+    }
+    return (emp.managerName || '').trim();
+  }
+
+  function resolveParentId(emp) {
+    const selfId = String(emp._id);
+    if (emp.manager) {
+      const mId = String(emp.manager);
+      if (mId !== selfId && empMap.has(mId)) return mId;
+    }
+    const nm = (emp.managerName || '').trim().toLowerCase();
+    if (nm && empNameMap.has(nm)) {
+      const foundId = String(empNameMap.get(nm)._id);
+      if (foundId !== selfId) return foundId;
+    }
+    return '';
+  }
+
+  const hierarchyRoots = useMemo(() => {
+    const allowedIds = new Set(filtered.map(e => String(e._id)));
+    const childrenMap = new Map();
+    for (const emp of employees) {
+      const pId = resolveParentId(emp);
+      if (!pId) continue;
+      if (!childrenMap.has(pId)) childrenMap.set(pId, []);
+      childrenMap.get(pId).push(emp);
+    }
+
+    const roots = [];
+    for (const emp of employees) {
+      const hasValidParent = !!resolveParentId(emp);
+      if (!hasValidParent) {
+        const directReports = childrenMap.get(String(emp._id)) || [];
+        const matchesSelf = allowedIds.has(String(emp._id));
+        const visibleReports = directReports.filter(r => allowedIds.has(String(r._id)));
+        if (matchesSelf || visibleReports.length > 0) {
+          roots.push({
+            leader: emp,
+            reports: visibleReports.length > 0 ? visibleReports : (matchesSelf ? directReports : []),
+            childrenMap,
+          });
+        }
+      }
+    }
+    return roots.sort((a, b) => b.reports.length - a.reports.length || a.leader.name.localeCompare(b.leader.name));
+  }, [employees, empMap, empNameMap, filtered]);
+
+  const groupedDraft = useMemo(() => groupByBrand(draftAccounts), [draftAccounts]);
+
+  function openManage(emp) {
+    if (readOnly) return;
+    const existing = (emp.managedAccounts || []).map(a => ({
+      accountName: a.accountName || '',
+      name: a.name,
+      category: a.category || 'ecommerce',
+    }));
+    setEditing(emp);
+    setDraftAccounts(existing);
+    setDraftDesignation(emp.designation || '');
+    setDraftManagerName(getManagerLabel(emp));
+    setBrandInput('');
+    setPickedEcom([]);
+    setPickedQcom([]);
+    setOtherInput('');
+  }
+
+  function togglePick(list, setList, value) {
+    setList(prev => (prev.includes(value) ? prev.filter(x => x !== value) : [...prev, value]));
+  }
+
+  function handleAddBrandAccount(e) {
+    e.preventDefault();
+    const brand = brandInput.trim();
+    if (!brand) {
+      toast?.warning('Please type an account / brand name first.');
+      return;
+    }
+
+    const toAdd = [
+      ...pickedEcom.map(name => ({ accountName: brand, name, category: 'ecommerce' })),
+      ...pickedQcom.map(name => ({ accountName: brand, name, category: 'quickcommerce' })),
+    ];
+    const otherClean = otherInput.trim();
+    if (otherClean) {
+      toAdd.push({ accountName: brand, name: otherClean, category: 'other' });
+    }
+
+    if (toAdd.length === 0) {
+      toast?.warning('Select at least one channel (Amazon, Flipkart, Blinkit, Zepto, etc.).');
+      return;
+    }
+
+    setDraftAccounts(prev => {
+      const next = [...prev];
+      for (const item of toAdd) {
+        const exists = next.some(
+          a =>
+            (a.accountName || '').toLowerCase() === item.accountName.toLowerCase() &&
+            a.category === item.category &&
+            a.name.toLowerCase() === item.name.toLowerCase()
+        );
+        if (!exists) next.push(item);
+      }
+      return next;
+    });
+
+    toast?.success(`Added "${brand}" (${toAdd.length} channel${toAdd.length === 1 ? '' : 's'}).`);
+    setBrandInput('');
+    setPickedEcom([]);
+    setPickedQcom([]);
+    setOtherInput('');
+  }
+
+  function removeDraftAccount(index) {
+    setDraftAccounts(list => list.filter((_, i) => i !== index));
+  }
+
+  function removeBrandGroup(brandKey) {
+    setDraftAccounts(list => list.filter(a => (a.accountName || '').trim().toLowerCase() !== brandKey));
+  }
+
+  function editBrandGroup(group) {
+    setBrandInput(group.label === 'Untagged' ? '' : group.label);
+    setPickedEcom(group.items.filter(a => a.category === 'ecommerce').map(a => a.name));
+    setPickedQcom(group.items.filter(a => a.category === 'quickcommerce').map(a => a.name));
+    const other = group.items.find(a => a.category === 'other');
+    setOtherInput(other?.name || '');
+    toast?.info(`Loaded "${group.label}" — toggle channels and click Update.`);
+  }
+
+  async function saveAccounts() {
+    if (!editing || readOnly) return;
+    setSaving(true);
+    try {
+      await api.patch(`/admin/employees/${editing._id}/accounts`, {
+        accounts: draftAccounts,
+        designation: draftDesignation,
+        managerName: draftManagerName,
+      });
+      toast?.success(`Saved accounts & team role for ${editing.name}.`);
+      setEditing(null);
+      await onReload?.();
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not save accounts.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function exportCsv() {
+    if (!filtered.length) {
+      toast?.warning('No account manager rows to export.');
+      return;
+    }
+    const esc = v => {
+      const s = String(v ?? '');
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const headers = ['Employee', 'Account Name', 'Ecommerce', 'Quick Commerce', 'Other'];
+    const rows = [];
+    for (const emp of filtered) {
+      const groups = groupByBrand(emp.managedAccounts || []);
+      if (groups.length === 0) {
+        rows.push([emp.name || '', '', '', '', '']);
+      } else {
+        for (const g of groups) {
+          rows.push([
+            emp.name || '',
+            g.label === 'Untagged' ? '' : g.label,
+            g.items.filter(a => a.category === 'ecommerce').map(a => a.name).join(' | '),
+            g.items.filter(a => a.category === 'quickcommerce').map(a => a.name).join(' | '),
+            g.items.filter(a => a.category === 'other').map(a => a.name).join(' | '),
+          ]);
+        }
+      }
+    }
+    const csv = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'account-managers.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast?.success('Downloaded account-managers.csv');
+  }
+
+  const pendingPickCount = pickedEcom.length + pickedQcom.length + (otherInput.trim() ? 1 : 0);
+
+  return (
+    <div style={{ display: 'grid', gap: 18 }}>
+      <div className="page-header" style={{ marginBottom: 0 }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1>Account Managers</h1>
+            {!readOnly && (
+              <span className={`badge ${isLive ? 'completed' : 'pending'}`}>
+                {isLive ? 'Live for all employees' : 'Hidden from employees'}
+              </span>
+            )}
+            {readOnly && <span className="badge info">Read only</span>}
+          </div>
+          <p className="page-subtitle">
+            {readOnly
+              ? 'View assigned brand accounts, Ecommerce, and Quick Commerce channels across the team.'
+              : 'Add multiple brand accounts under each employee and click Go Live to share read-only with all employees.'}
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {!readOnly && (
+            <button
+              type="button"
+              className={`btn btn-sm ${isLive ? 'btn-danger' : 'btn-live'}`}
+              onClick={toggleLive}
+              disabled={liveBusy}
+            >
+              <span className={`live-dot${isLive ? ' on' : ''}`} />
+              {liveBusy ? 'Updating…' : isLive ? 'Hide from employees' : 'Go Live for employees'}
+            </button>
+          )}
+          <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={filtered.length === 0}>
+            <IconDownload size={14} />
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      <div className="stat-grid" style={{ marginBottom: 0 }}>
+        <button type="button" className="stat-card stat-card-btn" onClick={() => setCatFilter('all')}>
+          <div className="stat-label">Registered Members</div>
+          <div className="stat-value">{stats.managers}</div>
+        </button>
+        <div className="stat-card">
+          <div className="stat-label">Brand Accounts</div>
+          <div className="stat-value" style={{ color: 'var(--navy)' }}>{stats.brandCount}</div>
+        </div>
+        <button type="button" className="stat-card stat-card-btn" onClick={() => setCatFilter('ecommerce')}>
+          <div className="stat-label">Ecommerce Channels</div>
+          <div className="stat-value" style={{ color: 'var(--brand)' }}>{stats.ecomCount}</div>
+        </button>
+        <button type="button" className="stat-card stat-card-btn" onClick={() => setCatFilter('quickcommerce')}>
+          <div className="stat-label">Quick Commerce</div>
+          <div className="stat-value" style={{ color: 'var(--green)' }}>{stats.qcomCount}</div>
+        </button>
+      </div>
+
+      <div className="emp-table-toolbar">
+        <div className="emp-search-box">
+          <IconSearch size={15} />
+          <input
+            type="search"
+            placeholder="Search employee, account name (e.g. Sujata), Amazon, Blinkit…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="view-toggle-group" role="tablist" aria-label="View mode">
+            <button
+              type="button"
+              className={`view-toggle-btn${viewMode === 'hierarchy' ? ' active' : ''}`}
+              onClick={() => setViewMode('hierarchy')}
+            >
+              Team Hierarchy
+            </button>
+            <button
+              type="button"
+              className={`view-toggle-btn${viewMode === 'table' ? ' active' : ''}`}
+              onClick={() => setViewMode('table')}
+            >
+              Table View
+            </button>
+          </div>
+          <div className="chip-row" style={{ marginBottom: 0 }}>
+            {[
+              { key: 'all', label: 'All' },
+              { key: 'ecommerce', label: 'Ecommerce' },
+              { key: 'quickcommerce', label: 'Quick Commerce' },
+              { key: 'unassigned', label: 'Unassigned' },
+            ].map(f => (
+              <button
+                key={f.key}
+                type="button"
+                className={`chip${catFilter === f.key ? ' active' : ''}`}
+                onClick={() => setCatFilter(f.key)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {viewMode === 'hierarchy' ? (
+        <div className="team-tree-list">
+          {hierarchyRoots.length === 0 ? (
+            <div className="empty-state">
+              <h3>No matching team members</h3>
+              <p>Try resetting your search or category filter.</p>
+            </div>
+          ) : (
+            hierarchyRoots.map(({ leader, reports, childrenMap }) => {
+              const leaderGroups = groupByBrand(leader.managedAccounts || []);
+              const leaderTheme = getRoleTheme(leader.designation);
+              return (
+                <div key={leader._id} className={`panel team-tree-card ${leaderTheme.card}`}>
+                  <div className="team-leader-row">
+                    <div className="emp-cell-user" style={{ flex: 1, minWidth: 200 }}>
+                      <span className={`emp-avatar ${leaderTheme.avatar || 'is-admin'}`} style={{ width: 40, height: 40, fontSize: 13 }}>
+                        {initials(leader.name)}
+                      </span>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: 15, color: 'var(--navy)' }}>{leader.name}</strong>
+                          {leader.designation && <span className={`badge ${leaderTheme.badge}`}>{leader.designation}</span>}
+                          {reports.length > 0 && (
+                            <span className="badge">{reports.length} member{reports.length === 1 ? '' : 's'} under</span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                          {leaderGroups.length} brand account{leaderGroups.length === 1 ? '' : 's'}
+                          {getManagerLabel(leader) ? ` · Reports to ${getManagerLabel(leader)}` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    {!readOnly && (
+                      <button type="button" className="btn btn-sm btn-brand" onClick={() => openManage(leader)}>
+                        <IconEdit size={13} />
+                        Manage
+                      </button>
+                    )}
+                  </div>
+
+                  {leaderGroups.length > 0 && (
+                    <div className="team-brand-strip">
+                      {leaderGroups.map(g => (
+                        <div key={g.key || 'untagged'} className="team-brand-chip-row">
+                          <span className={`badge ${g.label === 'Untagged' ? 'acct-other' : 'acct-name-pill'}`}>{g.label}</span>
+                          {g.items.map((a, i) => (
+                            <span key={`${a.name}-${i}`} className={`badge ${CATEGORY_META[a.category]?.cls || 'acct-other'}`}>
+                              {a.name}
+                            </span>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {reports.length > 0 && (
+                    <div className="team-children">
+                      {reports.map(member => {
+                        const mGroups = groupByBrand(member.managedAccounts || []);
+                        const subReports = childrenMap.get(String(member._id)) || [];
+                        const memberTheme = getRoleTheme(member.designation);
+                        return (
+                          <div key={member._id} className={`team-member-card ${memberTheme.card}`}>
+                            <div className="team-member-head">
+                              <div className="emp-cell-user" style={{ flex: 1, minWidth: 180 }}>
+                                <span className={`emp-avatar ${memberTheme.avatar}`}>{initials(member.name)}</span>
+                                <div>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                    <strong>{member.name}</strong>
+                                    {member.designation && <span className={`badge ${memberTheme.badge}`}>{member.designation}</span>}
+                                    {subReports.length > 0 && (
+                                      <span className="badge">{subReports.length} under</span>
+                                    )}
+                                  </div>
+                                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                    Reports to {leader.name}
+                                  </div>
+                                </div>
+                              </div>
+                              {!readOnly && (
+                                <button type="button" className="btn btn-sm" onClick={() => openManage(member)}>
+                                  <IconEdit size={12} />
+                                  Manage
+                                </button>
+                              )}
+                            </div>
+
+                            {mGroups.length > 0 ? (
+                              <div className="team-brand-strip" style={{ paddingLeft: 0, borderTop: '1px dashed var(--border)', paddingTop: 8 }}>
+                                {mGroups.map(g => (
+                                  <div key={g.key || 'untagged'} className="team-brand-chip-row">
+                                    <span className={`badge ${g.label === 'Untagged' ? 'acct-other' : 'acct-name-pill'}`}>{g.label}</span>
+                                    {g.items.map((a, i) => (
+                                      <span key={`${a.name}-${i}`} className={`badge ${CATEGORY_META[a.category]?.cls || 'acct-other'}`}>
+                                        {a.name}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="acct-none" style={{ fontSize: 12 }}>No accounts assigned yet</span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      ) : (
+      <div className="table-wrap">
+        <table className="acct-grouped-table">
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Account Name</th>
+              <th>Ecommerce</th>
+              <th>Quick Commerce</th>
+              <th>Other</th>
+              {!readOnly && <th>Actions</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={readOnly ? 5 : 6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 32 }}>
+                  No matching account managers found.
+                </td>
+              </tr>
+            ) : (
+              filtered.map(emp => {
+                const groups = groupByBrand(emp.managedAccounts || []);
+                const rowCount = Math.max(1, groups.length);
+                return (
+                  <Fragment key={emp._id}>
+                    {groups.length === 0 ? (
+                      <tr className="acct-group-start">
+                        <td className="acct-emp-cell">
+                          <div className="emp-cell-user">
+                            <span className={`emp-avatar ${getRoleTheme(emp.designation).avatar || (emp.role === 'admin' ? 'is-admin' : '')}`}>
+                              {initials(emp.name)}
+                            </span>
+                            <div>
+                              <strong>{emp.name}</strong>
+                              {emp.designation && (
+                                <div className={`role-text ${getRoleTheme(emp.designation).text}`} style={{ fontSize: 11.5, fontWeight: 600 }}>
+                                  {emp.designation}
+                                </div>
+                              )}
+                              {getManagerLabel(emp) && (
+                                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                                  ↳ Under {getManagerLabel(emp)}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td><span className="acct-none">—</span></td>
+                        <td><span className="acct-none">—</span></td>
+                        <td><span className="acct-none">—</span></td>
+                        <td><span className="acct-none">—</span></td>
+                        {!readOnly && (
+                          <td className="acct-action-cell">
+                            <button type="button" className="btn btn-sm btn-brand" onClick={() => openManage(emp)}>
+                              <IconEdit size={13} />
+                              Manage
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ) : (
+                      groups.map((g, gi) => {
+                        const ecom = g.items.filter(a => a.category === 'ecommerce');
+                        const qcom = g.items.filter(a => a.category === 'quickcommerce');
+                        const other = g.items.filter(a => a.category === 'other');
+                        return (
+                          <tr
+                            key={`${emp._id}-${g.key || 'untagged'}-${gi}`}
+                            className={gi === 0 ? 'acct-group-start' : 'acct-group-cont'}
+                          >
+                            {gi === 0 && (
+                              <td rowSpan={rowCount} className="acct-emp-cell">
+                                <div className="emp-cell-user">
+                                  <span className={`emp-avatar ${getRoleTheme(emp.designation).avatar || (emp.role === 'admin' ? 'is-admin' : '')}`}>
+                                    {initials(emp.name)}
+                                  </span>
+                                  <div>
+                                    <strong>{emp.name}</strong>
+                                    {emp.designation && (
+                                      <div className={getRoleTheme(emp.designation).text} style={{ fontSize: 11.5, fontWeight: 600 }}>
+                                        {emp.designation}
+                                      </div>
+                                    )}
+                                    {getManagerLabel(emp) && (
+                                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                                        ↳ Under {getManagerLabel(emp)}
+                                      </div>
+                                    )}
+                                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                      {groups.length} account{groups.length === 1 ? '' : 's'}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                            )}
+                            <td>
+                              <span className={`badge ${g.label === 'Untagged' ? 'acct-other' : 'acct-name-pill'}`}>
+                                {g.label}
+                              </span>
+                            </td>
+                            <td>
+                              {ecom.length === 0 ? (
+                                <span className="acct-none">—</span>
+                              ) : (
+                                <div className="acct-pill-list">
+                                  {ecom.map((a, i) => (
+                                    <span key={`${a.name}-${i}`} className="badge acct-ecom">{a.name}</span>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              {qcom.length === 0 ? (
+                                <span className="acct-none">—</span>
+                              ) : (
+                                <div className="acct-pill-list">
+                                  {qcom.map((a, i) => (
+                                    <span key={`${a.name}-${i}`} className="badge acct-qcom">{a.name}</span>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              {other.length === 0 ? (
+                                <span className="acct-none">—</span>
+                              ) : (
+                                <div className="acct-pill-list">
+                                  {other.map((a, i) => (
+                                    <span key={`${a.name}-${i}`} className="badge acct-other">{a.name}</span>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                            {!readOnly && gi === 0 && (
+                              <td rowSpan={rowCount} className="acct-action-cell">
+                                <button type="button" className="btn btn-sm btn-brand" onClick={() => openManage(emp)}>
+                                  <IconEdit size={13} />
+                                  Manage
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })
+                    )}
+                  </Fragment>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+      )}
+
+      {!readOnly && editing && (
+        <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !saving) setEditing(null); }}>
+          <div
+            className="modal-card modal-structured"
+            style={{ maxWidth: 590 }}
+            role="dialog"
+            aria-modal="true"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modal-head">
+              <div>
+                <h2>Manage Accounts · {editing.name}</h2>
+                <p className="page-subtitle">Each brand appears as its own row under {editing.name}.</p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setEditing(null)}
+                disabled={saving}
+                aria-label="Close modal"
+              >
+                <IconX size={16} />
+              </button>
+            </div>
+
+            <div className="modal-body" style={{ display: 'grid', gap: 16 }}>
+              <div className="form-row-2">
+                <div className="field">
+                  <label htmlFor="acct-designation">Designation / Role Title</label>
+                  <input
+                    id="acct-designation"
+                    type="text"
+                    placeholder="Type role (e.g. Senior TL, Trainee)"
+                    value={draftDesignation}
+                    onChange={e => setDraftDesignation(e.target.value)}
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="acct-manager">Reports to (TL / Manager)</label>
+                  <input
+                    id="acct-manager"
+                    type="text"
+                    placeholder="Type TL name (or leave blank)"
+                    value={draftManagerName}
+                    onChange={e => setDraftManagerName(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <form className="acct-builder-box" onSubmit={handleAddBrandAccount}>
+                <div className="field">
+                  <label htmlFor="acct-brand-name">1. Account / Brand Name</label>
+                  <input
+                    id="acct-brand-name"
+                    placeholder="e.g. Sujata, Shivaji, Prestige"
+                    value={brandInput}
+                    onChange={e => setBrandInput(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <div className="acct-preset-label" style={{ marginBottom: 6 }}>
+                    2. Select Ecommerce channels
+                  </div>
+                  <div className="acct-toggle-row">
+                    {ECOM_PRESETS.map(p => {
+                      const on = pickedEcom.includes(p);
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`acct-toggle-chip ecom${on ? ' selected' : ''}`}
+                          onClick={() => togglePick(pickedEcom, setPickedEcom, p)}
+                        >
+                          {on ? '✓ ' : '+ '}{p}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="acct-preset-label" style={{ marginBottom: 6 }}>
+                    Select Quick Commerce channels
+                  </div>
+                  <div className="acct-toggle-row">
+                    {QCOM_PRESETS.map(p => {
+                      const on = pickedQcom.includes(p);
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`acct-toggle-chip qcom${on ? ' selected' : ''}`}
+                          onClick={() => togglePick(pickedQcom, setPickedQcom, p)}
+                        >
+                          {on ? '✓ ' : '+ '}{p}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="acct-add-bottom">
+                  <input
+                    placeholder="Other channel (optional)"
+                    value={otherInput}
+                    onChange={e => setOtherInput(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    + Add account{pendingPickCount > 0 ? ` (${pendingPickCount})` : ''}
+                  </button>
+                </div>
+              </form>
+
+              <div className="acct-assigned-box">
+                <div className="acct-preset-label" style={{ marginBottom: 8 }}>
+                  Accounts under {editing.name} ({groupedDraft.length} row{groupedDraft.length === 1 ? '' : 's'})
+                </div>
+                {draftAccounts.length === 0 ? (
+                  <p className="page-subtitle">No accounts added yet. Use steps 1 & 2 above to add your first account.</p>
+                ) : (
+                  <div className="acct-group-list">
+                    {groupedDraft.map(group => (
+                      <div key={group.key || 'untagged'} className="acct-group-card">
+                        <div className="acct-group-head">
+                          <span className="badge acct-name-pill">{group.label}</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              style={{ padding: '2px 7px', fontSize: 11.5, color: 'var(--brand)' }}
+                              onClick={() => editBrandGroup(group)}
+                            >
+                              + Edit / add more
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm audit-del-btn"
+                              style={{ padding: '2px 6px', fontSize: 11.5 }}
+                              onClick={() => removeBrandGroup(group.key)}
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                        <div className="acct-pill-list">
+                          {group.items.map(a => (
+                            <span
+                              key={`${a.accountName}-${a.category}-${a.name}-${a._idx}`}
+                              className={`badge acct-pill-edit ${CATEGORY_META[a.category]?.cls || 'acct-other'}`}
+                            >
+                              {a.name}
+                              <span style={{ opacity: 0.65, fontSize: 10 }}>· {CATEGORY_META[a.category]?.label}</span>
+                              <button
+                                type="button"
+                                className="acct-pill-rm"
+                                onClick={() => removeDraftAccount(a._idx)}
+                                aria-label={`Remove ${a.name}`}
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="modal-foot confirm-actions">
+              <button type="button" className="btn" onClick={() => setEditing(null)} disabled={saving}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn-brand" onClick={saveAccounts} disabled={saving}>
+                {saving ? 'Saving…' : 'Save changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

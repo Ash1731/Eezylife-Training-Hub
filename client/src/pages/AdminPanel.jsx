@@ -7,6 +7,8 @@ import { Alert, useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import MonthPicker from '../components/MonthPicker.jsx';
 import AuditLogs from './AuditLogs.jsx';
+import AccountManagers from './AccountManagers.jsx';
+import BrandMeetings from './BrandMeetings.jsx';
 import {
   IconCheckSquare,
   IconUsers,
@@ -22,9 +24,12 @@ import {
   IconGlobe,
   IconX,
   IconSearch,
+  IconDownload,
+  IconBriefcase,
+  IconCalendar,
 } from '../components/Icons.jsx';
 
-const emptyQ = { question: '', options: '', answerIndex: 0 };
+const emptyQ = () => ({ question: '', options: ['', ''], answerIndex: 0 });
 
 function currentMonthValue() {
   const d = new Date();
@@ -60,6 +65,10 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
   const [empSearch, setEmpSearch] = useState('');
   const [empRoleFilter, setEmpRoleFilter] = useState('all');
   const [empStatusFilter, setEmpStatusFilter] = useState('all');
+  const [showAddEmp, setShowAddEmp] = useState(false);
+  const [libTopic, setLibTopic] = useState('All');
+  const [libProvider, setLibProvider] = useState('all');
+  const [libSort, setLibSort] = useState('newest');
 
   const [compliance, setCompliance] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -137,6 +146,8 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
   const navItems = [
     { key: 'compliance', label: 'Compliance & Status', icon: <IconCheckSquare /> },
     { key: 'employees', label: 'Employees', icon: <IconUsers /> },
+    { key: 'accounts', label: 'Account Managers', icon: <IconBriefcase /> },
+    { key: 'meetings', label: 'Brand Meetings', icon: <IconCalendar /> },
     { key: 'library', label: 'Video Library', icon: <IconVideo /> },
     { key: 'feed', label: 'All Videos Feed', icon: <IconGlobe /> },
     { key: 'create', label: 'Add Training', icon: <IconUpload /> },
@@ -166,15 +177,52 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     });
   }, [compliance, search, compStatusFilter]);
 
+  const libTopicCounts = useMemo(() => {
+    const map = { All: trainings.length };
+    for (const t of trainings) {
+      if (t.topic) map[t.topic] = (map[t.topic] || 0) + 1;
+    }
+    return map;
+  }, [trainings]);
+
+  const libTopics = useMemo(
+    () => Object.keys(libTopicCounts).sort((a, b) => (a === 'All' ? -1 : b === 'All' ? 1 : a.localeCompare(b))),
+    [libTopicCounts]
+  );
+
+  const libStats = useMemo(() => ({
+    total: trainings.length,
+    youtube: trainings.filter(t => t.provider === 'youtube').length,
+    onedrive: trainings.filter(t => t.provider === 'onedrive').length,
+    completed: trainings.reduce((sum, t) => sum + (t.stats?.completed || 0), 0),
+  }), [trainings]);
+
   const filteredTrainings = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return trainings;
-    return trainings.filter(t =>
-      t.title?.toLowerCase().includes(q) ||
-      t.topic?.toLowerCase().includes(q) ||
-      t.createdBy?.name?.toLowerCase().includes(q)
-    );
-  }, [trainings, search]);
+    const list = trainings.filter(t => {
+      if (libTopic !== 'All' && t.topic !== libTopic) return false;
+      if (libProvider !== 'all' && t.provider !== libProvider) return false;
+      if (!q) return true;
+      return (
+        t.title?.toLowerCase().includes(q) ||
+        t.topic?.toLowerCase().includes(q) ||
+        t.createdBy?.name?.toLowerCase().includes(q)
+      );
+    });
+    const sorted = [...list];
+    if (libSort === 'due') sorted.sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
+    else if (libSort === 'points') sorted.sort((a, b) => (b.points || 0) - (a.points || 0));
+    else if (libSort === 'completed') sorted.sort((a, b) => (b.stats?.completed || 0) - (a.stats?.completed || 0));
+    else sorted.sort((a, b) => new Date(b.createdAt || b.scheduledAt) - new Date(a.createdAt || a.scheduledAt));
+    return sorted;
+  }, [trainings, search, libTopic, libProvider, libSort]);
+
+  const empStats = useMemo(() => ({
+    total: employees.length,
+    active: employees.filter(e => e.active).length,
+    inactive: employees.filter(e => !e.active).length,
+    admins: employees.filter(e => e.role === 'admin').length,
+  }), [employees]);
 
   const filteredEmployees = useMemo(() => {
     const q = empSearch.trim().toLowerCase();
@@ -218,6 +266,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       }
       if (data.windowWarning) toast?.warning(data.windowWarning, 6000);
       setEmpForm({ name: '', email: '', department: '', assignedTopic: '', trainingDate: '' });
+      setShowAddEmp(false);
       await loadAll();
     } catch (err) {
       const msg = err.response?.data?.message || 'Could not register employee';
@@ -260,6 +309,80 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         }
       },
     });
+  }
+
+  function csvCell(val) {
+    const str = String(val ?? '');
+    if (/[",\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+    return str;
+  }
+
+  function downloadCsv(filename, headers, rows) {
+    const lines = [
+      headers.map(csvCell).join(','),
+      ...rows.map(row => row.map(csvCell).join(',')),
+    ];
+    const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast?.success(`Downloaded ${filename}`);
+  }
+
+  function exportComplianceCsv() {
+    if (!filteredCompliance.length) {
+      toast?.warning('No compliance rows to export.');
+      return;
+    }
+    const headers = [
+      'Employee Name', 'Email', 'Department', 'Training Title', 'Topic',
+      'Source', 'Scheduled Date', 'Status', 'Quiz Score (%)', 'Points Earned',
+      'Completed At', 'Reminder Sent At',
+    ];
+    const rows = filteredCompliance.map(r => [
+      r.user?.name || '',
+      r.user?.email || '',
+      r.user?.department || '',
+      r.training?.title || '',
+      r.training?.topic || '',
+      r.training?.provider === 'youtube' ? 'YouTube' : 'OneDrive',
+      r.training?.scheduledAt ? new Date(r.training.scheduledAt).toLocaleString() : '',
+      r.status || '',
+      r.quizScore ?? '',
+      r.pointsEarned ?? 0,
+      r.completedAt ? new Date(r.completedAt).toLocaleString() : '',
+      r.reminderSentAt ? new Date(r.reminderSentAt).toLocaleString() : '',
+    ]);
+    downloadCsv(`compliance-${month || 'all'}.csv`, headers, rows);
+  }
+
+  function exportEmployeesCsv() {
+    if (!filteredEmployees.length) {
+      toast?.warning('No employees to export.');
+      return;
+    }
+    const headers = [
+      'Name', 'Email', 'Role', 'Department', 'Assigned Topic',
+      'Training Date', 'Completed', 'Pending', 'Points', 'Account Status',
+    ];
+    const rows = filteredEmployees.map(e => [
+      e.name || '',
+      e.email || '',
+      e.role || 'employee',
+      e.department || '',
+      e.assignedTopic || e.latestAssignment?.training?.topic || '',
+      e.trainingDate ? new Date(e.trainingDate).toLocaleDateString() : '',
+      e.stats?.completed ?? 0,
+      e.stats?.pending ?? 0,
+      e.stats?.points ?? 0,
+      e.active ? 'Active' : 'Inactive',
+    ]);
+    downloadCsv('employees.csv', headers, rows);
   }
 
   function copyText(value, label) {
@@ -406,16 +529,57 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     setQuestions(qs => qs.map((q, idx) => (idx === i ? { ...q, [field]: value } : q)));
   }
 
+  function updateQOption(qi, oi, value) {
+    setQuestions(qs => qs.map((q, idx) => {
+      if (idx !== qi) return q;
+      const options = q.options.map((opt, j) => (j === oi ? value : opt));
+      return { ...q, options };
+    }));
+  }
+
+  function addQOption(qi) {
+    setQuestions(qs => qs.map((q, idx) => {
+      if (idx !== qi || q.options.length >= 6) return q;
+      return { ...q, options: [...q.options, ''] };
+    }));
+  }
+
+  function removeQOption(qi, oi) {
+    setQuestions(qs => qs.map((q, idx) => {
+      if (idx !== qi || q.options.length <= 2) return q;
+      const options = q.options.filter((_, j) => j !== oi);
+      let answerIndex = q.answerIndex;
+      if (oi === answerIndex) answerIndex = 0;
+      else if (oi < answerIndex) answerIndex -= 1;
+      return { ...q, options, answerIndex };
+    }));
+  }
+
+  function duplicateQ(qi) {
+    setQuestions(qs => {
+      const src = qs[qi];
+      const copy = { question: src.question, options: [...src.options], answerIndex: src.answerIndex };
+      return [...qs.slice(0, qi + 1), copy, ...qs.slice(qi + 1)];
+    });
+  }
+
   async function addTraining(e) {
     e.preventDefault();
     setNotice({ type: '', text: '' });
     const quiz = questions
       .filter(q => q.question.trim())
-      .map(q => ({
-        question: q.question.trim(),
-        options: q.options.split(',').map(o => o.trim()).filter(Boolean),
-        answerIndex: Number(q.answerIndex) || 0,
-      }));
+      .map(q => {
+        const cleanEntries = q.options
+          .map((opt, idx) => ({ text: opt.trim(), isCorrect: idx === q.answerIndex }))
+          .filter(item => item.text);
+        const correctPos = cleanEntries.findIndex(item => item.isCorrect);
+        return {
+          question: q.question.trim(),
+          options: cleanEntries.map(item => item.text),
+          answerIndex: correctPos >= 0 ? correctPos : 0,
+        };
+      })
+      .filter(q => q.options.length >= 2);
     try {
       const { data } = await api.post('/admin/trainings', {
         ...trForm,
@@ -554,7 +718,19 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               <h1>Monthly Compliance</h1>
               <p className="page-subtitle">Track completed vs pending trainings, live countdowns, and send email reminders.</p>
             </div>
-            <MonthPicker value={month} onChange={setMonth} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={exportComplianceCsv}
+                disabled={filteredCompliance.length === 0}
+                title="Download CSV for Excel"
+              >
+                <IconDownload size={14} />
+                Export CSV
+              </button>
+              <MonthPicker value={month} onChange={setMonth} />
+            </div>
           </div>
 
           <div className="panel" style={{ marginBottom: 16 }}>
@@ -701,76 +877,145 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       )}
 
       {section === 'employees' && (
-        <div style={{ display: 'grid', gap: 22 }}>
+        <div style={{ display: 'grid', gap: 18 }}>
           <div className="page-header" style={{ marginBottom: 0 }}>
             <div>
               <h1>Employees</h1>
-              <p className="page-subtitle">Register employees with their assigned training topic and monthly date (1st–15th).</p>
+              <p className="page-subtitle">Manage accounts, roles, login credentials, and assigned monthly trainings.</p>
             </div>
+            <button
+              type="button"
+              className={`btn ${showAddEmp ? '' : 'btn-brand'}`}
+              onClick={() => setShowAddEmp(s => !s)}
+            >
+              {showAddEmp ? (
+                <>
+                  <IconX size={15} />
+                  Close form
+                </>
+              ) : (
+                <>+ Register employee</>
+              )}
+            </button>
           </div>
 
-          <form className="panel form-grid" onSubmit={addEmployee}>
-            <h3>Register new employee</h3>
-            <div className="form-row-2">
-              <div className="field">
-                <label htmlFor="emp-name">Full name</label>
-                <input
-                  id="emp-name"
-                  required
-                  placeholder="e.g. Rahul Verma"
-                  value={empForm.name}
-                  onChange={e => setEmpForm({ ...empForm, name: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="emp-email">Work email (Outlook / company email)</label>
-                <input
-                  id="emp-email"
-                  type="email"
-                  required
-                  placeholder="rahul@company.com"
-                  value={empForm.email}
-                  onChange={e => setEmpForm({ ...empForm, email: e.target.value })}
-                />
-              </div>
-            </div>
+          <div className="stat-grid" style={{ marginBottom: 0 }}>
+            <button
+              type="button"
+              className="stat-card stat-card-btn"
+              onClick={() => { setEmpRoleFilter('all'); setEmpStatusFilter('all'); }}
+            >
+              <div className="stat-label">Total Members</div>
+              <div className="stat-value">{empStats.total}</div>
+            </button>
+            <button
+              type="button"
+              className="stat-card stat-card-btn"
+              onClick={() => { setEmpRoleFilter('all'); setEmpStatusFilter('active'); }}
+            >
+              <div className="stat-label">Active Accounts</div>
+              <div className="stat-value" style={{ color: 'var(--green)' }}>{empStats.active}</div>
+            </button>
+            <button
+              type="button"
+              className="stat-card stat-card-btn"
+              onClick={() => { setEmpRoleFilter('all'); setEmpStatusFilter('inactive'); }}
+            >
+              <div className="stat-label">Inactive</div>
+              <div className="stat-value" style={{ color: 'var(--red)' }}>{empStats.inactive}</div>
+            </button>
+            <button
+              type="button"
+              className="stat-card stat-card-btn"
+              onClick={() => { setEmpRoleFilter('admin'); setEmpStatusFilter('all'); }}
+            >
+              <div className="stat-label">Admins</div>
+              <div className="stat-value" style={{ color: 'var(--brand)' }}>{empStats.admins}</div>
+            </button>
+          </div>
 
-            <div className="form-row-2">
-              <div className="field">
-                <label htmlFor="emp-dept">Department</label>
-                <input
-                  id="emp-dept"
-                  placeholder="e.g. Sales, Operations, Engineering"
-                  value={empForm.department}
-                  onChange={e => setEmpForm({ ...empForm, department: e.target.value })}
-                />
+          {showAddEmp && (
+            <form className="panel form-grid emp-add-card" onSubmit={addEmployee}>
+              <div className="emp-add-head">
+                <div>
+                  <h3>Register new employee</h3>
+                  <p className="page-subtitle">A temporary password is generated and emailed automatically.</p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setShowAddEmp(false)}
+                  aria-label="Close registration form"
+                >
+                  <IconX size={16} />
+                </button>
               </div>
-              <div className="field">
-                <label htmlFor="emp-topic">Assigned training topic</label>
-                <input
-                  id="emp-topic"
-                  placeholder="e.g. Data Privacy Basics"
-                  value={empForm.assignedTopic}
-                  onChange={e => setEmpForm({ ...empForm, assignedTopic: e.target.value })}
-                />
+              <div className="form-row-2">
+                <div className="field">
+                  <label htmlFor="emp-name">Full name</label>
+                  <input
+                    id="emp-name"
+                    required
+                    placeholder="e.g. Rahul Verma"
+                    value={empForm.name}
+                    onChange={e => setEmpForm({ ...empForm, name: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="emp-email">Work email (Outlook / company email)</label>
+                  <input
+                    id="emp-email"
+                    type="email"
+                    required
+                    placeholder="rahul@company.in"
+                    value={empForm.email}
+                    onChange={e => setEmpForm({ ...empForm, email: e.target.value })}
+                  />
+                </div>
               </div>
-            </div>
 
-            <div className="form-row-2">
-              <div className="field">
-                <label htmlFor="emp-date">Training date (optional, 1st–15th only)</label>
-                <input
-                  id="emp-date"
-                  type="datetime-local"
-                  value={empForm.trainingDate}
-                  onChange={e => setEmpForm({ ...empForm, trainingDate: e.target.value })}
-                />
+              <div className="form-row-2">
+                <div className="field">
+                  <label htmlFor="emp-dept">Department</label>
+                  <input
+                    id="emp-dept"
+                    placeholder="e.g. Sales, Operations, Engineering"
+                    value={empForm.department}
+                    onChange={e => setEmpForm({ ...empForm, department: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="emp-topic">Assigned training topic</label>
+                  <input
+                    id="emp-topic"
+                    placeholder="e.g. Data Privacy Basics"
+                    value={empForm.assignedTopic}
+                    onChange={e => setEmpForm({ ...empForm, assignedTopic: e.target.value })}
+                  />
+                </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-                <button type="submit" className="btn btn-primary">Register employee</button>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label htmlFor="emp-date">Training date (optional · 1st–15th guideline)</label>
+                  <input
+                    id="emp-date"
+                    type="datetime-local"
+                    value={empForm.trainingDate}
+                    onChange={e => setEmpForm({ ...empForm, trainingDate: e.target.value })}
+                  />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 8 }}>
+                  <button type="button" className="btn" onClick={() => setShowAddEmp(false)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-brand">
+                    Register employee
+                  </button>
+                </div>
               </div>
-            </div>
-          </form>
+            </form>
+          )}
 
           {createdCreds && (
             <div className="creds-card">
@@ -783,13 +1028,23 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                       : createdCreds.warning || 'Email could not be sent — share these details manually.'}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => copyText(`Email: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}`, 'Login details')}
-                >
-                  Copy details
-                </button>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => copyText(`Email: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}`, 'Login details')}
+                  >
+                    Copy details
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setCreatedCreds(null)}
+                    aria-label="Dismiss login details"
+                  >
+                    <IconX size={15} />
+                  </button>
+                </div>
               </div>
               <div className="creds-grid">
                 <div>
@@ -839,6 +1094,16 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               <span className="page-subtitle" style={{ whiteSpace: 'nowrap', marginLeft: 4 }}>
                 {filteredEmployees.length} of {employees.length}
               </span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={exportEmployeesCsv}
+                disabled={filteredEmployees.length === 0}
+                title="Download employees CSV for Excel"
+              >
+                <IconDownload size={14} />
+                CSV
+              </button>
             </div>
           </div>
 
@@ -870,13 +1135,20 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     return (
                     <tr key={emp._id}>
                       <td>
-                        <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                          {emp.name}
-                          {isAdminRole && <span className="badge info">Admin</span>}
-                          {isSelf && <span className="me-tag">You</span>}
-                        </strong>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          {emp.department || '—'}
+                        <div className="emp-cell-user">
+                          <span className={`emp-avatar${isAdminRole ? ' is-admin' : ''}`}>
+                            {(emp.name || 'U').trim().split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() || '').join('')}
+                          </span>
+                          <div style={{ minWidth: 0 }}>
+                            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              {emp.name}
+                              {isAdminRole && <span className="badge info">Admin</span>}
+                              {isSelf && <span className="me-tag">You</span>}
+                            </strong>
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                              {emp.department || 'No department'}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td>
@@ -912,17 +1184,37 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                       </td>
                       <td>{emp.assignedTopic || emp.latestAssignment?.training?.topic || '—'}</td>
                       <td>
-                        {emp.trainingDate
-                          ? new Date(emp.trainingDate).toLocaleDateString()
-                          : emp.latestAssignment?.training?.scheduledAt
-                            ? new Date(emp.latestAssignment.training.scheduledAt).toLocaleDateString()
-                            : '—'}
+                        {(() => {
+                          const rawDate = emp.trainingDate || emp.latestAssignment?.training?.scheduledAt;
+                          if (!rawDate) return <span style={{ color: 'var(--text-muted)', fontSize: 12.5 }}>—</span>;
+                          const d = new Date(rawDate);
+                          return (
+                            <div className="table-date">
+                              <strong>{d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</strong>
+                              <span>{d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td>
-                        <span className="badge completed">{emp.stats.completed} done</span>{' '}
-                        <span className="badge pending">{emp.stats.pending} pending</span>
+                        {(() => {
+                          const pct = emp.stats.total ? Math.round((emp.stats.completed / emp.stats.total) * 100) : 0;
+                          return (
+                            <div className="table-progress">
+                              <div className="table-progress-top">
+                                <span>{emp.stats.completed}/{emp.stats.total} done</span>
+                                <strong>{pct}%</strong>
+                              </div>
+                              <div className="table-progress-track">
+                                <div className="table-progress-fill" style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </td>
-                      <td><strong>{emp.stats.points}</strong></td>
+                      <td>
+                        <span className="table-pts">{emp.stats.points} pts</span>
+                      </td>
                       <td>
                         <span className={`badge ${emp.active ? 'completed' : 'missed'}`}>
                           {emp.active ? 'Active' : 'Inactive'}
@@ -985,78 +1277,165 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
           <div className="page-header">
             <div>
               <h1>Video Library</h1>
-              <p className="page-subtitle">All admin-assigned and employee-submitted videos across OneDrive and YouTube.</p>
+              <p className="page-subtitle">Manage all published and team-submitted videos across OneDrive and YouTube.</p>
             </div>
-            <button type="button" className="btn btn-primary" onClick={() => setSection('create')}>
+            <button type="button" className="btn btn-brand" onClick={() => setSection('create')}>
               <IconUpload size={16} />
               Add training
             </button>
           </div>
 
+          <div className="stat-grid" style={{ marginBottom: 16 }}>
+            <button type="button" className="stat-card stat-card-btn" onClick={() => { setLibTopic('All'); setLibProvider('all'); }}>
+              <div className="stat-label">Total Videos</div>
+              <div className="stat-value">{libStats.total}</div>
+            </button>
+            <button type="button" className="stat-card stat-card-btn" onClick={() => setLibProvider('youtube')}>
+              <div className="stat-label">YouTube</div>
+              <div className="stat-value" style={{ color: '#cc2929' }}>{libStats.youtube}</div>
+            </button>
+            <button type="button" className="stat-card stat-card-btn" onClick={() => setLibProvider('onedrive')}>
+              <div className="stat-label">OneDrive / SharePoint</div>
+              <div className="stat-value" style={{ color: 'var(--brand)' }}>{libStats.onedrive}</div>
+            </button>
+            <div className="stat-card">
+              <div className="stat-label">Total Completions</div>
+              <div className="stat-value" style={{ color: 'var(--green)' }}>{libStats.completed}</div>
+            </div>
+          </div>
+
+          <div className="lib-toolbar">
+            <div className="chip-row" style={{ marginBottom: 0 }}>
+              {libTopics.map(topic => (
+                <button
+                  key={topic}
+                  type="button"
+                  className={`chip${libTopic === topic ? ' active' : ''}`}
+                  onClick={() => setLibTopic(topic)}
+                >
+                  {topic}
+                  <span className="chip-count">{libTopicCounts[topic]}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="lib-controls">
+              <select
+                className="audit-limit-select"
+                value={libProvider}
+                onChange={e => setLibProvider(e.target.value)}
+                aria-label="Filter by source"
+              >
+                <option value="all">All sources</option>
+                <option value="youtube">YouTube</option>
+                <option value="onedrive">OneDrive</option>
+              </select>
+              <select
+                className="audit-limit-select"
+                value={libSort}
+                onChange={e => setLibSort(e.target.value)}
+                aria-label="Sort videos"
+              >
+                <option value="newest">Newest first</option>
+                <option value="due">Due soonest</option>
+                <option value="points">Highest points</option>
+                <option value="completed">Most completed</option>
+              </select>
+            </div>
+          </div>
+
           {filteredTrainings.length === 0 ? (
             <div className="empty-state">
-              <h3>No trainings uploaded yet</h3>
-              <p>Add your first OneDrive or YouTube training video link.</p>
+              <h3>{trainings.length === 0 ? 'No trainings uploaded yet' : 'No matching videos'}</h3>
+              <p>
+                {trainings.length === 0
+                  ? 'Add your first OneDrive or YouTube training video link.'
+                  : 'Try resetting your topic or source filter.'}
+              </p>
+              {trainings.length > 0 && (
+                <div style={{ marginTop: 12 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => { setLibTopic('All'); setLibProvider('all'); setSearch(''); }}
+                  >
+                    Reset filters
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="video-grid">
-              {filteredTrainings.map(t => (
-                <div key={t._id} className="video-card">
-                  <Link to={`/watch/${t._id}`} className="video-thumb">
-                    {t.thumbnailUrl ? (
-                      <img src={t.thumbnailUrl} alt={t.title} loading="lazy" />
-                    ) : (
-                      <div className="video-thumb-placeholder">
-                        <div className="play-circle">
-                          <IconPlay size={18} />
+              {filteredTrainings.map(t => {
+                const totalAssigned = (t.stats?.completed || 0) + (t.stats?.pending || 0) + (t.stats?.missed || 0);
+                const pct = totalAssigned ? Math.round(((t.stats?.completed || 0) / totalAssigned) * 100) : 0;
+                return (
+                  <div key={t._id} className="video-card lib-admin-card">
+                    <Link to={`/watch/${t._id}`} className="video-thumb">
+                      {t.thumbnailUrl ? (
+                        <img src={t.thumbnailUrl} alt={t.title} loading="lazy" />
+                      ) : (
+                        <div className="video-thumb-placeholder">
+                          <div className="play-circle">
+                            <IconPlay size={18} />
+                          </div>
+                          <span className="thumb-topic">{t.topic}</span>
                         </div>
-                        <span className="thumb-topic">{t.topic}</span>
-                      </div>
-                    )}
-                    <span className="thumb-badge-tl">
-                      {t.provider === 'youtube' ? 'YouTube' : 'OneDrive'}
-                    </span>
-                    <span className="thumb-badge-br">{t.points} pts</span>
-                  </Link>
-                  <div className="video-info">
-                    <div className="video-meta">
+                      )}
+                      <span className="thumb-hover-play" aria-hidden="true">
+                        <IconPlay size={22} />
+                      </span>
+                      <span className="thumb-badge-tl">
+                        {t.provider === 'youtube' ? 'YouTube' : 'OneDrive'}
+                      </span>
+                      <span className="thumb-badge-br">{t.points} pts</span>
+                    </Link>
+
+                    <div className="lib-admin-body">
                       <Link to={`/watch/${t._id}`} className="video-title">{t.title}</Link>
                       <p className="video-sub">
-                        {t.topic} · {new Date(t.scheduledAt).toLocaleDateString()}
+                        {t.topic} · {new Date(t.scheduledAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                       </p>
-                      <p className="video-sub">
-                        By {t.createdBy?.name || 'Unknown'}
-                      </p>
-                      <div className="video-badges" style={{ justifyContent: 'space-between' }}>
-                        <div style={{ display: 'flex', gap: 5 }}>
-                          <span className="badge completed">{t.stats.completed} done</span>
-                          <span className="badge pending">{t.stats.pending} pending</span>
+                      <p className="video-sub">By {t.createdBy?.name || 'Unknown'}</p>
+
+                      <div className="table-progress" style={{ marginTop: 8 }}>
+                        <div className="table-progress-top">
+                          <span>{t.stats.completed}/{totalAssigned} completed</span>
+                          <strong>{pct}%</strong>
                         </div>
-                        <div style={{ display: 'flex', gap: 5 }}>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => openEditTraining(t)}
-                            title="Edit training"
-                            aria-label={`Edit ${t.title}`}
-                          >
-                            <IconEdit size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => deleteTraining(t._id, t.title)}
-                            title="Delete training"
-                            aria-label={`Delete ${t.title}`}
-                          >
-                            <IconTrash size={13} />
-                          </button>
+                        <div className="table-progress-track">
+                          <div className="table-progress-fill" style={{ width: `${pct}%` }} />
                         </div>
+                      </div>
+
+                      <div className="lib-admin-actions">
+                        <Link to={`/watch/${t._id}`} className="btn btn-sm" style={{ flex: 1 }}>
+                          <IconPlay size={12} />
+                          Watch
+                        </Link>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => openEditTraining(t)}
+                          title="Edit training"
+                          aria-label={`Edit ${t.title}`}
+                        >
+                          <IconEdit size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => deleteTraining(t._id, t.title)}
+                          title="Delete training"
+                          aria-label={`Delete ${t.title}`}
+                        >
+                          <IconTrash size={13} />
+                        </button>
                       </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </>
@@ -1068,239 +1447,381 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             <div>
               <h1>Add Training Video</h1>
               <p className="page-subtitle">
-                Paste a OneDrive/SharePoint embed link or a YouTube URL. It will be assigned to all active employees.
+                Publish a OneDrive or YouTube video and assign it automatically to all active employees.
               </p>
             </div>
+            <button type="button" className="btn btn-sm" onClick={() => setSection('library')}>
+              Back to library
+            </button>
           </div>
 
           <div className="submit-split">
-          <form className="panel form-grid" onSubmit={addTraining}>
-            <div className="field">
-              <label htmlFor="tr-url">OneDrive / SharePoint / YouTube link or iframe code</label>
-              <input
-                id="tr-url"
-                required
-                placeholder="https://...sharepoint.com/... or https://youtu.be/... or <iframe>...</iframe>"
-                value={trForm.embedUrl}
-                onChange={e => setTrForm({ ...trForm, embedUrl: e.target.value })}
-              />
-              <span className="hint">YouTube Unlisted videos embed directly inside the player.</span>
-            </div>
-
-            <div className="field">
-              <label htmlFor="tr-thumb">Custom thumbnail (optional · JPG, PNG, WebP · max 2 MB)</label>
-              <input
-                id="tr-thumb"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={e => handleThumbFile(e.target.files?.[0], data => setTrForm(f => ({ ...f, thumbnailData: data })))}
-              />
-              {(trForm.thumbnailData || ytPreview) && (
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 8 }}>
-                  <div className="video-thumb" style={{ maxWidth: 260 }}>
-                    <img src={trForm.thumbnailData || ytPreview} alt="Thumbnail preview" />
+            <form className="panel form-grid create-form" onSubmit={addTraining}>
+              <div className="form-section">
+                <div className="form-section-head">
+                  <span className="step-num">1</span>
+                  <div>
+                    <h3>Video Source & Thumbnail</h3>
+                    <p>Paste a YouTube (Unlisted) or OneDrive / SharePoint link.</p>
                   </div>
-                  {trForm.thumbnailData && (
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      onClick={() => setTrForm(f => ({ ...f, thumbnailData: '' }))}
-                    >
-                      Remove
-                    </button>
-                  )}
                 </div>
-              )}
-            </div>
 
-            <div className="form-row-2">
-              <div className="field">
-                <label htmlFor="tr-title">Title</label>
-                <input
-                  id="tr-title"
-                  required
-                  placeholder="e.g. Q1 Workplace Safety Briefing"
-                  value={trForm.title}
-                  onChange={e => setTrForm({ ...trForm, title: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="tr-topic">Topic</label>
-                <input
-                  id="tr-topic"
-                  required
-                  placeholder="e.g. Safety, Compliance, Sales"
-                  value={trForm.topic}
-                  onChange={e => setTrForm({ ...trForm, topic: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="field">
-              <label htmlFor="tr-desc">Description</label>
-              <textarea
-                id="tr-desc"
-                placeholder="What should employees learn from this session?"
-                value={trForm.description}
-                onChange={e => setTrForm({ ...trForm, description: e.target.value })}
-              />
-            </div>
-
-            <div className="form-row-2">
-              <div className="field">
-                <label htmlFor="tr-date">Training date & time (1st–15th only)</label>
-                <input
-                  id="tr-date"
-                  type="datetime-local"
-                  required
-                  value={trForm.scheduledAt}
-                  onChange={e => setTrForm({ ...trForm, scheduledAt: e.target.value })}
-                />
-                {trDateInvalid && (
-                  <span style={{ color: 'var(--amber)', fontSize: 12 }}>
-                    Reminder: Training dates should normally be between the 1st and 15th of each month (still allowed).
-                  </span>
-                )}
-              </div>
-              <div className="form-row-2">
                 <div className="field">
-                  <label htmlFor="tr-points">Points</label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <label htmlFor="tr-url">Video link or iframe code</label>
+                    {/youtu\.be|youtube\.com/i.test(trForm.embedUrl) && (
+                      <span className="badge youtube">YouTube detected</span>
+                    )}
+                    {/sharepoint\.com|onedrive\.live\.com|1drv\.ms/i.test(trForm.embedUrl) && (
+                      <span className="badge onedrive">OneDrive detected</span>
+                    )}
+                  </div>
                   <input
-                    id="tr-points"
-                    type="number"
-                    min={0}
-                    value={trForm.points}
-                    onChange={e => setTrForm({ ...trForm, points: e.target.value })}
+                    id="tr-url"
+                    required
+                    placeholder="https://youtu.be/... or https://...sharepoint.com/... or <iframe>...</iframe>"
+                    value={trForm.embedUrl}
+                    onChange={e => setTrForm({ ...trForm, embedUrl: e.target.value })}
                   />
                 </div>
+
                 <div className="field">
-                  <label htmlFor="tr-pass">Pass mark (%)</label>
-                  <input
-                    id="tr-pass"
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={trForm.passMark}
-                    onChange={e => setTrForm({ ...trForm, passMark: e.target.value })}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div className="panel-header" style={{ marginBottom: 10 }}>
-                <h3>Quiz questions (optional)</h3>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setQuestions(qs => [...qs, { ...emptyQ }])}
-                >
-                  + Add question
-                </button>
-              </div>
-
-              <div style={{ display: 'grid', gap: 10 }}>
-                {questions.map((q, i) => (
-                  <div key={i} className="quiz-builder-card">
-                    <div className="field">
-                      <label>Question {i + 1}</label>
-                      <input
-                        placeholder="Type the question"
-                        value={q.question}
-                        onChange={e => updateQ(i, 'question', e.target.value)}
-                      />
-                    </div>
-                    <div className="form-row-2">
-                      <div className="field">
-                        <label>Options (comma separated)</label>
-                        <input
-                          placeholder="Option A, Option B, Option C"
-                          value={q.options}
-                          onChange={e => updateQ(i, 'options', e.target.value)}
-                        />
-                      </div>
-                      <div className="field">
-                        <label>Correct option index (0 = first)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={q.answerIndex}
-                          onChange={e => updateQ(i, 'answerIndex', e.target.value)}
-                        />
-                      </div>
-                    </div>
+                  <label htmlFor="tr-thumb">Custom thumbnail (optional)</label>
+                  <label htmlFor="tr-thumb" className="upload-dropzone">
+                    <IconUpload size={18} />
                     <div>
+                      <strong>{trForm.thumbnailData ? 'Replace uploaded thumbnail' : 'Click to upload thumbnail'}</strong>
+                      <span>PNG, JPG, or WebP · Recommended 16:9 · Max 2 MB</span>
+                    </div>
+                    <input
+                      id="tr-thumb"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="sr-only"
+                      onChange={e => handleThumbFile(e.target.files?.[0], data => setTrForm(f => ({ ...f, thumbnailData: data })))}
+                    />
+                  </label>
+                  {trForm.thumbnailData && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
                       <button
                         type="button"
                         className="btn btn-danger btn-sm"
-                        onClick={() => setQuestions(qs => qs.filter((_, idx) => idx !== i))}
+                        onClick={() => setTrForm(f => ({ ...f, thumbnailData: '' }))}
                       >
-                        Remove question
+                        Remove custom thumbnail
                       </button>
                     </div>
-                  </div>
-                ))}
+                  )}
+                </div>
               </div>
-            </div>
 
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button type="submit" className="btn btn-primary">
-                Publish & assign to employees
-              </button>
-              <button type="button" className="btn" onClick={() => setSection('library')}>
-                Cancel
-              </button>
-            </div>
-          </form>
+              <div className="form-section">
+                <div className="form-section-head">
+                  <span className="step-num">2</span>
+                  <div>
+                    <h3>Training Details & Schedule</h3>
+                    <p>Set title, topic, date, points, and passing score.</p>
+                  </div>
+                </div>
 
-          <div className="panel preview-panel">
-            <div className="preview-label">Live library preview</div>
-            <div className="video-card" style={{ boxShadow: 'none' }}>
-              <div className="video-thumb">
-                {(trForm.thumbnailData || ytPreview) ? (
-                  <img src={trForm.thumbnailData || ytPreview} alt="Preview" />
-                ) : (
-                  <div className="video-thumb-placeholder">
-                    <div className="play-circle">
-                      <IconPlay size={18} />
+                <div className="form-row-2">
+                  <div className="field">
+                    <label htmlFor="tr-title">Title</label>
+                    <input
+                      id="tr-title"
+                      required
+                      placeholder="e.g. Q1 Workplace Safety Briefing"
+                      value={trForm.title}
+                      onChange={e => setTrForm({ ...trForm, title: e.target.value })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="tr-topic">Topic</label>
+                    <input
+                      id="tr-topic"
+                      required
+                      placeholder="e.g. Safety, Compliance, Sales"
+                      value={trForm.topic}
+                      onChange={e => setTrForm({ ...trForm, topic: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="tr-desc">Description</label>
+                  <textarea
+                    id="tr-desc"
+                    placeholder="Briefly describe what employees should learn from this session."
+                    value={trForm.description}
+                    onChange={e => setTrForm({ ...trForm, description: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-row-2">
+                  <div className="field">
+                    <label htmlFor="tr-date">Training date & time (1st–15th guideline)</label>
+                    <input
+                      id="tr-date"
+                      type="datetime-local"
+                      required
+                      value={trForm.scheduledAt}
+                      onChange={e => setTrForm({ ...trForm, scheduledAt: e.target.value })}
+                    />
+                    <div className="quick-date-row">
+                      {[
+                        { day: 1, label: '1st' },
+                        { day: 5, label: '5th' },
+                        { day: 10, label: '10th' },
+                        { day: 15, label: '15th' },
+                      ].map(({ day, label }) => (
+                        <button
+                          key={day}
+                          type="button"
+                          className="quick-date-btn"
+                          onClick={() => {
+                            const d = new Date();
+                            if (d.getDate() > day) d.setMonth(d.getMonth() + 1, day);
+                            else d.setDate(day);
+                            d.setHours(10, 0, 0, 0);
+                            const pad = n => String(n).padStart(2, '0');
+                            setTrForm(f => ({
+                              ...f,
+                              scheduledAt: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
+                            }));
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
-                    <span className="thumb-topic">{trForm.topic || 'Topic'}</span>
+                    {trDateInvalid && (
+                      <span style={{ color: 'var(--amber)', fontSize: 12 }}>
+                        Reminder: Trainings should normally be between the 1st and 15th (still allowed).
+                      </span>
+                    )}
                   </div>
-                )}
-                <span className="thumb-badge-tl">
-                  {/youtu\.be|youtube\.com/i.test(trForm.embedUrl)
-                    ? 'YouTube'
-                    : /sharepoint\.com|onedrive\.live\.com|1drv\.ms/i.test(trForm.embedUrl)
-                      ? 'OneDrive'
-                      : 'Video'}
-                </span>
-                <span className="thumb-badge-br">{trForm.points || 0} pts</span>
-              </div>
-              <div className="video-info">
-                <div className="video-meta">
-                  <h3 className="video-title">{trForm.title || 'Your training title'}</h3>
-                  <p className="video-sub">
-                    {user?.name || 'You'} · {trForm.topic || 'Topic'}
-                  </p>
-                  <p className="video-sub">
-                    {trForm.scheduledAt ? new Date(trForm.scheduledAt).toLocaleDateString() : 'Pick a date'}
-                  </p>
-                  <div className="video-badges">
-                    <span className="badge pending">Pass: {trForm.passMark || 70}%</span>
-                    {questions.length > 0 && <span className="badge">{questions.length} quiz Q</span>}
+                  <div className="form-row-2">
+                    <div className="field">
+                      <label htmlFor="tr-points">Points</label>
+                      <input
+                        id="tr-points"
+                        type="number"
+                        min={0}
+                        value={trForm.points}
+                        onChange={e => setTrForm({ ...trForm, points: e.target.value })}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="tr-pass">Pass mark (%)</label>
+                      <input
+                        id="tr-pass"
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={trForm.passMark}
+                        onChange={e => setTrForm({ ...trForm, passMark: e.target.value })}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
+
+              <div className="form-section" style={{ borderBottom: 0, paddingBottom: 0 }}>
+                <div className="form-section-head" style={{ justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span className="step-num">3</span>
+                    <div>
+                      <h3>Quiz Questions (Optional)</h3>
+                      <p>Leave empty for video-only completion.</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-brand"
+                    onClick={() => setQuestions(qs => [...qs, emptyQ()])}
+                  >
+                    + Add question
+                  </button>
+                </div>
+
+                {questions.length === 0 ? (
+                  <div className="quiz-empty-hint">
+                    No quiz added — employees will earn <strong>{trForm.points || 0} pts</strong> by marking the video completed.
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gap: 12 }}>
+                    {questions.map((q, i) => (
+                      <div key={i} className="quiz-builder-card">
+                        <div className="quiz-card-head">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span className="badge info">Q{i + 1}</span>
+                            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                              Select the radio button beside the correct answer
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => duplicateQ(i)}
+                              title="Duplicate question"
+                            >
+                              Duplicate
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={() => setQuestions(qs => qs.filter((_, idx) => idx !== i))}
+                              aria-label={`Remove question ${i + 1}`}
+                            >
+                              <IconTrash size={13} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="field">
+                          <input
+                            placeholder="Enter your question here…"
+                            value={q.question}
+                            onChange={e => updateQ(i, 'question', e.target.value)}
+                          />
+                        </div>
+
+                        <div className="quiz-opt-list">
+                          {q.options.map((opt, oi) => {
+                            const isCorrect = q.answerIndex === oi;
+                            const letter = String.fromCharCode(65 + oi);
+                            return (
+                              <div key={oi} className={`quiz-opt-row${isCorrect ? ' is-correct' : ''}`}>
+                                <input
+                                  type="radio"
+                                  name={`correct-${i}`}
+                                  checked={isCorrect}
+                                  onChange={() => updateQ(i, 'answerIndex', oi)}
+                                  title="Mark as correct answer"
+                                  aria-label={`Mark option ${letter} as correct`}
+                                />
+                                <span className="quiz-opt-letter">{letter}</span>
+                                <input
+                                  type="text"
+                                  className="quiz-opt-input"
+                                  placeholder={`Type option ${letter}…`}
+                                  value={opt}
+                                  onChange={e => updateQOption(i, oi, e.target.value)}
+                                />
+                                {isCorrect && <span className="badge completed" style={{ fontSize: 10.5 }}>Correct</span>}
+                                {q.options.length > 2 && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    style={{ padding: '4px 6px' }}
+                                    onClick={() => removeQOption(i, oi)}
+                                    title="Remove option"
+                                    aria-label={`Remove option ${letter}`}
+                                  >
+                                    <IconX size={13} />
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {q.options.length < 6 && (
+                          <div>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => addQOption(i)}
+                              style={{ color: 'var(--brand)', fontWeight: 600 }}
+                            >
+                              + Add option
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="create-actions">
+                <button type="button" className="btn" onClick={() => setSection('library')}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-brand">
+                  <IconUpload size={15} />
+                  Publish & assign to employees
+                </button>
+              </div>
+            </form>
+
+            <div className="panel preview-panel">
+              <div className="preview-label">Live library preview</div>
+              <div className="video-card" style={{ boxShadow: 'none' }}>
+                <div className="video-thumb">
+                  {(trForm.thumbnailData || ytPreview) ? (
+                    <img src={trForm.thumbnailData || ytPreview} alt="Preview" />
+                  ) : (
+                    <div className="video-thumb-placeholder">
+                      <div className="play-circle">
+                        <IconPlay size={18} />
+                      </div>
+                      <span className="thumb-topic">{trForm.topic || 'Topic'}</span>
+                    </div>
+                  )}
+                  <span className="thumb-badge-tl">
+                    {/youtu\.be|youtube\.com/i.test(trForm.embedUrl)
+                      ? 'YouTube'
+                      : /sharepoint\.com|onedrive\.live\.com|1drv\.ms/i.test(trForm.embedUrl)
+                        ? 'OneDrive'
+                        : 'Video'}
+                  </span>
+                  <span className="thumb-badge-br">{trForm.points || 0} pts</span>
+                </div>
+                <div className="video-info">
+                  <div className="video-meta">
+                    <h3 className="video-title">{trForm.title || 'Your training title'}</h3>
+                    <p className="video-sub">
+                      {user?.name || 'You'} · {trForm.topic || 'Topic'}
+                    </p>
+                    <p className="video-sub">
+                      {trForm.scheduledAt ? new Date(trForm.scheduledAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Pick a date'}
+                    </p>
+                    <div className="video-badges">
+                      <span className="badge pending">Pass: {trForm.passMark || 70}%</span>
+                      <span className="badge">{questions.length > 0 ? `${questions.length} quiz Q` : 'Video only'}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="publish-summary">
+                <div className="publish-summary-row">
+                  <span>Assigns to</span>
+                  <strong>{employees.filter(e => e.role === 'employee' && e.active).length} active employees</strong>
+                </div>
+                <div className="publish-summary-row">
+                  <span>Auto reminder</span>
+                  <strong>3 days before date</strong>
+                </div>
+                <div className="publish-summary-row">
+                  <span>Points awarded</span>
+                  <strong>{trForm.points || 0} pts</strong>
+                </div>
+              </div>
             </div>
-          </div>
           </div>
         </div>
       )}
 
+      {section === 'accounts' && <AccountManagers employees={employees} onReload={() => loadAll(month)} />}
+      {section === 'meetings' && <BrandMeetings user={user} employees={employees} isAdmin />}
+
       {section === 'audit' && <AuditLogs search={search} />}
 
       {editingEmp && (
-        <div className="modal-backdrop" onClick={() => !editSaving && setEditingEmp(null)}>
+        <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !editSaving) setEditingEmp(null); }}>
           <form
             className="modal-card modal-structured"
             onSubmit={saveEditEmployee}
@@ -1372,7 +1893,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       )}
 
       {editingTr && (
-        <div className="modal-backdrop" onClick={() => !editTrSaving && setEditingTr(null)}>
+        <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !editTrSaving) setEditingTr(null); }}>
           <form
             className="modal-card modal-structured"
             style={{ maxWidth: 560 }}

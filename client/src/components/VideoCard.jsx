@@ -37,6 +37,11 @@ export default function VideoCard({ item }) {
             <span className="thumb-topic">{item.topic}</span>
           </div>
         )}
+        <div className="video-hover-play" aria-hidden="true">
+          <span className="play-circle">
+            <IconPlay size={18} />
+          </span>
+        </div>
         <span className="thumb-badge-tl">
           {item.provider === 'youtube' ? 'YouTube' : 'OneDrive'}
         </span>

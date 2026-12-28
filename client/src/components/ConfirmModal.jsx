@@ -14,19 +14,24 @@ export default function ConfirmModal({
 }) {
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = e => {
       if (e.key === 'Escape' && !busy) onCancel?.();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, busy, onCancel]);
 
   if (!open) return null;
 
   return (
-    <div className="modal-backdrop" onClick={() => !busy && onCancel?.()}>
+    <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !busy) onCancel?.(); }}>
       <div
-        className="modal-card confirm-modal"
+        className={`modal-card confirm-modal${danger ? ' is-danger' : ' is-brand'}`}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"

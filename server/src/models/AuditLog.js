@@ -8,7 +8,7 @@ const auditLogSchema = new mongoose.Schema({
   action: { type: String, required: true, index: true },
   category: {
     type: String,
-    enum: ['auth', 'employee', 'training', 'compliance', 'system'],
+    enum: ['auth', 'employee', 'training', 'compliance', 'meeting', 'system'],
     default: 'system',
     index: true,
   },
