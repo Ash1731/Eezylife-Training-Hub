@@ -7,7 +7,13 @@ const cc = (process.env.MAIL_CC || '').trim();
 const from = process.env.MAIL_FROM || (user ? `Eezylife Training Hub <${user}>` : undefined);
 
 const transporter = nodemailer.createTransport({
-  service: 'gmail',
+  host: 'smtp.gmail.com',
+  port: 587,
+  secure: false,
+  family: 4,
+  connectionTimeout: 12000,
+  greetingTimeout: 12000,
+  socketTimeout: 15000,
   auth: { user, pass },
 });
 
