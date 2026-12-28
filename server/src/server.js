@@ -21,6 +21,10 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/trainings', trainingRoutes);
 app.use('/api/meetings', meetingRoutes);
 
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, ts: Date.now() });
+});
+
 app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ message: 'Server error' });
