@@ -4,6 +4,7 @@ const amazonProductSchema = new mongoose.Schema({
   brandName: { type: String, required: true, trim: true },
   asin: { type: String, required: true, uppercase: true, trim: true },
   title: { type: String, required: true, trim: true },
+  imageUrl: { type: String, default: '', trim: true },
   category: { type: String, default: 'Home & Kitchen', trim: true },
   fulfillment: { type: String, enum: ['FBA', 'Easy Ship', 'Self Ship'], default: 'FBA' },
   sellingPrice: { type: Number, default: 0, min: 0 },

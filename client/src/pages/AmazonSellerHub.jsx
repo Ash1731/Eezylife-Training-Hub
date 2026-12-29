@@ -59,6 +59,7 @@ const EMPTY_FORM = {
   brandName: '',
   asin: '',
   title: '',
+  imageUrl: '',
   category: 'Home & Kitchen',
   fulfillment: 'FBA',
   sellingPrice: 999,
@@ -560,17 +561,34 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                       <span className={`badge ${lqs.tier.cls}`}>LQS {lqs.score}/100</span>
                     </div>
 
-                    <h3 className="amz-card-title">{p.title}</h3>
-                    <div className="amz-card-sub">
-                      <span>{p.category}</span>
-                      <span>·</span>
-                      <span>★ {p.rating} ({p.reviewCount})</span>
-                      {p.bsr > 0 && (
-                        <>
-                          <span>·</span>
-                          <span>BSR #{p.bsr.toLocaleString('en-IN')} ({est.label})</span>
-                        </>
+                    <div className="amz-card-prod">
+                      {p.imageUrl ? (
+                        <img
+                          src={p.imageUrl}
+                          alt={p.title}
+                          className="amz-card-thumb"
+                          loading="lazy"
+                          onError={e => { e.currentTarget.style.display = 'none'; }}
+                        />
+                      ) : (
+                        <div className="amz-card-thumb amz-card-thumb-empty" aria-hidden="true">
+                          {(p.brandName || p.asin || 'A').slice(0, 1).toUpperCase()}
+                        </div>
                       )}
+                      <div style={{ minWidth: 0, display: 'grid', gap: 4 }}>
+                        <h3 className="amz-card-title">{p.title}</h3>
+                        <div className="amz-card-sub">
+                          <span>{p.category}</span>
+                          <span>·</span>
+                          <span>★ {p.rating} ({p.reviewCount})</span>
+                          {p.bsr > 0 && (
+                            <>
+                              <span>·</span>
+                              <span>BSR #{p.bsr.toLocaleString('en-IN')} ({est.label})</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
                     <div className="amz-metrics-row">
@@ -1195,6 +1213,17 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                   placeholder="Full Amazon.in listing title"
                   value={form.title}
                   onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="amz-image-url">Product Image URL (auto-filled by Extension)</label>
+                <input
+                  id="amz-image-url"
+                  type="url"
+                  placeholder="https://m.media-amazon.com/images/I/..."
+                  value={form.imageUrl || ''}
+                  onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))}
                 />
               </div>
 

@@ -7259,6 +7259,33 @@ table tbody tr:hover {
 }
 
 /* ---------- Amazon Seller Hub Chrome Extension Page ---------- */
+.amz-card-prod {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.amz-card-thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  object-fit: contain;
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.amz-card-thumb-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--canvas);
+  color: var(--navy);
+  font-weight: 800;
+  font-size: 20px;
+}
+
 .amz-ext-page {
   display: grid;
   gap: 16px;

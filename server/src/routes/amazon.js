@@ -14,6 +14,11 @@ function cleanNum(val, fallback = 0) {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
+function cleanImageUrl(raw) {
+  const s = String(raw || '').trim();
+  return /^https?:\/\//i.test(s) ? s.slice(0, 1000) : '';
+}
+
 function cleanStrings(raw, max = 30) {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -48,6 +53,7 @@ router.post('/', async (req, res) => {
       brandName,
       asin,
       title,
+      imageUrl: cleanImageUrl(req.body.imageUrl),
       category: String(req.body.category || 'Home & Kitchen').trim(),
       fulfillment: ALLOWED_FULFILLMENT.has(req.body.fulfillment) ? req.body.fulfillment : 'FBA',
       sellingPrice: cleanNum(req.body.sellingPrice, 0),
@@ -115,6 +121,7 @@ router.patch('/:id', async (req, res) => {
       if (!t) return res.status(400).json({ message: 'Title cannot be empty' });
       item.title = t;
     }
+    if (req.body.imageUrl !== undefined) item.imageUrl = cleanImageUrl(req.body.imageUrl);
     if (req.body.category !== undefined) item.category = String(req.body.category || '').trim();
     if (req.body.fulfillment !== undefined && ALLOWED_FULFILLMENT.has(req.body.fulfillment)) {
       item.fulfillment = req.body.fulfillment;

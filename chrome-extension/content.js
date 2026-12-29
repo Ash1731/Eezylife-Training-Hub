@@ -366,20 +366,78 @@
     return out;
   }
 
+  function extractMainImage() {
+    const candidates = [
+      document.querySelector('#landingImage'),
+      document.querySelector('#imgTagWrapperId img'),
+      document.querySelector('#main-image-container img[data-old-hires]'),
+      document.querySelector('#main-image-container img.a-dynamic-image'),
+      document.querySelector('img[data-old-hires]'),
+    ];
+    for (const img of candidates) {
+      if (!img) continue;
+      const hi = (img.getAttribute('data-old-hires') || '').trim();
+      if (/^https?:\/\//i.test(hi)) return hi;
+      const src = (img.getAttribute('src') || '').trim();
+      if (/^https?:\/\//i.test(src) && !/data:image|transparent-pixel|grey-pixel/i.test(src)) return src;
+    }
+    return '';
+  }
+
   function scrapeReviews() {
-    const nodes = Array.from(document.querySelectorAll('[data-hook="review"]')).slice(0, 12);
+    const selectors = [
+      '[data-hook="review"]',
+      '#cm-cr-dp-review-list .review',
+      '#reviewsMedley .review',
+      '.cr-widget-FocalReviews [data-hook="review"]',
+      '[id^="customer_review-"]',
+    ];
+    const seenIds = new Set();
+    const nodes = [];
+    for (const sel of selectors) {
+      for (const el of document.querySelectorAll(sel)) {
+        const key = el.id || cleanNodeText(el).slice(0, 80);
+        if (!key || seenIds.has(key)) continue;
+        seenIds.add(key);
+        nodes.push(el);
+        if (nodes.length >= 16) break;
+      }
+      if (nodes.length >= 16) break;
+    }
+
     const items = nodes.map(el => {
-      const rStr = el.querySelector('[data-hook="review-star-rating"], [data-hook="cmps-review-star-rating"]')?.textContent || '';
+      const rStr = el.querySelector('[data-hook="review-star-rating"], [data-hook="cmps-review-star-rating"], .a-icon-star .a-icon-alt, .review-rating')?.textContent || '';
       const rMatch = rStr.match(/([\d.]+)/);
       const stars = rMatch ? Number(rMatch[1]) : 0;
-      const title = (el.querySelector('[data-hook="review-title"] span:last-child, [data-hook="review-title"]')?.textContent || '').trim();
-      const body = (el.querySelector('[data-hook="review-body"] span, [data-hook="review-body"]')?.textContent || '').trim().slice(0, 260);
-      return { stars, title, body };
-    }).filter(r => r.body);
+      const titleEl = el.querySelector('[data-hook="review-title"] span:not(.a-letter-space):last-child, [data-hook="review-title"] a, .review-title');
+      const title = cleanNodeText(titleEl).replace(/^[\d.]+\s*out of\s*5\s*stars\s*/i, '').trim();
+      const bodyEl = el.querySelector('[data-hook="review-body"] span, [data-hook="review-body"], .review-text-content');
+      const body = cleanNodeText(bodyEl).slice(0, 280);
+      return { stars, title: title || 'Customer Review', body };
+    }).filter(r => r.body && r.body.length > 4);
+
+    // Star distribution histogram (5★..1★ %) — visible even before review bodies load
+    const histogram = [];
+    const histRows = document.querySelectorAll('#histogramTable tr, ul.a-unordered-list.histogram li, [data-hook="rating-histogram"] li');
+    for (const row of histRows) {
+      const txt = cleanNodeText(row);
+      const sm = txt.match(/([1-5])\s*star/i);
+      const pm = txt.match(/(\d{1,3})\s*%/);
+      if (sm && pm) {
+        const star = Number(sm[1]);
+        const pct = Math.min(100, Number(pm[1]));
+        if (!histogram.some(h => h.star === star)) histogram.push({ star, pct });
+      }
+    }
+    histogram.sort((a, b) => b.star - a.star);
+
+    // Amazon AI / Customer summary snippet when available
+    const summaryEl = document.querySelector('#product-summary p, [data-testid="overall-summary"], #cr-dp-summarization-attributes');
+    const summary = cleanNodeText(summaryEl).slice(0, 320);
 
     const positive = items.filter(r => r.stars >= 4).length;
     const critical = items.filter(r => r.stars > 0 && r.stars <= 3).length;
-    return { items, positive, critical };
+    return { items, positive, critical, histogram, summary };
   }
 
   function scrapeProduct() {
@@ -445,10 +503,12 @@
 
     const keywordRows = extractKeywordRows(title, bullets, description);
     const reviews = scrapeReviews();
+    const imageUrl = extractMainImage();
 
     return {
       asin,
       title,
+      imageUrl,
       brandName,
       sellingPrice,
       mrp,
@@ -546,6 +606,7 @@
           brandName: (extra.brandTag || product.brandName || 'Client Brand').trim(),
           asin: product.asin,
           title: product.title,
+          imageUrl: product.imageUrl || '',
           fulfillment: product.fulfillment,
           sellingPrice: Math.round(product.sellingPrice || 0),
           cogs: Number(extra.cogs) || 0,
@@ -614,10 +675,11 @@
       <div id="eezy-modal" role="dialog" aria-modal="true">
         <div class="eezy-m-head">
           <div class="eezy-m-head-left">
-            <span class="eezy-mark">E</span>
-            <div>
+            ${p.imageUrl ? `<img class="eezy-m-thumb" src="${esc(p.imageUrl)}" alt="" />` : '<span class="eezy-mark">E</span>'}
+            <div style="min-width:0;">
               <h2>${activeModalTab === 'delivery' ? 'Delivery Timelines' : activeModalTab === 'keywords' ? 'Product Keyword Tracker' : activeModalTab === 'profit' ? 'FBA / Easy Ship Profit Calculator (₹)' : activeModalTab === 'reviews' ? 'Review Insights' : 'LQI Score Breakdown'}</h2>
-              <div style="font-size:11.5px;color:#64748b;">${esc(p.brandName)} · ASIN: <strong>${p.asin}</strong> · Live DOM scan (${p.scannedAt})</div>
+              <div class="eezy-m-prod-title" title="${esc(p.title)}">${esc(p.title || p.brandName)}</div>
+              <div style="font-size:11px;color:#64748b;">${esc(p.brandName)} · ASIN: <strong>${p.asin}</strong> · Live DOM scan (${p.scannedAt})</div>
             </div>
           </div>
           <button type="button" class="eezy-m-close" id="eezy-m-close-btn">✕</button>
@@ -660,8 +722,14 @@
               </div>
 
               <div style="display:grid;gap:12px;align-content:start;">
-                <div style="border:1px solid #dbe4ee;border-radius:12px;padding:14px;background:#f8fafc;display:grid;gap:8px;">
-                  <strong style="font-size:13.5px;">Product Snapshot (Live)</strong>
+                <div style="border:1px solid #dbe4ee;border-radius:12px;padding:14px;background:#f8fafc;display:grid;gap:9px;">
+                  <div class="eezy-snap-head">
+                    ${p.imageUrl ? `<img class="eezy-snap-thumb" src="${esc(p.imageUrl)}" alt="" />` : ''}
+                    <div style="min-width:0;">
+                      <strong style="display:block;font-size:12.5px;color:#0f172a;line-height:1.35;">${esc(p.title || p.brandName)}</strong>
+                      <span style="font-size:11px;color:#64748b;">Live Snapshot · ${p.asin}</span>
+                    </div>
+                  </div>
                   <div class="eezy-sc-row"><span>Brand</span><strong>${esc(p.brandName)}</strong></div>
                   <div class="eezy-sc-row"><span>Sold By</span><strong>${esc(p.soldBy)}</strong></div>
                   <div class="eezy-sc-row"><span>Price</span><strong>₹${p.sellingPrice.toLocaleString('en-IN')}${p.discountPct ? ` (-${p.discountPct}%)` : ''}</strong></div>
@@ -806,20 +874,44 @@
             </div>
           ` : `
             <div class="eezy-deliv-kpis" style="grid-template-columns:repeat(3,1fr);">
-              <div class="eezy-dkpi"><small>Overall Rating</small><strong>★ ${p.rating} (${p.reviewCount})</strong></div>
+              <div class="eezy-dkpi"><small>Overall Rating</small><strong>★ ${p.rating} (${p.reviewCount.toLocaleString('en-IN')})</strong></div>
               <div class="eezy-dkpi"><small>Visible Positive (4–5★)</small><strong style="color:#047857;">${p.reviews.positive}</strong></div>
               <div class="eezy-dkpi"><small>Visible Critical (1–3★)</small><strong style="color:#b91c1c;">${p.reviews.critical}</strong></div>
             </div>
+            ${p.reviews.histogram?.length > 0 ? `
+              <div class="eezy-hist-box">
+                <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">Rating Distribution (Live from Amazon.in)</div>
+                ${p.reviews.histogram.map(h => `
+                  <div class="eezy-hist-row">
+                    <span>${h.star}★</span>
+                    <div class="eezy-hist-track"><div class="eezy-hist-fill" style="width:${h.pct}%;"></div></div>
+                    <strong>${h.pct}%</strong>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+            ${p.reviews.summary ? `
+              <div style="border:1px solid #dbe4ee;border-radius:10px;padding:11px 13px;background:#f8fbff;font-size:12px;color:#334155;line-height:1.5;">
+                <strong style="color:#0f172a;">Customer Summary:</strong> ${esc(p.reviews.summary)}
+              </div>
+            ` : ''}
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <span style="font-size:12px;font-weight:700;color:#0f172a;">Loaded Customer Reviews (${p.reviews.items.length})</span>
+              <div style="display:flex;gap:7px;">
+                <button type="button" class="eezy-sbtn" id="eezy-rev-scroll">↓ Load Reviews Section</button>
+                <button type="button" class="eezy-sbtn primary" id="eezy-rev-refresh">↻ Refresh Reviews</button>
+              </div>
+            </div>
             ${p.reviews.items.length === 0 ? `
               <div style="padding:18px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;">
-                Scroll down to the Customer Reviews section on Amazon.in so reviews load, then reopen this tab.
+                Amazon.in loads review text lazily when you scroll down. Click <strong>Load Reviews Section</strong>, wait 1 second, then click <strong>Refresh Reviews</strong>.
               </div>
             ` : `
               <div style="display:grid;gap:8px;">
                 ${p.reviews.items.map(r => `
                   <div style="border:1px solid #e2e8f0;border-radius:9px;padding:10px 12px;background:#f8fafc;">
                     <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:3px;">
-                      <span style="color:#d97706;">★ ${r.stars}</span> · ${esc(r.title)}
+                      <span style="color:#d97706;">★ ${r.stars || '—'}</span> · ${esc(r.title)}
                     </div>
                     <div style="font-size:12px;color:#475569;line-height:1.45;">${esc(r.body)}</div>
                   </div>
@@ -848,9 +940,35 @@
     bg.querySelectorAll('.eezy-m-tab').forEach(btn => {
       btn.onclick = () => {
         activeModalTab = btn.dataset.mtab;
+        if (activeModalTab === 'reviews' && currentProduct) {
+          currentProduct.reviews = scrapeReviews();
+        }
         renderModal();
       };
     });
+
+    const revRefresh = document.getElementById('eezy-rev-refresh');
+    if (revRefresh) {
+      revRefresh.onclick = () => {
+        currentProduct.reviews = scrapeReviews();
+        renderModal();
+      };
+    }
+
+    const revScroll = document.getElementById('eezy-rev-scroll');
+    if (revScroll) {
+      revScroll.onclick = () => {
+        const el = document.querySelector('#reviewsMedley, #cm-cr-dp-review-list, #customerReviews');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        else window.scrollTo({ top: document.body.scrollHeight * 0.72, behavior: 'smooth' });
+        setTimeout(() => {
+          if (currentProduct) {
+            currentProduct.reviews = scrapeReviews();
+            if (modalOpen && activeModalTab === 'reviews') renderModal();
+          }
+        }, 1200);
+      };
+    }
 
     const setStatus = (txt, isErr) => {
       const el = document.getElementById('eezy-m-status');
@@ -962,6 +1080,15 @@
             <button type="button" class="eezy-sbtn primary" id="eezy-s-save">+ Track Product</button>
           </div>
         </div>
+        ${(p.imageUrl || p.title) ? `
+          <div class="eezy-prod-banner">
+            ${p.imageUrl ? `<img class="eezy-prod-thumb" src="${esc(p.imageUrl)}" alt="${esc(p.brandName)}" />` : ''}
+            <div class="eezy-prod-info">
+              <strong title="${esc(p.title)}">${esc(p.title || p.brandName)}</strong>
+              <span>${esc(p.brandName)} · ${p.fulfillment}${p.sellingPrice > 0 ? ` · ₹${p.sellingPrice.toLocaleString('en-IN')}` : ''}</span>
+            </div>
+          </div>
+        ` : ''}
         <div class="eezy-strip-grid">
           <div class="eezy-kpi-cell">
             <span class="eezy-kpi-lbl">BSR Rank</span>
