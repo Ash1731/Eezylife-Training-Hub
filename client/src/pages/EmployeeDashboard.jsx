@@ -7,6 +7,7 @@ import Countdown from '../components/Countdown.jsx';
 import VideoLinkHelp from '../components/VideoLinkHelp.jsx';
 import AccountManagers from './AccountManagers.jsx';
 import BrandMeetings from './BrandMeetings.jsx';
+import AmazonSellerHub from './AmazonSellerHub.jsx';
 import { Alert, useToast } from '../components/Toast.jsx';
 import {
   IconHome,
@@ -19,6 +20,7 @@ import {
   IconBriefcase,
   IconCalendar,
   IconSearch,
+  IconTrendingUp,
 } from '../components/Icons.jsx';
 
 function extractYtPreview(url = '') {
@@ -122,6 +124,7 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
     { key: 'submit', label: 'Submit Video', icon: <IconUpload /> },
     ...(acctData.isLive ? [{ key: 'accounts', label: 'Account Managers', icon: <IconBriefcase /> }] : []),
     { key: 'meetings', label: 'Brand Meetings', icon: <IconCalendar /> },
+    { key: 'amazon', label: 'Amazon Seller Hub', icon: <IconTrendingUp /> },
     { key: 'points', label: 'Leaderboard & Points', icon: <IconAward /> },
   ];
 
@@ -646,6 +649,7 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
         <AccountManagers employees={acctData.items} readOnly />
       )}
       {section === 'meetings' && <BrandMeetings user={user} isAdmin={false} />}
+      {section === 'amazon' && <AmazonSellerHub user={user} isAdmin={false} />}
 
       {section === 'points' && (
         <>

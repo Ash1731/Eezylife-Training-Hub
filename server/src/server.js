@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 import trainingRoutes from './routes/trainings.js';
 import meetingRoutes from './routes/meetings.js';
+import amazonRoutes from './routes/amazon.js';
 import { startJobs } from './jobs/scheduler.js';
 
 const app = express();
@@ -20,6 +21,7 @@ app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }), authRoute
 app.use('/api/admin', adminRoutes);
 app.use('/api/trainings', trainingRoutes);
 app.use('/api/meetings', meetingRoutes);
+app.use('/api/amazon', amazonRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, ts: Date.now() });

@@ -10,6 +10,7 @@ import VideoLinkHelp from '../components/VideoLinkHelp.jsx';
 import AuditLogs from './AuditLogs.jsx';
 import AccountManagers from './AccountManagers.jsx';
 import BrandMeetings from './BrandMeetings.jsx';
+import AmazonSellerHub from './AmazonSellerHub.jsx';
 import {
   IconCheckSquare,
   IconUsers,
@@ -28,6 +29,7 @@ import {
   IconDownload,
   IconBriefcase,
   IconCalendar,
+  IconTrendingUp,
 } from '../components/Icons.jsx';
 
 const emptyQ = () => ({ question: '', options: ['', ''], answerIndex: 0 });
@@ -149,6 +151,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     { key: 'employees', label: 'Employees', icon: <IconUsers /> },
     { key: 'accounts', label: 'Account Managers', icon: <IconBriefcase /> },
     { key: 'meetings', label: 'Brand Meetings', icon: <IconCalendar /> },
+    { key: 'amazon', label: 'Amazon Seller Hub', icon: <IconTrendingUp /> },
     { key: 'library', label: 'Video Library', icon: <IconVideo /> },
     { key: 'feed', label: 'All Videos Feed', icon: <IconGlobe /> },
     { key: 'create', label: 'Add Training', icon: <IconUpload /> },
@@ -1839,6 +1842,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
 
       {section === 'accounts' && <AccountManagers employees={employees} onReload={() => loadAll(month)} />}
       {section === 'meetings' && <BrandMeetings user={user} employees={employees} isAdmin />}
+      {section === 'amazon' && <AmazonSellerHub user={user} employees={employees} isAdmin />}
 
       {section === 'audit' && <AuditLogs search={search} />}
 

@@ -1,0 +1,1093 @@
+import { useEffect, useMemo, useState } from 'react';
+import api from '../api.js';
+import { useToast } from '../components/Toast.jsx';
+import ConfirmModal from '../components/ConfirmModal.jsx';
+import {
+  IconCheckCircle,
+  IconDownload,
+  IconEdit,
+  IconPlus,
+  IconSearch,
+  IconTrash,
+  IconTrendingUp,
+  IconX,
+} from '../components/Icons.jsx';
+
+const CATEGORY_PRESETS = [
+  { name: 'Home & Kitchen', referralPct: 12 },
+  { name: 'Electronics & Appliances', referralPct: 9 },
+  { name: 'Kitchen Appliances', referralPct: 10 },
+  { name: 'Beauty & Personal Care', referralPct: 15 },
+  { name: 'Health & Household', referralPct: 13 },
+  { name: 'Fashion & Apparel', referralPct: 17 },
+  { name: 'Toys & Baby', referralPct: 11 },
+  { name: 'Sports & Fitness', referralPct: 13 },
+];
+
+const EMPTY_FORM = {
+  brandName: '',
+  asin: '',
+  title: '',
+  category: 'Home & Kitchen',
+  fulfillment: 'FBA',
+  sellingPrice: 999,
+  cogs: 350,
+  referralPct: 12,
+  shippingFee: 65,
+  gstPct: 18,
+  miscFee: 20,
+  bsr: 1200,
+  rating: 4.3,
+  reviewCount: 45,
+  imageCount: 6,
+  hasAPlus: true,
+  bullets: ['', '', '', '', ''],
+  description: '',
+  keywords: [],
+  notes: '',
+};
+
+function computeProfit(p) {
+  const price = Number(p.sellingPrice) || 0;
+  const cogs = Number(p.cogs) || 0;
+  const refPct = Number(p.referralPct) || 0;
+  const shipping = Number(p.shippingFee) || 0;
+  const misc = Number(p.miscFee) || 0;
+  const gstPct = Number(p.gstPct) || 0;
+
+  const referralFee = +(price * (refPct / 100)).toFixed(2);
+  // Tax-inclusive MRP GST component
+  const gstAmount = gstPct > 0 ? +(price - price / (1 + gstPct / 100)).toFixed(2) : 0;
+  const totalCosts = +(cogs + referralFee + shipping + misc + gstAmount).toFixed(2);
+  const netProfit = +(price - totalCosts).toFixed(2);
+  const marginPct = price > 0 ? +((netProfit / price) * 100).toFixed(1) : 0;
+  const roiPct = cogs > 0 ? +((netProfit / cogs) * 100).toFixed(1) : 0;
+  const breakevenAcos = marginPct > 0 ? marginPct : 0;
+
+  return {
+    price,
+    cogs,
+    referralFee,
+    shipping,
+    misc,
+    gstAmount,
+    totalCosts,
+    netProfit,
+    marginPct,
+    roiPct,
+    breakevenAcos,
+  };
+}
+
+function computeLqs(p) {
+  const titleLen = (p.title || '').trim().length;
+  const bullets = (p.bullets || []).filter(b => b.trim().length > 0);
+  const longBullets = bullets.filter(b => b.trim().length >= 80);
+  const descLen = (p.description || '').trim().length;
+  const imgs = Number(p.imageCount) || 0;
+  const rating = Number(p.rating) || 0;
+  const reviews = Number(p.reviewCount) || 0;
+
+  const checks = [
+    { label: 'Title length 100–200 chars', pass: titleLen >= 100 && titleLen <= 210, pts: 15, detail: `${titleLen} chars` },
+    { label: '5 bullet points filled', pass: bullets.length >= 5, pts: 15, detail: `${bullets.length}/5` },
+    { label: 'Detailed bullets (80+ chars each)', pass: longBullets.length >= 4, pts: 10, detail: `${longBullets.length}/5 detailed` },
+    { label: '7+ product images', pass: imgs >= 7, pts: 15, detail: `${imgs} images` },
+    { label: 'A+ / Brand Story enabled', pass: !!p.hasAPlus, pts: 15, detail: p.hasAPlus ? 'Active' : 'Missing' },
+    { label: 'Description 250+ chars', pass: descLen >= 250, pts: 10, detail: `${descLen} chars` },
+    { label: 'Rating 4.0★ or higher', pass: rating >= 4.0, pts: 10, detail: `${rating}★` },
+    { label: '25+ customer reviews', pass: reviews >= 25, pts: 10, detail: `${reviews} reviews` },
+  ];
+
+  const score = checks.reduce((sum, c) => sum + (c.pass ? c.pts : Math.round(c.pts * 0.25)), 0);
+  const capped = Math.min(100, score);
+  const tier = capped >= 80 ? { label: 'Optimized', cls: 'completed' } : capped >= 55 ? { label: 'Good', cls: 'pending' } : { label: 'Needs SEO', cls: 'missed' };
+  return { score: capped, tier, checks };
+}
+
+function estimateMonthlyFromBsr(bsr) {
+  const rank = Number(bsr) || 0;
+  if (rank <= 0) return { units: 0, label: '—' };
+  if (rank <= 100) return { units: 1800, label: '1,500+ / mo' };
+  if (rank <= 500) return { units: 750, label: '600–900 / mo' };
+  if (rank <= 2000) return { units: 320, label: '250–400 / mo' };
+  if (rank <= 10000) return { units: 110, label: '80–140 / mo' };
+  if (rank <= 30000) return { units: 40, label: '25–55 / mo' };
+  return { units: 15, label: '10–20 / mo' };
+}
+
+function fmtInr(n) {
+  const val = Number(n) || 0;
+  return `₹${val.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+}
+
+export default function AmazonSellerHub({ user, employees = [], isAdmin = false }) {
+  const toast = useToast();
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState('tracker'); // tracker | profit | lqs
+
+  // Filters
+  const [search, setSearch] = useState('');
+  const [brandFilter, setBrandFilter] = useState('all');
+  const [fulfillFilter, setFulfillFilter] = useState('all');
+
+  // Add / Edit ASIN modal
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [kwInput, setKwInput] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(null);
+  const [delBusy, setDelBusy] = useState(false);
+
+  // Interactive Calculator & LQS workspaces
+  const [calcTargetId, setCalcTargetId] = useState('');
+  const [calcData, setCalcData] = useState(EMPTY_FORM);
+  const [calcSaving, setCalcSaving] = useState(false);
+
+  const [lqsTargetId, setLqsTargetId] = useState('');
+  const [lqsData, setLqsData] = useState(EMPTY_FORM);
+  const [lqsKwInput, setLqsKwInput] = useState('');
+  const [lqsSaving, setLqsSaving] = useState(false);
+
+  async function loadProducts() {
+    setLoading(true);
+    try {
+      const { data } = await api.get('/amazon');
+      const list = Array.isArray(data) ? data : [];
+      setProducts(list);
+      if (list.length > 0 && !calcTargetId) {
+        setCalcTargetId(list[0]._id);
+        setCalcData(normalizeProduct(list[0]));
+      }
+      if (list.length > 0 && !lqsTargetId) {
+        setLqsTargetId(list[0]._id);
+        setLqsData(normalizeProduct(list[0]));
+      }
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not load Amazon ASINs.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadProducts();
+  }, []);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = e => {
+      if (e.key === 'Escape' && !saving) setModalOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [modalOpen, saving]);
+
+  function normalizeProduct(p) {
+    const bullets = Array.isArray(p.bullets) ? [...p.bullets] : [];
+    while (bullets.length < 5) bullets.push('');
+    return {
+      ...EMPTY_FORM,
+      ...p,
+      bullets: bullets.slice(0, 5),
+      keywords: Array.isArray(p.keywords) ? p.keywords : [],
+    };
+  }
+
+  const brandSuggestions = useMemo(() => {
+    const set = new Set();
+    for (const p of products) if (p.brandName) set.add(p.brandName);
+    for (const emp of employees) {
+      for (const a of emp.managedAccounts || []) {
+        if (a.accountName?.trim()) set.add(a.accountName.trim());
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [products, employees]);
+
+  const stats = useMemo(() => {
+    const total = products.length;
+    if (!total) return { total: 0, avgMargin: 0, avgLqs: 0, optimized: 0 };
+    const margins = products.map(p => computeProfit(p).marginPct);
+    const lqss = products.map(p => computeLqs(p).score);
+    const avgMargin = +(margins.reduce((a, b) => a + b, 0) / total).toFixed(1);
+    const avgLqs = Math.round(lqss.reduce((a, b) => a + b, 0) / total);
+    const optimized = lqss.filter(s => s >= 80).length;
+    return { total, avgMargin, avgLqs, optimized };
+  }, [products]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter(p => {
+      if (brandFilter !== 'all' && p.brandName !== brandFilter) return false;
+      if (fulfillFilter !== 'all' && p.fulfillment !== fulfillFilter) return false;
+      if (!q) return true;
+      return (
+        p.asin?.toLowerCase().includes(q) ||
+        p.brandName?.toLowerCase().includes(q) ||
+        p.title?.toLowerCase().includes(q) ||
+        p.category?.toLowerCase().includes(q) ||
+        (p.keywords || []).some(k => k.toLowerCase().includes(q))
+      );
+    });
+  }, [products, search, brandFilter, fulfillFilter]);
+
+  function openCreate() {
+    setEditing(null);
+    setKwInput('');
+    setForm({ ...EMPTY_FORM, bullets: ['', '', '', '', ''], keywords: [] });
+    setModalOpen(true);
+  }
+
+  function openEdit(p) {
+    setEditing(p);
+    setKwInput('');
+    setForm(normalizeProduct(p));
+    setModalOpen(true);
+  }
+
+  function canModify(p) {
+    return isAdmin || String(p.owner?._id || p.owner) === String(user?.id);
+  }
+
+  function addFormKeyword() {
+    const clean = kwInput.trim();
+    if (!clean) return;
+    if (!(form.keywords || []).includes(clean)) {
+      setForm(f => ({ ...f, keywords: [...(f.keywords || []), clean] }));
+    }
+    setKwInput('');
+  }
+
+  async function saveAsin(e) {
+    e.preventDefault();
+    if (!form.brandName.trim()) return toast?.warning('Brand name is required.');
+    if (!/^[A-Za-z0-9]{10}$/.test(form.asin.trim())) {
+      return toast?.warning('ASIN must be exactly 10 letters/numbers (e.g. B09XYZ1234).');
+    }
+    if (!form.title.trim()) return toast?.warning('Product title is required.');
+
+    setSaving(true);
+    try {
+      const payload = {
+        ...form,
+        brandName: form.brandName.trim(),
+        asin: form.asin.trim().toUpperCase(),
+        title: form.title.trim(),
+        bullets: (form.bullets || []).map(b => b.trim()).filter(Boolean),
+      };
+      if (editing) {
+        await api.patch(`/amazon/${editing._id}`, payload);
+        toast?.success(`Updated ${payload.asin} (${payload.brandName}).`);
+      } else {
+        await api.post('/amazon', payload);
+        toast?.success(`Added ${payload.asin} (${payload.brandName}).`);
+      }
+      setModalOpen(false);
+      await loadProducts();
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not save ASIN.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!confirmDel) return;
+    setDelBusy(true);
+    try {
+      await api.delete(`/amazon/${confirmDel._id}`);
+      toast?.success(`Removed ${confirmDel.asin}.`);
+      setConfirmDel(null);
+      await loadProducts();
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not delete ASIN.');
+    } finally {
+      setDelBusy(false);
+    }
+  }
+
+  async function saveCalcToAsin() {
+    if (!calcTargetId) return;
+    setCalcSaving(true);
+    try {
+      await api.patch(`/amazon/${calcTargetId}`, {
+        category: calcData.category,
+        fulfillment: calcData.fulfillment,
+        sellingPrice: Number(calcData.sellingPrice) || 0,
+        cogs: Number(calcData.cogs) || 0,
+        referralPct: Number(calcData.referralPct) || 0,
+        shippingFee: Number(calcData.shippingFee) || 0,
+        gstPct: Number(calcData.gstPct) || 0,
+        miscFee: Number(calcData.miscFee) || 0,
+      });
+      toast?.success('Saved updated pricing & fees to ASIN.');
+      await loadProducts();
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not save pricing.');
+    } finally {
+      setCalcSaving(false);
+    }
+  }
+
+  async function saveLqsToAsin() {
+    if (!lqsTargetId) return;
+    setLqsSaving(true);
+    try {
+      await api.patch(`/amazon/${lqsTargetId}`, {
+        title: lqsData.title,
+        imageCount: Number(lqsData.imageCount) || 0,
+        hasAPlus: !!lqsData.hasAPlus,
+        rating: Number(lqsData.rating) || 0,
+        reviewCount: Number(lqsData.reviewCount) || 0,
+        bullets: (lqsData.bullets || []).map(b => b.trim()).filter(Boolean),
+        description: lqsData.description,
+        keywords: lqsData.keywords || [],
+      });
+      toast?.success('Saved SEO audit & keywords to ASIN.');
+      await loadProducts();
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not save listing audit.');
+    } finally {
+      setLqsSaving(false);
+    }
+  }
+
+  function exportCsv() {
+    if (!filtered.length) return toast?.warning('No ASINs to export.');
+    const esc = v => {
+      const s = String(v ?? '');
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const headers = [
+      'Brand', 'ASIN', 'Title', 'Category', 'Fulfillment',
+      'Price (INR)', 'COGS (INR)', 'Net Profit (INR)', 'Margin %', 'ROI %',
+      'BSR', 'Rating', 'Reviews', 'LQS Score', 'Keywords',
+    ];
+    const rows = filtered.map(p => {
+      const prof = computeProfit(p);
+      const lqs = computeLqs(p);
+      return [
+        p.brandName, p.asin, p.title, p.category, p.fulfillment,
+        prof.price, prof.cogs, prof.netProfit, `${prof.marginPct}%`, `${prof.roiPct}%`,
+        p.bsr, p.rating, p.reviewCount, `${lqs.score}/100`, (p.keywords || []).join(' | '),
+      ];
+    });
+    const csv = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'amazon-in-seller-hub.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast?.success('Downloaded amazon-in-seller-hub.csv');
+  }
+
+  const liveCalc = useMemo(() => computeProfit(calcData), [calcData]);
+  const liveLqs = useMemo(() => computeLqs(lqsData), [lqsData]);
+
+  return (
+    <div style={{ display: 'grid', gap: 18 }}>
+      <div className="page-header" style={{ marginBottom: 0 }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1>Amazon.in Seller Hub</h1>
+            <span className="badge amz-mkt-badge">Amazon.in · INR ₹</span>
+          </div>
+          <p className="page-subtitle">
+            SellerApp-style workspace for client Seller Central accounts — track ASINs, calculate FBA / Easy Ship profit &amp; GST, and audit Listing Quality Scores (LQS).
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={filtered.length === 0}>
+            <IconDownload size={14} />
+            Export CSV
+          </button>
+          <button type="button" className="btn btn-sm btn-primary" onClick={openCreate}>
+            <IconPlus size={14} />
+            Add Client ASIN
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Strip */}
+      <div className="stat-grid" style={{ marginBottom: 0 }}>
+        <button type="button" className="stat-card stat-card-btn" onClick={() => setTab('tracker')}>
+          <div className="stat-label">Tracked Client ASINs</div>
+          <div className="stat-value">{stats.total}</div>
+        </button>
+        <button type="button" className="stat-card stat-card-btn" onClick={() => setTab('profit')}>
+          <div className="stat-label">Avg Net Margin</div>
+          <div className="stat-value" style={{ color: stats.avgMargin >= 15 ? 'var(--green)' : '#d97706' }}>
+            {stats.avgMargin}%
+          </div>
+        </button>
+        <button type="button" className="stat-card stat-card-btn" onClick={() => setTab('lqs')}>
+          <div className="stat-label">Avg Listing Score</div>
+          <div className="stat-value" style={{ color: 'var(--brand)' }}>{stats.avgLqs}/100</div>
+        </button>
+        <div className="stat-card">
+          <div className="stat-label">SEO Optimized (80+)</div>
+          <div className="stat-value" style={{ color: '#059669' }}>{stats.optimized}</div>
+        </div>
+      </div>
+
+      {/* Workspace Tabs */}
+      <div className="tab-bar" style={{ marginBottom: 2 }}>
+        <button type="button" className={`tab-btn${tab === 'tracker' ? ' active' : ''}`} onClick={() => setTab('tracker')}>
+          Client ASIN Tracker ({products.length})
+        </button>
+        <button type="button" className={`tab-btn${tab === 'profit' ? ' active' : ''}`} onClick={() => setTab('profit')}>
+          FBA / Easy Ship Profit Calculator (₹)
+        </button>
+        <button type="button" className={`tab-btn${tab === 'lqs' ? ' active' : ''}`} onClick={() => setTab('lqs')}>
+          Listing Quality Score (LQS) &amp; SEO
+        </button>
+      </div>
+
+      {tab === 'tracker' && (
+        <>
+          <div className="emp-table-toolbar">
+            <div className="emp-search-box">
+              <IconSearch size={15} />
+              <input
+                type="search"
+                placeholder="Search ASIN (e.g. B0...), brand, title, or keyword…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
+            </div>
+
+            <div className="lib-controls">
+              <select className="audit-limit-select" value={brandFilter} onChange={e => setBrandFilter(e.target.value)}>
+                <option value="all">All brands</option>
+                {brandSuggestions.map(b => <option key={b} value={b}>{b}</option>)}
+              </select>
+              <select className="audit-limit-select" value={fulfillFilter} onChange={e => setFulfillFilter(e.target.value)}>
+                <option value="all">All fulfillment</option>
+                <option value="FBA">FBA</option>
+                <option value="Easy Ship">Easy Ship</option>
+                <option value="Self Ship">Self Ship</option>
+              </select>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="panel" style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
+              Loading Amazon.in ASINs…
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="empty-state">
+              <h3>No client ASINs tracked yet</h3>
+              <p>Click <strong>Add Client ASIN</strong> to track a product's margin, BSR, keywords, and Listing Quality Score.</p>
+            </div>
+          ) : (
+            <div className="amz-grid">
+              {filtered.map(p => {
+                const prof = computeProfit(p);
+                const lqs = computeLqs(p);
+                const est = estimateMonthlyFromBsr(p.bsr);
+                const editable = canModify(p);
+                return (
+                  <article key={p._id} className="panel amz-card">
+                    <div className="amz-card-top">
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span className="badge acct-name-pill">{p.brandName}</span>
+                        <a
+                          href={`https://www.amazon.in/dp/${p.asin}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="badge amz-asin-pill"
+                          title="Open on Amazon.in"
+                        >
+                          {p.asin} ↗
+                        </a>
+                        <span className="badge info">{p.fulfillment}</span>
+                      </div>
+                      <span className={`badge ${lqs.tier.cls}`}>LQS {lqs.score}/100</span>
+                    </div>
+
+                    <h3 className="amz-card-title">{p.title}</h3>
+                    <div className="amz-card-sub">
+                      <span>{p.category}</span>
+                      <span>·</span>
+                      <span>★ {p.rating} ({p.reviewCount})</span>
+                      {p.bsr > 0 && (
+                        <>
+                          <span>·</span>
+                          <span>BSR #{p.bsr.toLocaleString('en-IN')} ({est.label})</span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="amz-metrics-row">
+                      <div>
+                        <small>Price</small>
+                        <strong>{fmtInr(prof.price)}</strong>
+                      </div>
+                      <div>
+                        <small>Net Profit</small>
+                        <strong style={{ color: prof.netProfit >= 0 ? '#047857' : '#b91c1c' }}>
+                          {fmtInr(prof.netProfit)}
+                        </strong>
+                      </div>
+                      <div>
+                        <small>Margin</small>
+                        <strong style={{ color: prof.marginPct >= 15 ? '#047857' : '#b45309' }}>
+                          {prof.marginPct}%
+                        </strong>
+                      </div>
+                      <div>
+                        <small>Break-even ACoS</small>
+                        <strong>{prof.breakevenAcos}%</strong>
+                      </div>
+                    </div>
+
+                    <div className="amz-lqs-bar-wrap">
+                      <div className="amz-lqs-bar-head">
+                        <span>Listing Quality</span>
+                        <strong>{lqs.score}/100 · {lqs.tier.label}</strong>
+                      </div>
+                      <div className="mtg-progress-track">
+                        <div className="mtg-progress-fill" style={{ width: `${lqs.score}%` }} />
+                      </div>
+                    </div>
+
+                    <div className="amz-card-foot">
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            setCalcTargetId(p._id);
+                            setCalcData(normalizeProduct(p));
+                            setTab('profit');
+                          }}
+                        >
+                          <IconTrendingUp size={13} />
+                          Profit Calc
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            setLqsTargetId(p._id);
+                            setLqsData(normalizeProduct(p));
+                            setTab('lqs');
+                          }}
+                        >
+                          Audit SEO
+                        </button>
+                      </div>
+                      {editable && (
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button type="button" className="btn btn-sm" onClick={() => openEdit(p)} title="Edit ASIN">
+                            <IconEdit size={13} />
+                          </button>
+                          <button type="button" className="btn btn-sm btn-danger" onClick={() => setConfirmDel(p)} title="Delete ASIN">
+                            <IconTrash size={13} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === 'profit' && (
+        <div className="amz-split">
+          <div className="panel" style={{ padding: 20, display: 'grid', gap: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <h2 style={{ fontSize: 17 }}>Amazon.in Fee &amp; Profit Inputs</h2>
+              {products.length > 0 && (
+                <select
+                  className="audit-limit-select"
+                  value={calcTargetId}
+                  onChange={e => {
+                    const found = products.find(x => x._id === e.target.value);
+                    setCalcTargetId(e.target.value);
+                    if (found) setCalcData(normalizeProduct(found));
+                  }}
+                >
+                  <option value="">Custom calculation</option>
+                  {products.map(p => (
+                    <option key={p._id} value={p._id}>{p.brandName} · {p.asin}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="form-row-2">
+              <div className="field">
+                <label>Category Preset</label>
+                <select
+                  value={calcData.category}
+                  onChange={e => {
+                    const preset = CATEGORY_PRESETS.find(c => c.name === e.target.value);
+                    setCalcData(d => ({
+                      ...d,
+                      category: e.target.value,
+                      referralPct: preset ? preset.referralPct : d.referralPct,
+                    }));
+                  }}
+                >
+                  {CATEGORY_PRESETS.map(c => (
+                    <option key={c.name} value={c.name}>{c.name} ({c.referralPct}% ref)</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Fulfillment Type</label>
+                <select
+                  value={calcData.fulfillment}
+                  onChange={e => setCalcData(d => ({ ...d, fulfillment: e.target.value }))}
+                >
+                  <option value="FBA">Amazon FBA</option>
+                  <option value="Easy Ship">Amazon Easy Ship</option>
+                  <option value="Self Ship">Self Ship</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="form-row-2">
+              <div className="field">
+                <label>Selling Price / MRP (₹)</label>
+                <input type="number" min="0" value={calcData.sellingPrice} onChange={e => setCalcData(d => ({ ...d, sellingPrice: e.target.value }))} />
+              </div>
+              <div className="field">
+                <label>Product Cost / COGS (₹)</label>
+                <input type="number" min="0" value={calcData.cogs} onChange={e => setCalcData(d => ({ ...d, cogs: e.target.value }))} />
+              </div>
+            </div>
+
+            <div className="form-row-2">
+              <div className="field">
+                <label>Referral Fee (%)</label>
+                <input type="number" min="0" max="100" step="0.5" value={calcData.referralPct} onChange={e => setCalcData(d => ({ ...d, referralPct: e.target.value }))} />
+              </div>
+              <div className="field">
+                <label>FBA / Easy Ship Fee (₹)</label>
+                <input type="number" min="0" value={calcData.shippingFee} onChange={e => setCalcData(d => ({ ...d, shippingFee: e.target.value }))} />
+              </div>
+            </div>
+
+            <div className="form-row-2">
+              <div className="field">
+                <label>GST Included in MRP (%)</label>
+                <select value={calcData.gstPct} onChange={e => setCalcData(d => ({ ...d, gstPct: Number(e.target.value) }))}>
+                  <option value={0}>0% (Exempt)</option>
+                  <option value={5}>5% GST</option>
+                  <option value={12}>12% GST</option>
+                  <option value={18}>18% GST</option>
+                  <option value={28}>28% GST</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Closing / Packaging Fee (₹)</label>
+                <input type="number" min="0" value={calcData.miscFee} onChange={e => setCalcData(d => ({ ...d, miscFee: e.target.value }))} />
+              </div>
+            </div>
+
+            {calcTargetId && (
+              <button type="button" className="btn btn-primary" onClick={saveCalcToAsin} disabled={calcSaving}>
+                {calcSaving ? 'Saving…' : 'Save Pricing to Selected ASIN'}
+              </button>
+            )}
+          </div>
+
+          <div className="panel amz-calc-result">
+            <div className="amz-profit-hero">
+              <div>
+                <div className="stat-label">Net Profit / Unit</div>
+                <div className="amz-profit-big" style={{ color: liveCalc.netProfit >= 0 ? '#047857' : '#b91c1c' }}>
+                  {fmtInr(liveCalc.netProfit)}
+                </div>
+              </div>
+              <span className={`badge ${liveCalc.marginPct >= 15 ? 'completed' : liveCalc.marginPct > 0 ? 'pending' : 'missed'}`}>
+                {liveCalc.marginPct >= 15 ? 'Healthy Margin' : liveCalc.marginPct > 0 ? 'Tight Margin' : 'Loss'}
+              </span>
+            </div>
+
+            <div className="amz-kpi-mini">
+              <div>
+                <span>Profit Margin</span>
+                <strong>{liveCalc.marginPct}%</strong>
+              </div>
+              <div>
+                <span>ROI on COGS</span>
+                <strong>{liveCalc.roiPct}%</strong>
+              </div>
+              <div>
+                <span>Break-even ACoS</span>
+                <strong>{liveCalc.breakevenAcos}%</strong>
+              </div>
+            </div>
+
+            <div className="amz-breakdown">
+              <div className="amz-bd-row"><span>Selling Price</span><strong>{fmtInr(liveCalc.price)}</strong></div>
+              <div className="amz-bd-row"><span>− Product Cost (COGS)</span><span>{fmtInr(liveCalc.cogs)}</span></div>
+              <div className="amz-bd-row"><span>− Amazon Referral ({calcData.referralPct}%)</span><span>{fmtInr(liveCalc.referralFee)}</span></div>
+              <div className="amz-bd-row"><span>− {calcData.fulfillment} Shipping Fee</span><span>{fmtInr(liveCalc.shipping)}</span></div>
+              <div className="amz-bd-row"><span>− GST Component ({calcData.gstPct}%)</span><span>{fmtInr(liveCalc.gstAmount)}</span></div>
+              <div className="amz-bd-row"><span>− Closing / Packaging</span><span>{fmtInr(liveCalc.misc)}</span></div>
+              <div className="amz-bd-row total"><span>= Net Payout Profit</span><strong>{fmtInr(liveCalc.netProfit)}</strong></div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'lqs' && (
+        <div className="amz-split">
+          <div className="panel" style={{ padding: 20, display: 'grid', gap: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <h2 style={{ fontSize: 17 }}>Listing SEO &amp; Content Editor</h2>
+              {products.length > 0 && (
+                <select
+                  className="audit-limit-select"
+                  value={lqsTargetId}
+                  onChange={e => {
+                    const found = products.find(x => x._id === e.target.value);
+                    setLqsTargetId(e.target.value);
+                    if (found) setLqsData(normalizeProduct(found));
+                  }}
+                >
+                  <option value="">Custom listing audit</option>
+                  {products.map(p => (
+                    <option key={p._id} value={p._id}>{p.brandName} · {p.asin}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="field">
+              <label>Product Title ({(lqsData.title || '').length} chars — aim 100–200)</label>
+              <input value={lqsData.title} onChange={e => setLqsData(d => ({ ...d, title: e.target.value }))} placeholder="Paste Amazon.in product title…" />
+            </div>
+
+            <div className="form-row-2">
+              <div className="field">
+                <label>Image Count (7+ best)</label>
+                <input type="number" min="0" max="20" value={lqsData.imageCount} onChange={e => setLqsData(d => ({ ...d, imageCount: e.target.value }))} />
+              </div>
+              <div className="field">
+                <label>A+ / EBC Content</label>
+                <select value={lqsData.hasAPlus ? 'yes' : 'no'} onChange={e => setLqsData(d => ({ ...d, hasAPlus: e.target.value === 'yes' }))}>
+                  <option value="yes">Yes — A+ Content Active</option>
+                  <option value="no">No — Plain Description Only</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="form-row-2">
+              <div className="field">
+                <label>Rating (out of 5)</label>
+                <input type="number" min="0" max="5" step="0.1" value={lqsData.rating} onChange={e => setLqsData(d => ({ ...d, rating: e.target.value }))} />
+              </div>
+              <div className="field">
+                <label>Total Reviews</label>
+                <input type="number" min="0" value={lqsData.reviewCount} onChange={e => setLqsData(d => ({ ...d, reviewCount: e.target.value }))} />
+              </div>
+            </div>
+
+            <div className="field">
+              <label>5 Bullet Points (Key Features)</label>
+              <div style={{ display: 'grid', gap: 6 }}>
+                {(lqsData.bullets || ['', '', '', '', '']).map((b, bi) => (
+                  <input
+                    key={bi}
+                    placeholder={`Bullet ${bi + 1} (aim for 80+ chars with keywords)`}
+                    value={b}
+                    onChange={e => {
+                      const next = [...(lqsData.bullets || ['', '', '', '', ''])];
+                      next[bi] = e.target.value;
+                      setLqsData(d => ({ ...d, bullets: next }));
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="field">
+              <label>Product Description ({(lqsData.description || '').length} chars)</label>
+              <textarea rows={3} value={lqsData.description} onChange={e => setLqsData(d => ({ ...d, description: e.target.value }))} placeholder="Paste description or A+ copy…" />
+            </div>
+
+            {lqsTargetId && (
+              <button type="button" className="btn btn-primary" onClick={saveLqsToAsin} disabled={lqsSaving}>
+                {lqsSaving ? 'Saving…' : 'Save SEO Audit to Selected ASIN'}
+              </button>
+            )}
+          </div>
+
+          <div className="panel" style={{ padding: 20, display: 'grid', gap: 16, alignContent: 'start' }}>
+            <div className="amz-lqs-score-box">
+              <div>
+                <div className="stat-label">Listing Quality Score (LQS)</div>
+                <div className="amz-lqs-big">{liveLqs.score}<span>/100</span></div>
+              </div>
+              <span className={`badge ${liveLqs.tier.cls}`}>{liveLqs.tier.label}</span>
+            </div>
+
+            <div className="mtg-progress-track" style={{ height: 8 }}>
+              <div className="mtg-progress-fill" style={{ width: `${liveLqs.score}%` }} />
+            </div>
+
+            <div className="amz-checklist">
+              {liveLqs.checks.map(c => (
+                <div key={c.label} className={`amz-check-item ${c.pass ? 'pass' : 'fail'}`}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <IconCheckCircle size={15} />
+                    <span>{c.label}</span>
+                  </span>
+                  <strong>{c.detail}</strong>
+                </div>
+              ))}
+            </div>
+
+            <div className="mtg-builder-box">
+              <label>Backend &amp; Target Keywords</label>
+              <div className="mtg-builder-row">
+                <input
+                  placeholder="Add keyword (e.g. stainless steel mixer)…"
+                  value={lqsKwInput}
+                  onChange={e => setLqsKwInput(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const clean = lqsKwInput.trim();
+                      if (clean && !(lqsData.keywords || []).includes(clean)) {
+                        setLqsData(d => ({ ...d, keywords: [...(d.keywords || []), clean] }));
+                      }
+                      setLqsKwInput('');
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-brand"
+                  onClick={() => {
+                    const clean = lqsKwInput.trim();
+                    if (clean && !(lqsData.keywords || []).includes(clean)) {
+                      setLqsData(d => ({ ...d, keywords: [...(d.keywords || []), clean] }));
+                    }
+                    setLqsKwInput('');
+                  }}
+                >
+                  + Add
+                </button>
+              </div>
+              {(lqsData.keywords || []).length > 0 && (
+                <>
+                  <div className="mtg-draft-items">
+                    {lqsData.keywords.map((kw, ki) => (
+                      <div key={ki} className="mtg-draft-pill">
+                        <span>{kw}</span>
+                        <button
+                          type="button"
+                          onClick={() => setLqsData(d => ({ ...d, keywords: d.keywords.filter((_, i) => i !== ki) }))}
+                        >
+                          <IconX size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(lqsData.keywords.join(' '));
+                      toast?.success('Copied all keywords for Seller Central Search Terms.');
+                    }}
+                  >
+                    Copy Search Terms
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Client ASIN Modal */}
+      {modalOpen && (
+        <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !saving) setModalOpen(false); }}>
+          <form
+            className="modal-card modal-structured"
+            style={{ maxWidth: 640 }}
+            role="dialog"
+            aria-modal="true"
+            onSubmit={saveAsin}
+          >
+            <div className="modal-head">
+              <div>
+                <h2>{editing ? `Edit ASIN · ${editing.asin}` : 'Add Client Amazon.in ASIN'}</h2>
+                <p className="page-subtitle">Track client product pricing, BSR, and Seller Central SEO metrics.</p>
+              </div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setModalOpen(false)} disabled={saving}>
+                <IconX size={16} />
+              </button>
+            </div>
+
+            <div className="modal-body" style={{ display: 'grid', gap: 14 }}>
+              <div className="form-row-2">
+                <div className="field">
+                  <label htmlFor="amz-brand">Client Brand Name *</label>
+                  <input
+                    id="amz-brand"
+                    required
+                    placeholder="e.g. Shivaji, Sujata, Pollycool"
+                    value={form.brandName}
+                    onChange={e => setForm(f => ({ ...f, brandName: e.target.value }))}
+                  />
+                  {brandSuggestions.length > 0 && (
+                    <div className="mtg-quick-chips">
+                      {brandSuggestions.slice(0, 6).map(b => (
+                        <button key={b} type="button" className={`mtg-mini-chip${form.brandName === b ? ' active' : ''}`} onClick={() => setForm(f => ({ ...f, brandName: b }))}>
+                          {b}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="amz-asin">Amazon.in ASIN (10 chars) *</label>
+                  <input
+                    id="amz-asin"
+                    required
+                    maxLength={10}
+                    placeholder="e.g. B09XYZ1234"
+                    value={form.asin}
+                    onChange={e => setForm(f => ({ ...f, asin: e.target.value.toUpperCase() }))}
+                  />
+                </div>
+              </div>
+
+              <div className="field">
+                <label htmlFor="amz-title">Product Title *</label>
+                <input
+                  id="amz-title"
+                  required
+                  placeholder="Full Amazon.in listing title"
+                  value={form.title}
+                  onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+                />
+              </div>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Category</label>
+                  <select
+                    value={form.category}
+                    onChange={e => {
+                      const preset = CATEGORY_PRESETS.find(c => c.name === e.target.value);
+                      setForm(f => ({ ...f, category: e.target.value, referralPct: preset ? preset.referralPct : f.referralPct }));
+                    }}
+                  >
+                    {CATEGORY_PRESETS.map(c => (
+                      <option key={c.name} value={c.name}>{c.name} ({c.referralPct}% ref)</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Fulfillment</label>
+                  <select value={form.fulfillment} onChange={e => setForm(f => ({ ...f, fulfillment: e.target.value }))}>
+                    <option value="FBA">FBA</option>
+                    <option value="Easy Ship">Easy Ship</option>
+                    <option value="Self Ship">Self Ship</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Selling Price (₹)</label>
+                  <input type="number" min="0" value={form.sellingPrice} onChange={e => setForm(f => ({ ...f, sellingPrice: e.target.value }))} />
+                </div>
+                <div className="field">
+                  <label>Product Cost / COGS (₹)</label>
+                  <input type="number" min="0" value={form.cogs} onChange={e => setForm(f => ({ ...f, cogs: e.target.value }))} />
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label>BSR Rank</label>
+                  <input type="number" min="0" value={form.bsr} onChange={e => setForm(f => ({ ...f, bsr: e.target.value }))} />
+                </div>
+                <div className="field">
+                  <label>Images / A+ Content</label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input type="number" min="0" max="20" value={form.imageCount} onChange={e => setForm(f => ({ ...f, imageCount: e.target.value }))} style={{ width: 90 }} />
+                    <select value={form.hasAPlus ? 'yes' : 'no'} onChange={e => setForm(f => ({ ...f, hasAPlus: e.target.value === 'yes' }))}>
+                      <option value="yes">A+ Active</option>
+                      <option value="no">No A+</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mtg-builder-box">
+                <label>Target Keywords</label>
+                <div className="mtg-builder-row">
+                  <input
+                    placeholder="Add keyword & press Enter…"
+                    value={kwInput}
+                    onChange={e => setKwInput(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addFormKeyword(); } }}
+                  />
+                  <button type="button" className="btn btn-sm btn-brand" onClick={addFormKeyword}>+ Add</button>
+                </div>
+                {(form.keywords || []).length > 0 && (
+                  <div className="mtg-draft-items">
+                    {form.keywords.map((kw, i) => (
+                      <div key={i} className="mtg-draft-pill">
+                        <span>{kw}</span>
+                        <button type="button" onClick={() => setForm(f => ({ ...f, keywords: f.keywords.filter((_, idx) => idx !== i) }))}>
+                          <IconX size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="modal-foot" style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button type="button" className="btn" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? 'Saving…' : editing ? 'Save ASIN' : 'Add ASIN'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={!!confirmDel}
+        danger
+        busy={delBusy}
+        title="Delete client ASIN?"
+        message={confirmDel ? `Remove ${confirmDel.asin} (${confirmDel.brandName}) from Amazon.in Seller Hub?` : ''}
+        confirmLabel="Delete"
+        onCancel={() => setConfirmDel(null)}
+        onConfirm={handleConfirmDelete}
+      />
+    </div>
+  );
+}
