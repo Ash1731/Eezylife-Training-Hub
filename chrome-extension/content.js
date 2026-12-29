@@ -1,5 +1,14 @@
 (() => {
   const API_BASE = 'https://eezylife-training-hub.onrender.com/api';
+  const LOGO_URL =
+    (typeof window !== 'undefined' && window.__EEZY_LOGO__) ||
+    (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function'
+      ? chrome.runtime.getURL('eezylife-logo.png')
+      : 'https://eezylife-training-hub.vercel.app/eezylife-logo.png');
+
+  function logoImg(cls = 'eezy-logo-img') {
+    return `<img class="${cls}" src="${LOGO_URL}" alt="Eezylife Systems" />`;
+  }
   const STOP_WORDS = new Set([
     'with', 'from', 'that', 'this', 'your', 'have', 'will', 'more', 'very',
     'also', 'into', 'than', 'then', 'them', 'they', 'when', 'where', 'what',
@@ -86,8 +95,12 @@
     };
 
     const parseChunk = text => {
-      const clean = String(text || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
-      const rx = /#?\s*([\d,]+)\s+in\s+([A-Za-z][A-Za-z0-9 &,'()/-]{1,55}?)(?=\s*(?:\(|#|\d+\s+in\s+|$|\||;|\n))/g;
+      // Strip "(See Top 100 in ...)" first so "100 in Category" is never mistaken for a BSR rank!
+      const clean = String(text || '')
+        .replace(/\u00a0/g, ' ')
+        .replace(/\(\s*See Top\s+\d+[^)]*\)/gi, ' ')
+        .replace(/\s+/g, ' ');
+      const rx = /#\s*([\d,]+)\s+in\s+([A-Za-z][A-Za-z0-9 &,'/-]{1,55}?)(?=\s*(?:\(|#|$|\||;|\n))/g;
       let m;
       while ((m = rx.exec(clean)) !== null && entries.length < 4) {
         if (/^See Top/i.test(m[2])) continue;
@@ -777,11 +790,11 @@
       <div id="eezy-modal" role="dialog" aria-modal="true">
         <div class="eezy-m-head">
           <div class="eezy-m-head-left">
-            ${p.imageUrl ? `<img class="eezy-m-thumb" src="${esc(p.imageUrl)}" alt="" />` : '<span class="eezy-mark">E</span>'}
+            ${p.imageUrl ? `<img class="eezy-m-thumb" src="${esc(p.imageUrl)}" alt="" />` : logoImg('eezy-logo-img')}
             <div style="min-width:0;">
               <h2>${activeModalTab === 'delivery' ? 'Delivery Timelines' : activeModalTab === 'keywords' ? 'Product Keyword Tracker' : activeModalTab === 'profit' ? 'FBA / Easy Ship Profit Calculator (₹)' : activeModalTab === 'reviews' ? 'Review Insights' : 'LQI Score Breakdown'}</h2>
               <div class="eezy-m-prod-title" title="${esc(p.title)}">${esc(p.title || p.brandName)}</div>
-              <div style="font-size:11px;color:#64748b;">${esc(p.brandName)} · ASIN: <strong>${p.asin}</strong> · Live DOM scan (${p.scannedAt})</div>
+              <div style="font-size:11px;color:#64748b;">${esc(p.brandName)} · ASIN: <strong>${p.asin}</strong> · Live scan (${p.scannedAt})</div>
             </div>
           </div>
           <button type="button" class="eezy-m-close" id="eezy-m-close-btn">✕</button>
@@ -1042,7 +1055,10 @@
         </div>
 
         <div class="eezy-m-foot">
-          <div id="eezy-m-status" style="font-size:12px;font-weight:600;color:#475569;">Real-time data read directly from Amazon.in page DOM.</div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="eezy-powered">Powered by ${logoImg('eezy-logo-sm')}</span>
+            <div id="eezy-m-status" style="font-size:12px;font-weight:600;color:#475569;">Real-time data read directly from Amazon.in.</div>
+          </div>
           <div style="display:flex;gap:8px;">
             <a class="eezy-sbtn" href="https://eezylife-training-hub.vercel.app" target="_blank">Open Eezylife Dashboard ↗</a>
             <button type="button" class="eezy-sbtn primary" id="eezy-m-save-foot">Save ASIN to Hub</button>
@@ -1187,10 +1203,9 @@
       strip.innerHTML = `
         <div class="eezy-strip-head">
           <div class="eezy-strip-brand">
-            <span class="eezy-mark">E</span>
-            <span>Eezylife Intelligence</span>
+            ${logoImg('eezy-logo-img')}
             <button type="button" class="eezy-asin-tag" id="eezy-s-copy-asin" title="Click to copy ASIN">ASIN: ${p.asin}</button>
-            <span class="eezy-live-tag">● Live DOM</span>
+            <span class="eezy-live-tag">● Live</span>
           </div>
           <div class="eezy-strip-actions">
             <button type="button" class="eezy-sbtn" id="eezy-s-deliv">🚚 Delivery Timelines</button>
@@ -1318,7 +1333,10 @@
       box.className = 'eezy-serp-card';
       box.innerHTML = `
         <div class="eezy-sc-head">
-          <span class="eezy-sc-asin">ASIN: <strong>${asin}</strong> <span class="eezy-sc-copy" data-copy="${asin}">Copy</span></span>
+          <span style="display:inline-flex;align-items:center;gap:8px;min-width:0;">
+            ${logoImg('eezy-logo-sm')}
+            <span class="eezy-sc-asin">ASIN: <strong>${asin}</strong> <span class="eezy-sc-copy" data-copy="${asin}">Copy</span></span>
+          </span>
           <span class="eezy-fba-tag ${isPrime ? '' : 'is-fbm'}">${isPrime ? 'FBA / Prime' : 'Standard'}</span>
         </div>
         <div class="eezy-sc-top">
@@ -1328,7 +1346,7 @@
           ${delivText ? `<div class="eezy-sc-row"><span>Delivery</span><strong>${esc(delivText)}</strong></div>` : ''}
         </div>
         <div class="eezy-sc-foot">
-          <div><strong>Live</strong><span>DOM Data</span></div>
+          <div><strong>Live</strong><span>Amazon.in</span></div>
           <div><strong class="${isPrime ? 'ok' : 'no'}">${isPrime ? '✓' : '—'}</strong><span>Prime</span></div>
           <div><a href="https://www.amazon.in/dp/${asin}" target="_blank" style="color:#2563eb;font-weight:800;text-decoration:none;">Audit ↗</a></div>
         </div>
@@ -1358,7 +1376,7 @@
     const fab = document.createElement('button');
     fab.id = 'eezy-fab';
     fab.type = 'button';
-    fab.innerHTML = `<span class="eezy-mark" style="width:18px;height:18px;font-size:10px;">E</span><span>${currentProduct ? `Eezylife LQI ${currentLqi.score}/10` : 'Eezylife Seller Suite'}</span>`;
+    fab.innerHTML = `<span class="eezy-logo-pill">${logoImg('eezy-logo-fab')}</span><span>${currentProduct ? `LQI ${currentLqi.score}/10` : 'Seller Suite'}</span>`;
     fab.onclick = () => {
       if (currentProduct) openModal('lqi');
       else injectSearchCards();
@@ -1376,14 +1394,14 @@
     lockFab.type = 'button';
     const hasInlineLogin = typeof window.__EEZY_OPEN_LOGIN__ === 'function';
     lockFab.innerHTML = hasInlineLogin
-      ? '<span class="eezy-mark" style="width:18px;height:18px;font-size:10px;">E</span><span>Eezylife Extension · Sign in</span>'
-      : '<span class="eezy-mark" style="width:18px;height:18px;font-size:10px;">E</span><span>Eezylife Extension · Sign in via icon</span>';
+      ? `<span class="eezy-logo-pill">${logoImg('eezy-logo-fab')}</span><span>Sign in</span>`
+      : `<span class="eezy-logo-pill">${logoImg('eezy-logo-fab')}</span><span>Sign in via icon</span>`;
     lockFab.onclick = () => {
       if (typeof window.__EEZY_OPEN_LOGIN__ === 'function') {
         window.__EEZY_OPEN_LOGIN__();
         return;
       }
-      lockFab.innerHTML = '<span class="eezy-mark" style="width:18px;height:18px;font-size:10px;">E</span><span>Click the Eezylife icon (top-right) to login</span>';
+      lockFab.innerHTML = `<span class="eezy-logo-pill">${logoImg('eezy-logo-fab')}</span><span>Click icon (top-right) to login</span>`;
     };
     document.body.appendChild(lockFab);
   }

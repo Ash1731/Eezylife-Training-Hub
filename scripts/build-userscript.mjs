@@ -9,6 +9,8 @@ const outFile = path.join(rootDir, 'client', 'public', 'eezylife-amazon.user.js'
 
 const contentCss = fs.readFileSync(path.join(extDir, 'content.css'), 'utf8');
 const contentJs = fs.readFileSync(path.join(extDir, 'content.js'), 'utf8');
+const logoPath = path.join(rootDir, 'client', 'public', 'eezylife-logo.png');
+const logoDataUri = `data:image/png;base64,${fs.readFileSync(logoPath).toString('base64')}`;
 
 const extraCss = `
 #eezy-login-backdrop {
@@ -46,17 +48,18 @@ const extraCss = `
   align-items: center;
   gap: 10px;
 }
-#eezy-login-card .ezl-logo {
-  width: 32px;
-  height: 32px;
+#eezy-login-card .ezl-logo-pill {
+  background: #ffffff;
   border-radius: 8px;
-  background: #2563eb;
-  color: #ffffff;
-  font-weight: 900;
-  font-size: 16px;
+  padding: 4px 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+#eezy-login-card .ezl-logo-pill img {
+  height: 22px;
+  width: auto;
+  display: block;
 }
 #eezy-login-card .ezl-brand strong {
   display: block;
@@ -176,7 +179,7 @@ const extraCss = `
 const userscript = `// ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.3
+// @version      2.0.4
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Training Hub.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -197,6 +200,8 @@ const userscript = `// ==UserScript==
 
   const API_ORIGIN = 'https://eezylife-training-hub.onrender.com';
   const API_BASE = API_ORIGIN + '/api';
+  const LOGO_DATA_URI = ${JSON.stringify(logoDataUri)};
+  window.__EEZY_LOGO__ = LOGO_DATA_URI;
 
   // Inject styles (bypasses page CSP)
   const FULL_CSS = ${JSON.stringify(contentCss + '\n' + extraCss)};
@@ -326,8 +331,8 @@ const userscript = `// ==UserScript==
       card.innerHTML = \`
         <div class="ezl-head">
           <div class="ezl-brand">
-            <span class="ezl-logo">E</span>
-            <div><strong>Eezylife Seller Audit</strong><small>Signed in · Company Access Active</small></div>
+            <span class="ezl-logo-pill"><img src="\${LOGO_DATA_URI}" alt="Eezylife Systems" /></span>
+            <div><strong>Seller Audit</strong><small>Signed in · Company Access Active</small></div>
           </div>
           <button type="button" class="ezl-close" aria-label="Close">&times;</button>
         </div>
@@ -338,7 +343,7 @@ const userscript = `// ==UserScript==
           </div>
           <button type="button" class="ezl-logout" id="ezl-logout-btn">Sign Out of Eezylife</button>
           <div class="ezl-foot">
-            <span>Free Userscript v2.0</span>
+            <span>Eezylife Systems · v2.0.4</span>
             <a href="https://eezylife-training-hub.vercel.app" target="_blank" rel="noreferrer">Open Hub ↗</a>
           </div>
         </div>
@@ -356,8 +361,8 @@ const userscript = `// ==UserScript==
     card.innerHTML = \`
       <div class="ezl-head">
         <div class="ezl-brand">
-          <span class="ezl-logo">E</span>
-          <div><strong>Eezylife Seller Audit</strong><small>Company-Only Employee Sign In</small></div>
+          <span class="ezl-logo-pill"><img src="\${LOGO_DATA_URI}" alt="Eezylife Systems" /></span>
+          <div><strong>Seller Audit</strong><small>Company-Only Employee Sign In</small></div>
         </div>
         <button type="button" class="ezl-close" aria-label="Close">&times;</button>
       </div>

@@ -1,12 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Eezylife Amazon.in Seller Audit",
-  "version": "2.0.3",
-  "description": "Real-time SellerApp-style Amazon.in extension: Inline Product Strip, LQI 10-Point Breakdown, Keyword T/B/D Table, Review Insights, Profit & GST Calculator, Delivery Timelines & Eezylife Hub Sync.",
+  "version": "2.0.4",
+  "description": "Real-time Eezylife Systems Amazon.in Seller Audit: Inline Product Strip, LQI Breakdown, Keyword T/B/D Table, Review Insights, Profit & GST Calculator, Delivery Timelines & Hub Sync.",
   "permissions": ["storage", "activeTab"],
   "host_permissions": [
     "https://www.amazon.in/*",
     "https://eezylife-training-hub.onrender.com/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["eezylife-logo.png"],
+      "matches": ["https://www.amazon.in/*"]
+    }
   ],
   "action": {
     "default_popup": "popup.html",

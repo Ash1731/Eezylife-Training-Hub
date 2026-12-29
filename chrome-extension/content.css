@@ -48,6 +48,48 @@
   justify-content: center;
 }
 
+.eezy-logo-img {
+  height: 26px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.eezy-logo-sm {
+  height: 18px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.eezy-logo-fab {
+  height: 18px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.eezy-logo-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  padding: 3px 7px;
+  border-radius: 999px;
+  line-height: 1;
+}
+
+.eezy-powered {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  padding-right: 10px;
+  border-right: 1px solid #cbd5e1;
+}
+
 .eezy-asin-tag {
   padding: 3px 9px;
   border-radius: 6px;
