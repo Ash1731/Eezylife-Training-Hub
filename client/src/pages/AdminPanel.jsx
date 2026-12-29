@@ -195,6 +195,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     total: trainings.length,
     youtube: trainings.filter(t => t.provider === 'youtube').length,
     onedrive: trainings.filter(t => t.provider === 'onedrive').length,
+    gdrive: trainings.filter(t => t.provider === 'gdrive').length,
     completed: trainings.reduce((sum, t) => sum + (t.stats?.completed || 0), 0),
   }), [trainings]);
 
@@ -1293,16 +1294,16 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             </button>
             <button type="button" className="stat-card stat-card-btn" onClick={() => setLibProvider('youtube')}>
               <div className="stat-label">YouTube</div>
-              <div className="stat-value" style={{ color: '#cc2929' }}>{libStats.youtube}</div>
+              <div className="stat-value" style={{ color: '#dc2626' }}>{libStats.youtube}</div>
             </button>
             <button type="button" className="stat-card stat-card-btn" onClick={() => setLibProvider('onedrive')}>
               <div className="stat-label">OneDrive / SharePoint</div>
-              <div className="stat-value" style={{ color: 'var(--brand)' }}>{libStats.onedrive}</div>
+              <div className="stat-value" style={{ color: '#0078d4' }}>{libStats.onedrive}</div>
             </button>
-            <div className="stat-card">
-              <div className="stat-label">Total Completions</div>
-              <div className="stat-value" style={{ color: 'var(--green)' }}>{libStats.completed}</div>
-            </div>
+            <button type="button" className="stat-card stat-card-btn" onClick={() => setLibProvider('gdrive')}>
+              <div className="stat-label">Google Drive</div>
+              <div className="stat-value" style={{ color: '#059669' }}>{libStats.gdrive}</div>
+            </button>
           </div>
 
           <div className="lib-toolbar">
@@ -1329,6 +1330,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               >
                 <option value="all">All sources</option>
                 <option value="youtube">YouTube</option>
+                <option value="gdrive">Google Drive</option>
                 <option value="onedrive">OneDrive</option>
               </select>
               <select
@@ -1370,24 +1372,30 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               {filteredTrainings.map(t => {
                 const totalAssigned = (t.stats?.completed || 0) + (t.stats?.pending || 0) + (t.stats?.missed || 0);
                 const pct = totalAssigned ? Math.round(((t.stats?.completed || 0) / totalAssigned) * 100) : 0;
+                const pKey = t.provider || 'onedrive';
+                const pLabel = pKey === 'youtube' ? 'YouTube' : pKey === 'gdrive' ? 'Google Drive' : 'OneDrive';
                 return (
-                  <div key={t._id} className="video-card lib-admin-card">
+                  <div key={t._id} className={`video-card lib-admin-card is-provider-${pKey}`}>
                     <Link to={`/watch/${t._id}`} className="video-thumb">
                       {t.thumbnailUrl ? (
                         <img src={t.thumbnailUrl} alt={t.title} loading="lazy" />
                       ) : (
-                        <div className="video-thumb-placeholder">
-                          <div className="play-circle">
+                        <div className={`video-thumb-placeholder is-provider-${pKey}`}>
+                          <div className={`play-circle is-provider-${pKey}`}>
                             <IconPlay size={18} />
                           </div>
                           <span className="thumb-topic">{t.topic}</span>
                         </div>
                       )}
-                      <span className="thumb-hover-play" aria-hidden="true">
-                        <IconPlay size={22} />
-                      </span>
-                      <span className="thumb-badge-tl">
-                        {t.provider === 'youtube' ? 'YouTube' : 'OneDrive'}
+                      {t.thumbnailUrl && (
+                        <div className="video-hover-play" aria-hidden="true">
+                          <span className={`play-circle is-provider-${pKey}`}>
+                            <IconPlay size={18} />
+                          </span>
+                        </div>
+                      )}
+                      <span className={`thumb-badge-tl is-provider-${pKey}`}>
+                        {pLabel}
                       </span>
                       <span className="thumb-badge-br">{t.points} pts</span>
                     </Link>
@@ -1410,7 +1418,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                       </div>
 
                       <div className="lib-admin-actions">
-                        <Link to={`/watch/${t._id}`} className="btn btn-sm" style={{ flex: 1 }}>
+                        <Link to={`/watch/${t._id}`} className={`btn btn-sm btn-provider-${pKey}`} style={{ flex: 1 }}>
                           <IconPlay size={12} />
                           Watch
                         </Link>

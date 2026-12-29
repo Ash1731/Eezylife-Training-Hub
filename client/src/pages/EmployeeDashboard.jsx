@@ -309,6 +309,7 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
               >
                 <option value="all">All sources</option>
                 <option value="youtube">YouTube</option>
+                <option value="gdrive">Google Drive</option>
                 <option value="onedrive">OneDrive</option>
               </select>
               <select
@@ -326,7 +327,15 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
           </div>
 
           {loading ? (
-            <p className="page-subtitle">Loading videos…</p>
+            <div className="video-grid">
+              {[1, 2, 3, 4].map(n => (
+                <div key={n} className="feed-skeleton-card">
+                  <div className="feed-skel-thumb" />
+                  <div className="feed-skel-line w-80" />
+                  <div className="feed-skel-line w-50" />
+                </div>
+              ))}
+            </div>
           ) : filteredLibrary.length === 0 ? (
             <div className="empty-state">
               <h3>No training videos match</h3>
