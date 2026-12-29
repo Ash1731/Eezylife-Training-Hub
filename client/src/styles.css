@@ -7257,3 +7257,335 @@ table tbody tr:hover {
     gap: 4px;
   }
 }
+
+/* ---------- Amazon Seller Hub Chrome Extension Page ---------- */
+.amz-ext-page {
+  display: grid;
+  gap: 16px;
+}
+
+.amz-ext-hero {
+  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 20px;
+  align-items: center;
+  background: linear-gradient(135deg, #0b1c2c 0%, #122d46 65%, #163d61 100%);
+  border-color: #1c3a56;
+  color: #f8fafc;
+}
+
+.amz-ext-hero-main {
+  display: grid;
+  gap: 12px;
+}
+
+.amz-ext-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.amz-ext-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.amz-ext-pill.navy {
+  background: rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.amz-ext-pill.lock {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.38);
+}
+
+.amz-ext-pill.live {
+  background: rgba(16, 185, 129, 0.18);
+  color: #a7f3d0;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.amz-ext-hero h2 {
+  font-size: 22px;
+  line-height: 1.25;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.amz-ext-hero p {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #cbd5e1;
+  max-width: 680px;
+}
+
+.amz-ext-hero p strong {
+  color: #ffffff;
+}
+
+.amz-ext-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.amz-ext-ghost-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #f8fafc;
+}
+
+.amz-ext-ghost-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+}
+
+.amz-ext-hero-side {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.amz-ext-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2563eb, #1f6fa8);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.amz-ext-side-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.amz-ext-side-copy strong {
+  font-size: 13.5px;
+  color: #ffffff;
+}
+
+.amz-ext-side-copy span {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.amz-ext-side-copy small {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #93c5fd;
+  word-break: break-all;
+}
+
+.amz-ext-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.amz-ext-card {
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.amz-ext-card h3 {
+  font-size: 16px;
+  color: var(--navy);
+}
+
+.amz-ext-card-sub {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.amz-ext-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.amz-ext-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+}
+
+.amz-ext-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.amz-ext-steps li strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--navy);
+  margin-bottom: 3px;
+}
+
+.amz-ext-steps li p {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.amz-ext-steps code,
+.amz-ext-checklist code {
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  color: var(--navy);
+}
+
+.amz-ext-store-note {
+  background: linear-gradient(180deg, #fffdf7 0%, #ffffff 100%);
+  border-color: #f3dfb6;
+}
+
+.amz-ext-note-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b45309;
+}
+
+.amz-ext-note-head h3 {
+  color: #78350f;
+}
+
+.amz-ext-checklist {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.amz-ext-checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--text);
+}
+
+.amz-ext-checklist li svg {
+  color: #d97706;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.amz-ext-status-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid #f1e3c4;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.amz-ext-feat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.amz-ext-features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.amz-ext-feat {
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  display: grid;
+  gap: 5px;
+}
+
+.amz-ext-feat strong {
+  font-size: 13.5px;
+  color: var(--navy);
+}
+
+.amz-ext-feat p {
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 960px) {
+  .amz-ext-hero {
+    grid-template-columns: 1fr;
+  }
+  .amz-ext-grid {
+    grid-template-columns: 1fr;
+  }
+  .amz-ext-features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .amz-ext-hero {
+    padding: 18px;
+  }
+  .amz-ext-hero h2 {
+    font-size: 19px;
+  }
+  .amz-ext-features {
+    grid-template-columns: 1fr;
+  }
+  .amz-ext-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

@@ -45,14 +45,21 @@ enabledEl.addEventListener('change', () => {
 
 document.querySelectorAll('.sol-btn[data-tool]').forEach(btn => {
   btn.addEventListener('click', async () => {
+    const { eezyToken } = await chrome.storage.local.get(['eezyToken']);
+    if (!eezyToken) {
+      document.getElementById('email')?.focus();
+      return showMsg('Sign in with your Eezylife work email & password below first.', true);
+    }
     const tool = btn.dataset.tool;
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id || !/amazon\.in/i.test(tab.url || '')) {
       return showMsg('Open an Amazon.in product or search page first.', true);
     }
-    chrome.tabs.sendMessage(tab.id, { type: 'EEZY_OPEN_TOOL', tool }, () => {
+    chrome.tabs.sendMessage(tab.id, { type: 'EEZY_OPEN_TOOL', tool }, res => {
       if (chrome.runtime.lastError) {
         showMsg('Refresh the Amazon.in tab and try again.', true);
+      } else if (res && res.ok === false && res.reason === 'auth_required') {
+        showMsg('Sign in with your Eezylife email & password below first.', true);
       } else {
         window.close();
       }
@@ -78,12 +85,12 @@ document.getElementById('login-btn').addEventListener('click', async () => {
     if (!res.ok) throw new Error(data.message || 'Login failed');
     await chrome.storage.local.set({ eezyToken: data.token, eezyUser: data.user });
     renderAuth({ eezyToken: data.token, eezyUser: data.user, eezyEnabled: enabledEl.checked });
-    showMsg('Connected! Real-time sync enabled.');
+    showMsg('Signed in! Amazon.in audit suite unlocked.');
   } catch (err) {
     showMsg(err.message || 'Connection failed', true);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Connect Eezylife Account';
+    btn.textContent = 'Sign In to Unlock Extension';
   }
 });
 

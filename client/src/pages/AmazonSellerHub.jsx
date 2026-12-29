@@ -6,12 +6,43 @@ import {
   IconCheckCircle,
   IconDownload,
   IconEdit,
+  IconExternalLink,
+  IconLock,
   IconPlus,
+  IconPuzzle,
   IconSearch,
   IconTrash,
   IconTrendingUp,
   IconX,
 } from '../components/Icons.jsx';
+
+const EXTENSION_STORE_URL = (import.meta.env.VITE_EXTENSION_STORE_URL || '').trim();
+const EXTENSION_FEATURES = [
+  {
+    title: 'Inline Product Strip',
+    desc: 'Shows live BSR rank, recent bought badge, rating, LQI score, top keyword, and seller count right above every Amazon.in product.',
+  },
+  {
+    title: 'LQI 10-Point Breakdown',
+    desc: 'Visual ring gauge and actionable checklist covering title length, bullets, images, A+, description, rating, and reviews.',
+  },
+  {
+    title: 'Keyword T / B / D Table',
+    desc: 'Real-time keyword extraction showing placement in Title, Bullets, and Description, N-gram weight, 250-byte copy, and CSV export.',
+  },
+  {
+    title: 'Profit & GST Calculator (₹)',
+    desc: 'Instant Amazon.in FBA / Easy Ship net payout, GST component, ROI, margin %, and break-even ACoS directly on the listing.',
+  },
+  {
+    title: 'Delivery Timelines & Sold By',
+    desc: 'Parses the live delivery promise date, transit days, Buy Box seller, and current pincode marked LIVE — zero estimated or fake data.',
+  },
+  {
+    title: 'Direct Eezylife Hub Sync',
+    desc: 'Save audited ASINs straight from Amazon.in into this company tracker under the client brand tag.',
+  },
+];
 
 const CATEGORY_PRESETS = [
   { name: 'Home & Kitchen', referralPct: 12 },
@@ -410,6 +441,14 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`btn btn-sm${tab === 'extension' ? ' btn-brand' : ''}`}
+            onClick={() => setTab('extension')}
+          >
+            <IconPuzzle size={14} />
+            Chrome Extension
+          </button>
           <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={filtered.length === 0}>
             <IconDownload size={14} />
             Export CSV
@@ -453,6 +492,9 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         </button>
         <button type="button" className={`tab-btn${tab === 'lqs' ? ' active' : ''}`} onClick={() => setTab('lqs')}>
           Listing Quality Score (LQS) &amp; SEO
+        </button>
+        <button type="button" className={`tab-btn${tab === 'extension' ? ' active' : ''}`} onClick={() => setTab('extension')}>
+          Chrome Extension
         </button>
       </div>
 
@@ -920,6 +962,167 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {tab === 'extension' && (
+        <div className="amz-ext-page">
+          <section className="panel amz-ext-hero">
+            <div className="amz-ext-hero-main">
+              <div className="amz-ext-badges">
+                <span className="amz-ext-pill navy">
+                  <IconPuzzle size={13} />
+                  Eezylife Extension v2.0
+                </span>
+                <span className="amz-ext-pill lock">
+                  <IconLock size={12} />
+                  Company Only · Login Required
+                </span>
+                <span className="amz-ext-pill live">100% Real-Time DOM</span>
+              </div>
+              <h2>Eezylife Amazon.in Seller Audit Extension</h2>
+              <p>
+                Built exclusively for Eezylife employees and client growth teams. Sign in inside the extension using your{' '}
+                <strong>Eezylife work email &amp; password</strong> to unlock live Amazon.in overlays, LQI audits, keyword tables,
+                profit calculations, and delivery timelines synced with this Hub.
+              </p>
+              <div className="amz-ext-actions">
+                {EXTENSION_STORE_URL ? (
+                  <a
+                    href={EXTENSION_STORE_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-primary"
+                  >
+                    <IconExternalLink size={15} />
+                    Install from Chrome Web Store
+                  </a>
+                ) : (
+                  <a
+                    href="/eezylife-amazon-extension.zip"
+                    download="eezylife-amazon-extension.zip"
+                    className="btn btn-primary"
+                  >
+                    <IconDownload size={15} />
+                    Download Extension (.zip)
+                  </a>
+                )}
+                {EXTENSION_STORE_URL && (
+                  <a
+                    href="/eezylife-amazon-extension.zip"
+                    download="eezylife-amazon-extension.zip"
+                    className="btn"
+                  >
+                    <IconDownload size={14} />
+                    Download .zip Package
+                  </a>
+                )}
+                <a
+                  href="https://www.amazon.in"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn amz-ext-ghost-btn"
+                >
+                  Open Amazon.in
+                  <IconExternalLink size={13} />
+                </a>
+              </div>
+            </div>
+            <div className="amz-ext-hero-side">
+              <div className="amz-ext-mark">E</div>
+              <div className="amz-ext-side-copy">
+                <strong>Protected Access</strong>
+                <span>Unsigned users only see a sign-in lock pill on Amazon.in.</span>
+                <small>Signed in as: {user?.email || 'Employee'}</small>
+              </div>
+            </div>
+          </section>
+
+          <div className="amz-ext-grid">
+            <section className="panel amz-ext-card">
+              <h3>Employee Setup (3 Steps)</h3>
+              <p className="amz-ext-card-sub">Follow these steps once on your work Chrome browser:</p>
+              <ol className="amz-ext-steps">
+                <li>
+                  <span className="amz-ext-step-num">1</span>
+                  <div>
+                    <strong>{EXTENSION_STORE_URL ? 'Add from Chrome Web Store' : 'Download & Install the Package'}</strong>
+                    <p>
+                      {EXTENSION_STORE_URL ? (
+                        <>Click <strong>Install from Chrome Web Store</strong> above and confirm <strong>Add extension</strong> — no Developer Mode needed.</>
+                      ) : (
+                        <>Download <code>eezylife-amazon-extension.zip</code> above, extract the folder, open <code>chrome://extensions</code>, enable Developer Mode once, and click <strong>Load unpacked</strong>.</>
+                      )}
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span className="amz-ext-step-num">2</span>
+                  <div>
+                    <strong>Sign In with Eezylife Email &amp; Password</strong>
+                    <p>Click the <strong>Eezylife (E)</strong> icon in Chrome&apos;s top-right toolbar and sign in using your registered Eezylife Training Hub email &amp; password.</p>
+                  </div>
+                </li>
+                <li>
+                  <span className="amz-ext-step-num">3</span>
+                  <div>
+                    <strong>Audit Any Amazon.in Listing Live</strong>
+                    <p>Open any <code>amazon.in</code> product or search page. The real-time SellerApp-style suite unlocks immediately (no page refresh needed).</p>
+                  </div>
+                </li>
+              </ol>
+            </section>
+
+            <section className="panel amz-ext-card amz-ext-store-note">
+              <div className="amz-ext-note-head">
+                <IconLock size={16} />
+                <h3>How to Remove Developer Mode Permanently</h3>
+              </div>
+              <p className="amz-ext-card-sub">
+                Google Chrome strictly requires extensions to be published on the <strong>Chrome Web Store</strong> to install with 1 click and zero Developer Mode.
+                Use <strong>Unlisted</strong> visibility to keep it private for Eezylife staff:
+              </p>
+              <ul className="amz-ext-checklist">
+                <li>
+                  <IconCheckCircle size={15} />
+                  <span>Register at <strong>chrome.google.com/webstore/devconsole</strong> (one-time $5 Google fee).</span>
+                </li>
+                <li>
+                  <IconCheckCircle size={15} />
+                  <span>Upload the exact <code>eezylife-amazon-extension.zip</code> package and set Visibility to <strong>Unlisted</strong> (hidden from public search — link-only).</span>
+                </li>
+                <li>
+                  <IconCheckCircle size={15} />
+                  <span>Once approved, add <code>VITE_EXTENSION_STORE_URL</code> in Vercel env vars — the button above automatically redirects straight to the store page.</span>
+                </li>
+              </ul>
+              <div className="amz-ext-status-line">
+                <span className={`badge ${EXTENSION_STORE_URL ? 'completed' : 'pending'}`}>
+                  {EXTENSION_STORE_URL ? 'Store Link Connected' : 'Direct .zip Active'}
+                </span>
+                <span>
+                  {EXTENSION_STORE_URL
+                    ? 'Employees install via 1-click Unlisted Chrome Web Store link.'
+                    : 'Set VITE_EXTENSION_STORE_URL in Vercel after Unlisted approval.'}
+                </span>
+              </div>
+            </section>
+          </div>
+
+          <section className="panel amz-ext-card">
+            <div className="amz-ext-feat-head">
+              <h3>What&apos;s Included for Your Team</h3>
+              <span className="badge info">6 Live Modules</span>
+            </div>
+            <div className="amz-ext-features">
+              {EXTENSION_FEATURES.map(feat => (
+                <div key={feat.title} className="amz-ext-feat">
+                  <strong>{feat.title}</strong>
+                  <p>{feat.desc}</p>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       )}
 

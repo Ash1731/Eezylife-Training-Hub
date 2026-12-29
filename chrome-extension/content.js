@@ -893,32 +893,37 @@
     document.body.appendChild(fab);
   }
 
-  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-    if (msg?.type === 'EEZY_OPEN_TOOL') {
-      if (!currentProduct) {
-        currentProduct = scrapeProduct();
-        if (currentProduct) currentLqi = computeLqi(currentProduct);
-      }
-      if (currentProduct) {
-        const map = {
-          intelligence: 'lqi',
-          lqi: 'lqi',
-          keywords: 'keywords',
-          profit: 'profit',
-          reviews: 'reviews',
-          delivery: 'delivery',
-          scanner: 'delivery',
-        };
-        openModal(map[msg.tool] || 'lqi');
-      } else {
-        injectSearchCards();
-      }
-      sendResponse({ ok: true });
-    }
-  });
+  let suiteMounted = false;
+  let searchObserver = null;
 
-  chrome.storage.local.get(['eezyEnabled'], ({ eezyEnabled }) => {
-    if (eezyEnabled === false) return;
+  function showLockFab() {
+    if (document.getElementById('eezy-fab')) return;
+    const lockFab = document.createElement('button');
+    lockFab.id = 'eezy-fab';
+    lockFab.type = 'button';
+    lockFab.innerHTML = '<span class="eezy-mark" style="width:18px;height:18px;font-size:10px;">E</span><span>Eezylife Extension · Sign in via icon</span>';
+    lockFab.onclick = () => {
+      lockFab.innerHTML = '<span class="eezy-mark" style="width:18px;height:18px;font-size:10px;">E</span><span>Click the Eezylife icon (top-right) to login</span>';
+    };
+    document.body.appendChild(lockFab);
+  }
+
+  function clearOverlay() {
+    suiteMounted = false;
+    if (searchObserver) {
+      searchObserver.disconnect();
+      searchObserver = null;
+    }
+    document.getElementById('eezy-fab')?.remove();
+    document.getElementById('eezy-top-strip')?.remove();
+    document.getElementById('eezy-modal-backdrop')?.remove();
+    document.querySelectorAll('.eezy-serp-card').forEach(el => el.remove());
+  }
+
+  function bootSuite() {
+    if (suiteMounted) return;
+    suiteMounted = true;
+    document.getElementById('eezy-fab')?.remove();
     currentProduct = scrapeProduct();
     if (currentProduct) {
       currentLqi = computeLqi(currentProduct);
@@ -937,7 +942,62 @@
 
     injectSearchCards();
     mountFab();
-    const obs = new MutationObserver(() => injectSearchCards());
-    obs.observe(document.body, { childList: true, subtree: true });
+    searchObserver = new MutationObserver(() => injectSearchCards());
+    searchObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
+  function applyAuthState() {
+    chrome.storage.local.get(['eezyEnabled', 'eezyToken'], ({ eezyEnabled, eezyToken }) => {
+      if (eezyEnabled === false) {
+        clearOverlay();
+        return;
+      }
+      if (!eezyToken) {
+        clearOverlay();
+        showLockFab();
+        return;
+      }
+      bootSuite();
+    });
+  }
+
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (msg?.type === 'EEZY_OPEN_TOOL') {
+      chrome.storage.local.get(['eezyToken'], ({ eezyToken }) => {
+        if (!eezyToken) {
+          sendResponse({ ok: false, reason: 'auth_required' });
+          return;
+        }
+        if (!suiteMounted) bootSuite();
+        if (!currentProduct) {
+          currentProduct = scrapeProduct();
+          if (currentProduct) currentLqi = computeLqi(currentProduct);
+        }
+        if (currentProduct) {
+          const map = {
+            intelligence: 'lqi',
+            lqi: 'lqi',
+            keywords: 'keywords',
+            profit: 'profit',
+            reviews: 'reviews',
+            delivery: 'delivery',
+            scanner: 'delivery',
+          };
+          openModal(map[msg.tool] || 'lqi');
+        } else {
+          injectSearchCards();
+        }
+        sendResponse({ ok: true });
+      });
+      return true;
+    }
   });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && (changes.eezyToken || changes.eezyEnabled)) {
+      applyAuthState();
+    }
+  });
+
+  applyAuthState();
 })();
