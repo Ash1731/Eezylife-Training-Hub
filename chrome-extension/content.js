@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.17';
+    '2.0.18';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1321,7 +1321,7 @@
           ${activeModalTab === 'lqi' ? `
             <div class="eezy-lqi-layout">
               <div style="display:grid;gap:12px;">
-                <div class="eezy-lqi-hero">
+                <div class="eezy-lqi-hero is-${lqi.tier.cls}">
                   <div class="eezy-ring" style="background:conic-gradient(${lqi.tier.color} ${lqi.score * 36}deg, #e2e8f0 0deg);">
                     <div class="eezy-ring-inner">${lqi.score}</div>
                   </div>
@@ -1338,7 +1338,8 @@
                 <div class="eezy-lqi-list">
                   ${lqi.checks.map(c => `
                     <div class="eezy-lqi-row">
-                      <span><strong>${c.label}</strong> <span style="color:#64748b;font-size:11.5px;">· ${esc(c.detail)}</span></span>
+                      <strong class="eezy-lqi-lbl">${c.label}</strong>
+                      <span class="eezy-lqi-det">${esc(c.detail)}</span>
                       <span class="eezy-lqi-pill ${c.status === 'Great' ? 'high' : c.status === 'Average' ? 'med' : 'low'}">${c.status}</span>
                     </div>
                   `).join('')}
@@ -1346,25 +1347,27 @@
               </div>
 
               <div style="display:grid;gap:12px;align-content:start;">
-                <div style="border:1px solid #dbe4ee;border-radius:12px;padding:14px;background:#f8fafc;display:grid;gap:9px;">
+                <div class="eezy-snap-card">
                   <div class="eezy-snap-head">
                     ${p.imageUrl ? `<img class="eezy-snap-thumb" src="${esc(p.imageUrl)}" alt="" />` : ''}
                     <div style="min-width:0;">
-                      <strong style="display:block;font-size:12.5px;color:#0f172a;line-height:1.35;">${esc(p.title || p.brandName)}</strong>
+                      <strong style="display:block;font-size:12.5px;color:#0b1c2c;line-height:1.35;">${esc(p.title || p.brandName)}</strong>
                       <span style="font-size:11px;color:#64748b;">Live Snapshot · ${p.asin}</span>
                     </div>
                   </div>
-                  <div class="eezy-sc-row"><span>Brand</span><strong>${esc(p.brandName)}</strong></div>
-                  <div class="eezy-sc-row"><span>Sold By</span><strong>${esc(p.soldBy)}</strong></div>
-                  <div class="eezy-sc-row"><span>Price</span><strong>₹${p.sellingPrice.toLocaleString('en-IN')}${p.discountPct ? ` (-${p.discountPct}%)` : ''}</strong></div>
-                  <div class="eezy-sc-row"><span>Fulfillment</span><strong>${p.fulfillment}</strong></div>
-                  <div class="eezy-sc-row"><span>Variations</span><strong>${p.variations || 1}</strong></div>
-                  <div class="eezy-sc-row"><span>Images</span><strong>${p.imageCount} uploaded</strong></div>
-                  <div class="eezy-sc-row"><span>A+ Images</span><strong>${p.hasAPlus ? `✓ ${p.aPlusImageCount} uploaded` : 'Not uploaded'}</strong></div>
-                  <div class="eezy-sc-row"><span>Brand Store</span><strong>${p.hasBrandStore ? `<a href="${esc(p.brandStoreUrl)}" target="_blank" rel="noreferrer" style="color:#2563eb;text-decoration:none;">✓ Active ↗</a>` : 'Not linked'}</strong></div>
-                  <div class="eezy-sc-row"><span>Brand Story</span><strong>${p.hasBrandStory ? `✓ Uploaded` : 'Not uploaded'}</strong></div>
-                  <div class="eezy-sc-row"><span>Bought / Mo</span><strong>${esc(p.boughtText || 'Not listed')}</strong></div>
-                  <div class="eezy-sc-row"><span>BSR Rank</span><strong>${p.bsr ? `#${p.bsr.toLocaleString('en-IN')}` : 'Not listed'}</strong></div>
+                  <div class="eezy-snap-table">
+                    <div class="eezy-kv-row"><span>Brand</span><strong>${esc(p.brandName)}</strong></div>
+                    <div class="eezy-kv-row"><span>Sold By</span><strong>${esc(p.soldBy)}</strong></div>
+                    <div class="eezy-kv-row"><span>Price</span><strong>${p.sellingPrice > 0 ? `₹${p.sellingPrice.toLocaleString('en-IN')}` : '—'}${p.discountPct ? ` (-${p.discountPct}%)` : ''}</strong></div>
+                    <div class="eezy-kv-row"><span>Fulfillment</span><strong>${p.fulfillment}</strong></div>
+                    <div class="eezy-kv-row"><span>Variations</span><strong>${p.variations || 1}</strong></div>
+                    <div class="eezy-kv-row"><span>Images</span><strong>${p.imageCount} uploaded</strong></div>
+                    <div class="eezy-kv-row"><span>A+ Images</span><strong>${p.hasAPlus ? `✓ ${p.aPlusImageCount} uploaded` : 'Not uploaded'}</strong></div>
+                    <div class="eezy-kv-row"><span>Brand Store</span><strong>${p.hasBrandStore ? `<a href="${esc(p.brandStoreUrl)}" target="_blank" rel="noreferrer" style="color:#1f6fa8;text-decoration:none;">✓ Active ↗</a>` : 'Not linked'}</strong></div>
+                    <div class="eezy-kv-row"><span>Brand Story</span><strong>${p.hasBrandStory ? '✓ Uploaded' : 'Not uploaded'}</strong></div>
+                    <div class="eezy-kv-row"><span>Bought / Mo</span><strong>${esc(p.boughtText || 'Not listed')}</strong></div>
+                    <div class="eezy-kv-row"><span>BSR Rank</span><strong>${p.bsr ? `#${p.bsr.toLocaleString('en-IN')}` : 'Not listed'}</strong></div>
+                  </div>
                 </div>
                 <div class="eezy-fld">
                   <label>Client Brand Tag (before syncing to Hub)</label>
@@ -1529,28 +1532,28 @@
               <table class="eezy-kw-table">
                 <thead>
                   <tr>
-                    <th>Keyword</th>
-                    <th>N-Gram</th>
-                    <th>Relevancy</th>
-                    <th>Occurrences</th>
-                    <th>Available In</th>
-                    <th>Weight</th>
+                    <th style="text-align:left;">Keyword</th>
+                    <th style="text-align:center;">N-Gram</th>
+                    <th style="text-align:center;">Relevancy</th>
+                    <th style="text-align:center;">Count</th>
+                    <th style="text-align:center;">Placement</th>
+                    <th style="text-align:right;">Weight</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${filteredKw.map(k => `
                     <tr>
                       <td><strong>${esc(k.term)}</strong></td>
-                      <td>${k.ngram}-gram</td>
-                      <td><span class="eezy-rel-pill ${k.relevancy === 'Medium' ? 'med' : ''}">${k.relevancy}</span></td>
-                      <td>${k.count}×</td>
-                      <td>
+                      <td style="text-align:center;">${k.ngram}-gram</td>
+                      <td style="text-align:center;"><span class="eezy-rel-pill ${k.relevancy === 'Medium' ? 'med' : ''}">${k.relevancy}</span></td>
+                      <td style="text-align:center;">${k.count}×</td>
+                      <td style="text-align:center;white-space:nowrap;">
                         ${k.inT ? '<span class="eezy-avail-pill" data-tip="In Title">T</span>' : ''}
                         ${k.inB ? '<span class="eezy-avail-pill b" data-tip="In Bullets">B</span>' : ''}
                         ${k.inD ? '<span class="eezy-avail-pill d" data-tip="In Description">D</span>' : ''}
                         ${!k.inT && !k.inB && !k.inD ? '<span style="color:#94a3b8;">Custom</span>' : ''}
                       </td>
-                      <td><strong>${k.weight}</strong></td>
+                      <td style="text-align:right;"><strong>${k.weight}</strong></td>
                     </tr>
                   `).join('')}
                 </tbody>
@@ -1836,16 +1839,16 @@
         tbody.innerHTML = rows.map(k => `
           <tr>
             <td><strong>${esc(k.term)}</strong></td>
-            <td>${k.ngram}-gram</td>
-            <td><span class="eezy-rel-pill ${k.relevancy === 'Medium' ? 'med' : ''}">${k.relevancy}</span></td>
-            <td>${k.count}×</td>
-            <td>
+            <td style="text-align:center;">${k.ngram}-gram</td>
+            <td style="text-align:center;"><span class="eezy-rel-pill ${k.relevancy === 'Medium' ? 'med' : ''}">${k.relevancy}</span></td>
+            <td style="text-align:center;">${k.count}×</td>
+            <td style="text-align:center;white-space:nowrap;">
               ${k.inT ? '<span class="eezy-avail-pill" data-tip="In Title">T</span>' : ''}
               ${k.inB ? '<span class="eezy-avail-pill b" data-tip="In Bullets">B</span>' : ''}
               ${k.inD ? '<span class="eezy-avail-pill d" data-tip="In Description">D</span>' : ''}
               ${!k.inT && !k.inB && !k.inD ? '<span style="color:#94a3b8;">Custom</span>' : ''}
             </td>
-            <td><strong>${k.weight}</strong></td>
+            <td style="text-align:right;"><strong>${k.weight}</strong></td>
           </tr>
         `).join('');
       };
