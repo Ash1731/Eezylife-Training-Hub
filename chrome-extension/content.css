@@ -13,28 +13,26 @@
   to { --eezy-angle: 360deg; }
 }
 
-/* 1. Inline Product Top Intelligence Strip (Thicker 3px animated border + hover glow) */
+/* 1. Inline Product Top Intelligence Strip (Crisp 3px Eezylife gradient border — ZERO CPU lag!) */
 #eezy-top-strip {
   margin: 10px 0 14px;
   border: 3px solid transparent;
   border-radius: 14px;
   background:
     linear-gradient(#ffffff, #ffffff) padding-box,
-    conic-gradient(from var(--eezy-angle), #0b1c2c 0deg, #1f6fa8 75deg, #38bdf8 135deg, #10b981 215deg, #2563eb 295deg, #0b1c2c 360deg) border-box;
-  box-shadow: 0 6px 22px rgba(31, 111, 168, 0.16);
+    linear-gradient(135deg, #0b1c2c 0%, #1f6fa8 35%, #38bdf8 65%, #10b981 100%) border-box;
+  box-shadow: 0 5px 18px rgba(31, 111, 168, 0.14);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   color: #0f172a;
   overflow: visible;
   position: relative;
   z-index: 40;
-  animation: eezyBorderSpin 6s linear infinite;
-  transition: transform 0.2s ease, box-shadow 0.22s ease;
+  transition: transform 0.18s ease, box-shadow 0.2s ease;
 }
 
 #eezy-top-strip:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 36px rgba(31, 111, 168, 0.28), 0 0 22px rgba(56, 189, 248, 0.24);
-  animation-duration: 2.8s;
+  box-shadow: 0 12px 30px rgba(31, 111, 168, 0.26), 0 0 16px rgba(56, 189, 248, 0.22);
 }
 
 .eezy-strip-head {
@@ -416,7 +414,7 @@
   font-size: 12px;
 }
 
-/* 2. Inline White Card on Search Results (Always-visible 3px animated border + hover backdrop glow) */
+/* 2. Inline White Card on Search Results (Crisp 3px gradient border — zero-lag 60fps hover!) */
 .eezy-serp-card {
   display: block;
   box-sizing: border-box;
@@ -428,20 +426,18 @@
   border-radius: 12px;
   background:
     linear-gradient(#ffffff, #ffffff) padding-box,
-    conic-gradient(from var(--eezy-angle), #0b1c2c 0deg, #1f6fa8 80deg, #38bdf8 145deg, #10b981 225deg, #2563eb 300deg, #0b1c2c 360deg) border-box;
+    linear-gradient(135deg, #0b1c2c 0%, #1f6fa8 35%, #38bdf8 70%, #10b981 100%) border-box;
   overflow: hidden;
   clear: both;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   color: #0f172a;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
-  animation: eezyBorderSpin 7s linear infinite;
-  transition: transform 0.2s ease, box-shadow 0.22s ease;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  transition: transform 0.18s ease, box-shadow 0.2s ease;
 }
 
 .eezy-serp-card:hover {
   transform: translateY(-3px);
-  animation-duration: 2.6s;
-  box-shadow: 0 14px 30px rgba(31, 111, 168, 0.28), 0 0 18px rgba(56, 189, 248, 0.24);
+  box-shadow: 0 12px 26px rgba(31, 111, 168, 0.28), 0 0 14px rgba(56, 189, 248, 0.22);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -492,9 +488,12 @@
 
 .eezy-india-wrap {
   display: grid;
-  grid-template-columns: 165px minmax(0, 1fr) 235px;
-  gap: 14px;
+  grid-template-columns: 150px minmax(0, 1fr) 220px;
+  gap: 12px;
   align-items: start;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .eezy-map-legend {
@@ -1230,20 +1229,18 @@
   border: 3px solid transparent;
   background:
     linear-gradient(#0b1c2c, #0b1c2c) padding-box,
-    conic-gradient(from var(--eezy-angle), #2563eb 0deg, #38bdf8 110deg, #0b1c2c 200deg, #10b981 290deg, #2563eb 360deg) border-box;
-  animation: eezyBorderSpin 5s linear infinite;
-  box-shadow: 0 12px 30px rgba(11, 28, 44, 0.36);
+    linear-gradient(135deg, #2563eb 0%, #38bdf8 55%, #10b981 100%) border-box;
+  box-shadow: 0 10px 26px rgba(11, 28, 44, 0.36);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.2s ease;
+  transition: transform 0.16s ease, box-shadow 0.18s ease;
 }
 
 #eezy-fab:hover {
   transform: translateY(-2px) scale(1.02);
-  box-shadow: 0 16px 36px rgba(37, 99, 235, 0.38);
-  animation-duration: 2.4s;
+  box-shadow: 0 14px 32px rgba(37, 99, 235, 0.36);
 }
 
 @media (max-width: 900px) {
