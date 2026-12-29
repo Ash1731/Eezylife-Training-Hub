@@ -162,12 +162,39 @@ export default function TrainingPlayer({ user, onLogout, onPasswordChanged }) {
         <div className="watch-layout">
           <div className="watch-main">
             <div className="player-frame watch-player-shadow">
-              <iframe
-                src={data.embedUrl}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                allowFullScreen
-                title={data.title}
-              />
+              {data.provider === 'onedrive' && !/embed\.aspx|\/embed\b/i.test(data.embedUrl || '') ? (
+                <div className="onedrive-fallback">
+                  <div className="onedrive-fallback-icon">
+                    <IconPlay size={28} />
+                  </div>
+                  <h3>Ready to watch on OneDrive / SharePoint</h3>
+                  <p>
+                    Microsoft SharePoint blocks direct framing of regular share links inside external websites.
+                    Click below to play it cleanly in a new tab.
+                  </p>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                    <a
+                      href={data.originalUrl || data.embedUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-brand"
+                    >
+                      <IconPlay size={14} />
+                      Watch on SharePoint / OneDrive
+                    </a>
+                  </div>
+                  <span className="onedrive-fallback-tip">
+                    Admin tip: To play inside this box, use <strong>Share → Embed</strong> in SharePoint and paste the <code>&lt;iframe&gt;</code> code.
+                  </span>
+                </div>
+              ) : (
+                <iframe
+                  src={data.embedUrl}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  title={data.title}
+                />
+              )}
             </div>
 
             <div className="panel watch-info-card">

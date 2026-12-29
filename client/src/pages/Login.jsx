@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api.js';
 import { IconEye, IconEyeOff, IconPlay, IconMail, IconCheckCircle, IconClock } from '../components/Icons.jsx';
@@ -14,6 +14,11 @@ export default function Login({ onLogin }) {
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
   const toast = useToast();
+
+  // Wake up cloud backend immediately when login page opens
+  useEffect(() => {
+    api.get('/health').catch(() => {});
+  }, []);
 
   async function submit(e) {
     e.preventDefault();
