@@ -1357,6 +1357,43 @@
     }
   }
 
+  function renderAmazonStars(rating, size = 14) {
+    const val = Math.max(0, Math.min(5, Number(rating) || 0));
+    const starPath = 'M12 2.2l2.92 6.06 6.68.93-4.86 4.68 1.18 6.64L12 17.3l-5.92 3.21 1.18-6.64L2.4 9.19l6.68-.93L12 2.2z';
+    let out = '<span class="eezy-stars" aria-hidden="true">';
+    for (let i = 1; i <= 5; i++) {
+      const fill = Math.max(0, Math.min(1, val - (i - 1)));
+      const pct = Math.round(fill * 100);
+      const gid = `ezs_${i}_${pct}_${size}`;
+      out += `<svg width="${size}" height="${size}" viewBox="0 0 24 24" class="eezy-star-svg">`;
+      if (pct > 0 && pct < 100) {
+        out += `<defs><linearGradient id="${gid}"><stop offset="${pct}%" stop-color="#ff6200"/><stop offset="${pct}%" stop-color="#ffffff"/></linearGradient></defs>`;
+        out += `<path d="${starPath}" fill="url(#${gid})" stroke="#de5200" stroke-width="1.6" stroke-linejoin="round"/>`;
+      } else {
+        out += `<path d="${starPath}" fill="${pct === 100 ? '#ff6200' : '#ffffff'}" stroke="#de5200" stroke-width="1.6" stroke-linejoin="round"/>`;
+      }
+      out += '</svg>';
+    }
+    return out + '</span>';
+  }
+
+  function getRatingMeaning(rating, count) {
+    const r = Number(rating) || 0;
+    if (!r) {
+      return { label: 'No Ratings Yet', cls: 'med', meaning: 'This product has no star rating yet. Consider Amazon Vine or early customer follow-up.' };
+    }
+    if (r >= 4.2) {
+      return { label: 'Strong', cls: 'high', meaning: 'Excellent buyer trust and conversion rate. Safe to scale Sponsored Products & ads.' };
+    }
+    if (r >= 3.9) {
+      return { label: 'Good', cls: 'high', meaning: 'Healthy rating for Amazon.in. Keep tracking 1–3★ reviews to push past 4.2★.' };
+    }
+    if (r >= 3.5) {
+      return { label: 'Average', cls: 'med', meaning: `Moderate rating (${r}★ from ${Number(count || 0).toLocaleString('en-IN')} buyers). Check critical reviews for quality, sizing, or packaging issues that can hurt ad conversion.` };
+    }
+    return { label: 'Needs Attention', cls: 'low', meaning: 'Below 3.5★ strongly hurts click-through rate & conversion. Fix top negative review complaints before increasing ad spend.' };
+  }
+
   function injectProductTopStrip(p, lqi) {
     if (document.getElementById('eezy-top-strip')) return;
     const anchor = document.querySelector('#ppd, #dp-container, #centerCol');
@@ -1368,6 +1405,15 @@
     const bsrMain = p.bsrEntries[0];
     const bsrSub = p.bsrEntries[1];
     let detailsOpen = false;
+    let ratingInfoOpen = false;
+
+    const onOutsideClick = e => {
+      if (ratingInfoOpen && !strip.querySelector('#eezy-cell-rating')?.contains(e.target)) {
+        ratingInfoOpen = false;
+        draw();
+      }
+    };
+    document.addEventListener('mousedown', onOutsideClick);
 
     function draw() {
       strip.innerHTML = `
@@ -1395,32 +1441,72 @@
         ` : ''}
         <div class="eezy-strip-grid">
           <div class="eezy-kpi-cell">
-            <span class="eezy-kpi-lbl">BSR Rank</span>
+            <span class="eezy-kpi-lbl">BSR Rank <span class="eezy-info-dot" title="Best Sellers Rank on Amazon.in. Lower number = faster sales velocity in that category.">i</span></span>
             <strong class="eezy-kpi-val">${bsrMain ? `#${bsrMain.rank.toLocaleString('en-IN')}` : '—'}</strong>
             <span class="eezy-kpi-sub">${bsrSub ? `#${bsrSub.rank} ${esc(bsrSub.category)}` : esc(bsrMain?.category || 'Not listed')}</span>
           </div>
           <div class="eezy-kpi-cell">
-            <span class="eezy-kpi-lbl">Bought / Month</span>
+            <span class="eezy-kpi-lbl">Bought / Month <span class="eezy-info-dot" title="Official 'bought in past month' badge displayed by Amazon.in when volume is high enough.">i</span></span>
             <strong class="eezy-kpi-val">${p.boughtText ? esc(p.boughtText.replace(/bought.*/i, '').trim()) : '—'}</strong>
             <span class="eezy-kpi-sub">${esc(p.boughtText || 'No Amazon badge')}</span>
           </div>
-          <div class="eezy-kpi-cell">
-            <span class="eezy-kpi-lbl">Current Rating</span>
-            <strong class="eezy-kpi-val">★ ${p.rating || '—'}</strong>
-            <span class="eezy-kpi-sub">${p.reviewCount.toLocaleString('en-IN')} ratings</span>
+          <div class="eezy-kpi-cell eezy-rating-cell" id="eezy-cell-rating">
+            <span class="eezy-kpi-lbl">
+              Current Rating
+              <button type="button" class="eezy-info-btn${ratingInfoOpen ? ' active' : ''}" id="eezy-rating-info-btn" title="View Amazon rating stars & meaning">i</button>
+            </span>
+            <div class="eezy-rating-inline">
+              <strong class="eezy-kpi-val">${p.rating || '—'}</strong>
+              ${p.rating ? renderAmazonStars(p.rating, 13) : ''}
+            </div>
+            <span class="eezy-kpi-sub">(${p.reviewCount.toLocaleString('en-IN')} ratings)</span>
+            ${ratingInfoOpen ? (() => {
+              const info = getRatingMeaning(p.rating, p.reviewCount);
+              return `
+                <div class="eezy-rating-pop" role="dialog" aria-label="Rating Breakdown">
+                  <div class="eezy-rpop-top">
+                    <div class="eezy-rpop-stars">
+                      <strong>${p.rating || '0.0'}</strong>
+                      ${renderAmazonStars(p.rating, 16)}
+                      <span>(${p.reviewCount.toLocaleString('en-IN')})</span>
+                    </div>
+                    <button type="button" class="eezy-rpop-x" id="eezy-rpop-close" aria-label="Close">×</button>
+                  </div>
+                  <div class="eezy-rpop-mean">
+                    <span class="eezy-lqi-pill ${info.cls}">${info.label}</span>
+                    <p>${esc(info.meaning)}</p>
+                  </div>
+                  ${p.reviews?.histogram?.length > 0 ? `
+                    <div class="eezy-rpop-hist">
+                      ${p.reviews.histogram.map(h => `
+                        <div class="eezy-hist-row">
+                          <span>${h.star}★</span>
+                          <div class="eezy-hist-track"><div class="eezy-hist-fill" style="width:${h.pct}%;"></div></div>
+                          <strong>${h.pct}%</strong>
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                  <div class="eezy-rpop-foot">
+                    <span>Amazon scale: 1.0–5.0 ★</span>
+                    <button type="button" class="eezy-kpi-link" id="eezy-rpop-reviews" style="border:0;background:none;">See Reviews →</button>
+                  </div>
+                </div>
+              `;
+            })() : ''}
           </div>
           <div class="eezy-kpi-cell is-click" id="eezy-cell-lqi">
-            <span class="eezy-kpi-lbl">Listing Health</span>
+            <span class="eezy-kpi-lbl">Listing Health <span class="eezy-info-dot" title="Live Listing Quality Index (out of 10) from title, images, A+, bullets, video, Brand Store & Brand Story.">i</span></span>
             <strong class="eezy-kpi-val">${lqi.score}</strong>
             <span class="eezy-lqi-pill ${lqi.tier.cls}">${lqi.tier.label}</span>
           </div>
           <div class="eezy-kpi-cell is-click" id="eezy-cell-kw">
-            <span class="eezy-kpi-lbl">Top Keyword</span>
+            <span class="eezy-kpi-lbl">Top Keyword <span class="eezy-info-dot" title="Highest-weighted real keyword appearing across the listing title, bullets & description.">i</span></span>
             <strong class="eezy-kpi-val" style="font-size:15px;">${esc(topKw)}</strong>
             <span class="eezy-kpi-link">See All Keywords</span>
           </div>
           <div class="eezy-kpi-cell">
-            <span class="eezy-kpi-lbl">Sellers / Sold By</span>
+            <span class="eezy-kpi-lbl">Sellers / Sold By <span class="eezy-info-dot" title="Number of competing offers detected and the current Buy Box seller name.">i</span></span>
             <strong class="eezy-kpi-val">${p.sellerCount}</strong>
             <span class="eezy-kpi-sub" title="${esc(p.soldBy)}">${esc(p.soldBy)}</span>
           </div>
@@ -1447,6 +1533,31 @@
         btn.textContent = '✓ Copied!';
         setTimeout(() => { btn.textContent = `ASIN: ${p.asin}`; }, 1200);
       };
+      const rInfoBtn = strip.querySelector('#eezy-rating-info-btn');
+      if (rInfoBtn) {
+        rInfoBtn.onclick = e => {
+          e.stopPropagation();
+          ratingInfoOpen = !ratingInfoOpen;
+          draw();
+        };
+      }
+      const rCloseBtn = strip.querySelector('#eezy-rpop-close');
+      if (rCloseBtn) {
+        rCloseBtn.onclick = e => {
+          e.stopPropagation();
+          ratingInfoOpen = false;
+          draw();
+        };
+      }
+      const rReviewsBtn = strip.querySelector('#eezy-rpop-reviews');
+      if (rReviewsBtn) {
+        rReviewsBtn.onclick = e => {
+          e.stopPropagation();
+          ratingInfoOpen = false;
+          draw();
+          openModal('reviews');
+        };
+      }
       strip.querySelector('#eezy-s-deliv').onclick = () => openModal('delivery');
       strip.querySelector('#eezy-s-kw').onclick = () => openModal('keywords');
       strip.querySelector('#eezy-s-prof').onclick = () => openModal('profit');
