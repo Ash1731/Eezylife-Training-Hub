@@ -3,7 +3,7 @@
   const STOP_WORDS = new Set([
     'with', 'from', 'that', 'this', 'your', 'for', 'and', 'the', 'pack', 'set',
     'size', 'inch', 'cm', 'mm', 'pcs', 'piece', 'pieces', 'best', 'high', 'quality',
-    'ideal', 'home', 'kitchen', 'india', 'amazon', 'new', 'latest', 'model',
+    'ideal', 'home', 'kitchen', 'india', 'amazon', 'new', 'latest', 'model', 'only',
   ]);
 
   function extractAsin() {
@@ -31,8 +31,50 @@
     for (const w of words) freq.set(w, (freq.get(w) || 0) + 1);
     return Array.from(freq.entries())
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 14)
+      .slice(0, 18)
       .map(x => x[0]);
+  }
+
+  function buildSearchTerms250(keywords = []) {
+    let out = '';
+    for (const kw of keywords) {
+      const next = out ? `${out} ${kw}` : kw;
+      if (new Blob([next]).size > 249) break;
+      out = next;
+    }
+    return out;
+  }
+
+  function makeDraggable(root, handleEl) {
+    if (!handleEl) return;
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let origRight = 18;
+    let origBottom = 18;
+
+    handleEl.onmousedown = e => {
+      if (e.target.closest('button')) return;
+      dragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      const rect = root.getBoundingClientRect();
+      origRight = window.innerWidth - rect.right;
+      origBottom = window.innerHeight - rect.bottom;
+      e.preventDefault();
+    };
+
+    window.addEventListener('mousemove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      root.style.right = `${Math.max(8, origRight - dx)}px`;
+      root.style.bottom = `${Math.max(8, origBottom - dy)}px`;
+    });
+
+    window.addEventListener('mouseup', () => {
+      dragging = false;
+    });
   }
 
   function scrapeAmazonProduct() {
@@ -53,6 +95,10 @@
       document.querySelector('.a-price .a-price-whole')?.textContent ||
       '0';
     const sellingPrice = Math.round(parseNumber(priceText));
+
+    const mrpText = document.querySelector('.basisPrice .a-offscreen, .a-text-price .a-offscreen')?.textContent || '0';
+    const mrp = Math.round(parseNumber(mrpText));
+    const discountPct = mrp > sellingPrice && mrp > 0 ? Math.round(((mrp - sellingPrice) / mrp) * 100) : 0;
 
     const ratingText = document.querySelector('#acrPopover')?.getAttribute('title') || '';
     const ratingMatch = ratingText.match(/([\d.]+)\s*out of\s*5/i);
@@ -76,6 +122,17 @@
       (document.querySelector('#productDetails_detailBullets_sections1')?.textContent || '');
     const bsrMatch = fullDetailsText.match(/#([\d,]+)\s+in\s+/i);
     const bsr = bsrMatch ? Math.round(parseNumber(bsrMatch[1])) : 0;
+
+    const merchantText = (
+      document.querySelector('#sellerProfileTriggerId')?.textContent ||
+      document.querySelector('#merchant-info')?.textContent ||
+      'Amazon / Brand'
+    ).replace(/\s+/g, ' ').trim();
+
+    const stockText = (document.querySelector('#availability')?.textContent || 'In stock').replace(/\s+/g, ' ').trim();
+    const otherOffersText = (document.querySelector('#olpLinkWidget_feature_div, .olp-text-box')?.textContent || '').trim();
+    const sellersMatch = otherOffersText.match(/(\d+)\s+offer/i);
+    const sellerCount = sellersMatch ? Number(sellersMatch[1]) : 1;
 
     const isFba = /Fulfilled by Amazon|Amazon Delivered/i.test(
       document.querySelector('#tabular-buybox, #merchant-info')?.textContent || ''
@@ -106,6 +163,8 @@
       title,
       brandName,
       sellingPrice,
+      mrp,
+      discountPct,
       rating,
       reviewCount,
       bullets,
@@ -113,6 +172,9 @@
       hasAPlus,
       description,
       bsr,
+      merchantText,
+      stockText,
+      sellerCount,
       fulfillment: isFba ? 'FBA' : 'Easy Ship',
       isPrime,
       deliveryRaw: deliveryRaw || (isFba ? 'Prime 1–2 Day Delivery' : 'Standard 3–5 Day Delivery'),
@@ -120,6 +182,46 @@
       locationLabel,
       keywords: extractKeywords(title, bullets),
     };
+  }
+
+  function scrapeSearchResults() {
+    const cards = Array.from(document.querySelectorAll('div[data-component-type="s-search-result"][data-asin]'));
+    if (!cards.length) return null;
+
+    const rows = [];
+    for (const card of cards) {
+      const asin = (card.getAttribute('data-asin') || '').trim();
+      if (!asin) continue;
+      const title = (card.querySelector('h2')?.textContent || '').trim();
+      const price = Math.round(parseNumber(card.querySelector('.a-price .a-price-whole')?.textContent || '0'));
+      const rText = card.querySelector('.a-icon-alt')?.textContent || '';
+      const rMatch = rText.match(/([\d.]+)\s+out/i);
+      const rating = rMatch ? Number(rMatch[1]) : 0;
+      const revCount = Math.round(parseNumber(card.querySelector('span[aria-label*="ratings"], a[href*="#customerReviews"] span')?.textContent || '0'));
+      const isPrime = !!card.querySelector('.a-icon-prime');
+      const isSponsored = /Sponsored/i.test(card.querySelector('.puis-sponsored-label-text')?.textContent || '');
+      rows.push({
+        rank: rows.length + 1,
+        asin,
+        title,
+        price,
+        rating,
+        revCount,
+        isPrime,
+        isSponsored,
+        url: `https://www.amazon.in/dp/${asin}`,
+      });
+    }
+    if (!rows.length) return null;
+
+    const priced = rows.filter(r => r.price > 0);
+    const rated = rows.filter(r => r.rating > 0);
+    const avgPrice = priced.length ? Math.round(priced.reduce((s, r) => s + r.price, 0) / priced.length) : 0;
+    const avgRating = rated.length ? +(rated.reduce((s, r) => s + r.rating, 0) / rated.length).toFixed(1) : 0;
+    const primePct = Math.round((rows.filter(r => r.isPrime).length / rows.length) * 100);
+    const query = new URLSearchParams(window.location.search).get('k') || 'Search Results';
+
+    return { query, rows, avgPrice, avgRating, primePct };
   }
 
   function estimateVelocity(bsr, price) {
@@ -176,7 +278,7 @@
           <strong style="font-size:11.5px;color:#0b1c2c;">India Fulfillment &amp; Delivery Network</strong>
           <span style="font-size:10.5px;color:#475569;">To: <strong>${p.locationLabel}</strong></span>
         </div>
-        <svg viewBox="0 0 240 210" width="100%" height="150" aria-label="Amazon India delivery hub map">
+        <svg viewBox="0 0 240 210" width="100%" height="145" aria-label="Amazon India delivery hub map">
           <path d="M110 14 L145 24 L158 55 L195 82 L212 96 L192 122 L162 146 L132 182 L108 202 L84 176 L62 142 L42 110 L56 76 L88 46 Z"
                 fill="#ffffff" stroke="#94a3b8" stroke-width="1.6" />
           ${hubs.map(h => `
@@ -194,7 +296,7 @@
     `;
   }
 
-  function mountWidget(product) {
+  function mountProductWidget(product) {
     if (document.getElementById('eezy-amz-root')) return;
     const root = document.createElement('div');
     root.id = 'eezy-amz-root';
@@ -202,9 +304,13 @@
 
     const lqs = computeLqs(product);
     const vel = estimateVelocity(product.bsr, product.sellingPrice);
+    const searchTerms = buildSearchTerms250(product.keywords);
+    const byteLen = new Blob([searchTerms]).size;
+
     let expanded = false;
     let activeTab = 'audit';
     let state = {
+      brandTag: product.brandName,
       cogs: Math.round(product.sellingPrice * 0.35) || 250,
       refPct: 12,
       ship: product.fulfillment === 'FBA' ? 65 : 75,
@@ -240,10 +346,10 @@
 
       root.innerHTML = `
         <div id="eezy-amz-panel">
-          <div class="eezy-head">
+          <div class="eezy-head" id="eezy-drag-handle">
             <div>
-              <strong>${product.brandName} · ${product.asin}</strong>
-              <small>${product.fulfillment} · ₹${product.sellingPrice.toLocaleString('en-IN')} · ★${product.rating} (${product.reviewCount})</small>
+              <strong>${state.brandTag} · ${product.asin}</strong>
+              <small>${product.fulfillment} · ₹${product.sellingPrice.toLocaleString('en-IN')}${product.discountPct ? ` (-${product.discountPct}%)` : ''} · ★${product.rating} (${product.reviewCount})</small>
             </div>
             <div class="eezy-head-actions">
               <button class="eezy-close" id="eezy-min-btn" title="Minimize">—</button>
@@ -263,6 +369,11 @@
                 <div><span>LQS Score</span><strong style="color:${scoreBg}">${lqs.score}/100</strong></div>
                 <div><span>Est. Sales</span><strong>${vel.units}</strong></div>
                 <div><span>Est. Rev</span><strong>${vel.rev}</strong></div>
+              </div>
+              <div class="eezy-buybox-card">
+                <div class="eezy-buybox-row"><span>Buy Box Seller</span><strong>${product.merchantText.slice(0, 26)}</strong></div>
+                <div class="eezy-buybox-row"><span>Stock Status</span><strong>${product.stockText.slice(0, 28)}</strong></div>
+                <div class="eezy-buybox-row"><span>Competing Sellers</span><strong>${product.sellerCount}</strong></div>
               </div>
               <div class="eezy-bar-track"><div class="eezy-bar-fill" style="width:${lqs.score}%"></div></div>
               ${lqs.checks.map(c => `
@@ -332,24 +443,37 @@
                 Referral: ₹${prof.refFee} · GST incl: ₹${prof.gstAmt} · BSR: ${product.bsr ? '#' + product.bsr.toLocaleString('en-IN') : '—'}
               </div>
             ` : `
-              <div style="font-size:12px;color:#334155;">
-                <strong>Extracted Top Keywords (${product.keywords.length})</strong> — from live Title &amp; Bullets:
+              <div class="eezy-bytes-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong>Seller Central Search Terms</strong>
+                  <span style="font-weight:700;color:${byteLen <= 250 ? '#047857' : '#b91c1c'};">${byteLen} / 250 bytes</span>
+                </div>
+                <div style="color:#334155;word-break:break-word;">${searchTerms || 'No keywords extracted'}</div>
               </div>
               <div class="eezy-kw-wrap">
                 ${product.keywords.map(k => `<span class="eezy-kw-pill">${k}</span>`).join('')}
               </div>
               <button id="eezy-copy-kw" type="button" class="eezy-sync-btn" style="background:#0b1c2c;">
-                Copy Keywords for Seller Central
+                Copy 250-Byte Search Terms
               </button>
             `}
           </div>
 
           <div class="eezy-foot">
-            <button id="eezy-sync-btn" class="eezy-sync-btn" type="button">Save ASIN to Eezylife Seller Hub</button>
+            <div class="eezy-field">
+              <label>Client Brand Tag (editable before saving)</label>
+              <input id="eezy-brand-tag" value="${state.brandTag}" placeholder="e.g. Shivaji, Sujata, Pollycool" />
+            </div>
+            <div class="eezy-foot-btns">
+              <button id="eezy-sync-btn" class="eezy-sync-btn" type="button">Save ASIN to Hub</button>
+              <button id="eezy-share-btn" class="eezy-sec-btn" type="button" title="Copy client summary for WhatsApp">Copy Report</button>
+            </div>
             <div id="eezy-sync-msg" class="eezy-sync-msg"></div>
           </div>
         </div>
       `;
+
+      makeDraggable(root, document.getElementById('eezy-drag-handle'));
 
       document.getElementById('eezy-min-btn').onclick = () => {
         expanded = false;
@@ -362,14 +486,36 @@
         };
       });
 
+      const brandEl = document.getElementById('eezy-brand-tag');
+      if (brandEl) {
+        brandEl.oninput = () => {
+          state.brandTag = brandEl.value;
+        };
+      }
+
       const copyKwBtn = document.getElementById('eezy-copy-kw');
       if (copyKwBtn) {
         copyKwBtn.onclick = () => {
-          navigator.clipboard?.writeText(product.keywords.join(' '));
-          copyKwBtn.textContent = '✓ Copied Search Terms!';
-          setTimeout(() => { copyKwBtn.textContent = 'Copy Keywords for Seller Central'; }, 1800);
+          navigator.clipboard?.writeText(searchTerms);
+          copyKwBtn.textContent = '✓ Copied 250-Byte Terms!';
+          setTimeout(() => { copyKwBtn.textContent = 'Copy 250-Byte Search Terms'; }, 1800);
         };
       }
+
+      document.getElementById('eezy-share-btn').onclick = () => {
+        const fixes = lqs.checks.filter(c => !c.pass).slice(0, 3).map(c => `- ${c.label} (${c.detail})`).join('\n');
+        const report = [
+          `*Amazon.in Audit · ${state.brandTag || product.brandName}*`,
+          `ASIN: ${product.asin} | Price: ₹${product.sellingPrice} | ${product.fulfillment}`,
+          `LQS Score: *${lqs.score}/100* | Est. Margin: *${prof.margin}%*`,
+          `Delivery: ${product.deliveryRaw}`,
+          fixes ? `\n*Top Fixes Needed:*\n${fixes}` : '\nAll SEO checks passed!',
+        ].join('\n');
+        navigator.clipboard?.writeText(report);
+        const msgEl = document.getElementById('eezy-sync-msg');
+        msgEl.style.color = '#047857';
+        msgEl.textContent = '✓ Client audit report copied for WhatsApp / Slack!';
+      };
 
       if (activeTab === 'profit') {
         const bind = (id, key) => {
@@ -408,6 +554,7 @@
             },
             body: JSON.stringify({
               ...product,
+              brandName: (state.brandTag || product.brandName || 'Client Brand').trim(),
               cogs: state.cogs,
               referralPct: state.refPct,
               shippingFee: state.ship,
@@ -431,9 +578,108 @@
     render();
   }
 
+  function mountSearchXray(xray) {
+    if (document.getElementById('eezy-amz-root')) return;
+    const root = document.createElement('div');
+    root.id = 'eezy-amz-root';
+    document.body.appendChild(root);
+
+    let expanded = false;
+
+    function exportXrayCsv() {
+      const esc = v => {
+        const s = String(v ?? '');
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const headers = ['Rank', 'ASIN', 'Title', 'Price (INR)', 'Rating', 'Reviews', 'Prime', 'Sponsored'];
+      const lines = [
+        headers.map(esc).join(','),
+        ...xray.rows.map(r => [r.rank, r.asin, r.title, r.price, r.rating, r.revCount, r.isPrime ? 'Yes' : 'No', r.isSponsored ? 'Yes' : 'No'].map(esc).join(',')),
+      ];
+      const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `amazon-in-xray-${xray.query.replace(/\s+/g, '-')}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function render() {
+      if (!expanded) {
+        root.innerHTML = `
+          <button id="eezy-amz-pill" type="button">
+            <span>Eezylife X-Ray · "${xray.query.slice(0, 18)}"</span>
+            <span class="eezy-score-dot" style="background:#1f6fa8;">${xray.rows.length} ASINs</span>
+          </button>
+        `;
+        document.getElementById('eezy-amz-pill').onclick = () => {
+          expanded = true;
+          render();
+        };
+        return;
+      }
+
+      root.innerHTML = `
+        <div id="eezy-amz-panel">
+          <div class="eezy-head" id="eezy-drag-handle">
+            <div>
+              <strong>Search X-Ray · "${xray.query}"</strong>
+              <small>${xray.rows.length} products scanned on page 1</small>
+            </div>
+            <button class="eezy-close" id="eezy-min-btn" title="Minimize">—</button>
+          </div>
+
+          <div class="eezy-body">
+            <div class="eezy-kpi-grid">
+              <div><span>Avg Price</span><strong>₹${xray.avgPrice.toLocaleString('en-IN')}</strong></div>
+              <div><span>Avg Rating</span><strong>★ ${xray.avgRating}</strong></div>
+              <div><span>Prime Share</span><strong>${xray.primePct}%</strong></div>
+            </div>
+
+            <div class="eezy-xray-list">
+              ${xray.rows.slice(0, 18).map(r => `
+                <a class="eezy-xray-row" href="${r.url}" target="_blank">
+                  <span class="eezy-xray-rank">#${r.rank}</span>
+                  <div style="min-width:0;">
+                    <div class="eezy-xray-title">${r.title}</div>
+                    <div class="eezy-xray-meta">
+                      ${r.asin} · ₹${r.price || '—'} · ★${r.rating || '—'} (${r.revCount}) · ${r.isPrime ? 'Prime' : 'Standard'}${r.isSponsored ? ' · Ad' : ''}
+                    </div>
+                  </div>
+                  <span style="font-size:11px;font-weight:700;color:#1f6fa8;">↗</span>
+                </a>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="eezy-foot">
+            <button id="eezy-xray-csv" class="eezy-sync-btn" type="button">Export Search X-Ray CSV (${xray.rows.length} ASINs)</button>
+          </div>
+        </div>
+      `;
+
+      makeDraggable(root, document.getElementById('eezy-drag-handle'));
+      document.getElementById('eezy-min-btn').onclick = () => {
+        expanded = false;
+        render();
+      };
+      document.getElementById('eezy-xray-csv').onclick = exportXrayCsv;
+    }
+
+    render();
+  }
+
   chrome.storage.local.get(['eezyEnabled'], ({ eezyEnabled }) => {
     if (eezyEnabled === false) return;
     const product = scrapeAmazonProduct();
-    if (product) mountWidget(product);
+    if (product) {
+      mountProductWidget(product);
+      return;
+    }
+    const xray = scrapeSearchResults();
+    if (xray) mountSearchXray(xray);
   });
 })();

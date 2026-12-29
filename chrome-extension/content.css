@@ -36,7 +36,7 @@
 }
 
 #eezy-amz-panel {
-  width: 400px;
+  width: 420px;
   max-width: calc(100vw - 24px);
   max-height: 86vh;
   display: flex;
@@ -59,6 +59,10 @@
   border-bottom: 3px solid #ea580c;
   cursor: grab;
   user-select: none;
+}
+
+.eezy-head:active {
+  cursor: grabbing;
 }
 
 .eezy-head strong {
@@ -149,6 +153,22 @@
   color: #0b1c2c;
 }
 
+.eezy-buybox-card {
+  background: #f8fafc;
+  border: 1px solid #dbe4ee;
+  border-radius: 9px;
+  padding: 9px 11px;
+  display: grid;
+  gap: 4px;
+  font-size: 11.5px;
+}
+
+.eezy-buybox-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .eezy-bar-track {
   height: 7px;
   border-radius: 999px;
@@ -218,7 +238,6 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
-  position: relative;
   padding-top: 4px;
 }
 
@@ -286,6 +305,59 @@
   font-weight: 600;
 }
 
+.eezy-bytes-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  display: grid;
+  gap: 5px;
+}
+
+.eezy-xray-list {
+  display: grid;
+  gap: 6px;
+}
+
+.eezy-xray-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  text-decoration: none;
+  color: inherit;
+}
+
+.eezy-xray-row:hover {
+  border-color: #1f6fa8;
+  background: #eff6ff;
+}
+
+.eezy-xray-rank {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1f6fa8;
+}
+
+.eezy-xray-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #0b1c2c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.eezy-xray-meta {
+  font-size: 10.5px;
+  color: #64748b;
+}
+
 .eezy-field-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -316,12 +388,18 @@
   border-top: 1px solid #e2e8f0;
   background: #f8fafc;
   display: grid;
+  gap: 7px;
+}
+
+.eezy-foot-btns {
+  display: grid;
+  grid-template-columns: 1fr auto;
   gap: 6px;
 }
 
 .eezy-sync-btn {
   width: 100%;
-  padding: 9px;
+  padding: 9px 10px;
   border: 0;
   border-radius: 8px;
   background: #1f6fa8;
@@ -333,6 +411,22 @@
 
 .eezy-sync-btn:hover {
   background: #175987;
+}
+
+.eezy-sec-btn {
+  padding: 9px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0b1c2c;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.eezy-sec-btn:hover {
+  background: #f1f5f9;
 }
 
 .eezy-sync-msg {
