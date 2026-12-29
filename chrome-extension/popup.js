@@ -6,6 +6,7 @@ const loggedInBox = document.getElementById('logged-in-box');
 const userNameEl = document.getElementById('user-name');
 const userEmailEl = document.getElementById('user-email');
 const msgEl = document.getElementById('status-msg');
+const pageStatusEl = document.getElementById('p-page-status');
 
 function showMsg(text, isErr = false) {
   msgEl.textContent = text;
@@ -27,8 +28,36 @@ function renderAuth(data) {
 
 chrome.storage.local.get(['eezyToken', 'eezyUser', 'eezyEnabled'], renderAuth);
 
+chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
+  const url = tabs[0]?.url || '';
+  if (/amazon\.in/i.test(url)) {
+    pageStatusEl.textContent = /\/(?:dp|gp\/product)\//i.test(url) ? '● Product Page' : '● Search Page';
+    pageStatusEl.style.color = '#059669';
+  } else {
+    pageStatusEl.textContent = 'Open amazon.in';
+    pageStatusEl.style.color = '#94a3b8';
+  }
+});
+
 enabledEl.addEventListener('change', () => {
   chrome.storage.local.set({ eezyEnabled: enabledEl.checked });
+});
+
+document.querySelectorAll('.sol-btn[data-tool]').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const tool = btn.dataset.tool;
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id || !/amazon\.in/i.test(tab.url || '')) {
+      return showMsg('Open an Amazon.in product or search page first.', true);
+    }
+    chrome.tabs.sendMessage(tab.id, { type: 'EEZY_OPEN_TOOL', tool }, () => {
+      if (chrome.runtime.lastError) {
+        showMsg('Refresh the Amazon.in tab and try again.', true);
+      } else {
+        window.close();
+      }
+    });
+  });
 });
 
 document.getElementById('login-btn').addEventListener('click', async () => {
@@ -49,7 +78,7 @@ document.getElementById('login-btn').addEventListener('click', async () => {
     if (!res.ok) throw new Error(data.message || 'Login failed');
     await chrome.storage.local.set({ eezyToken: data.token, eezyUser: data.user });
     renderAuth({ eezyToken: data.token, eezyUser: data.user, eezyEnabled: enabledEl.checked });
-    showMsg('Connected! Open any Amazon.in product page.');
+    showMsg('Connected! Real-time sync enabled.');
   } catch (err) {
     showMsg(err.message || 'Connection failed', true);
   } finally {
