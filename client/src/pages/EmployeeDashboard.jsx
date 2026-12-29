@@ -18,6 +18,7 @@ import {
   IconGlobe,
   IconBriefcase,
   IconCalendar,
+  IconSearch,
 } from '../components/Icons.jsx';
 
 function extractYtPreview(url = '') {
@@ -285,19 +286,15 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
             </div>
           </div>
 
-          <div className="lib-toolbar">
-            <div className="chip-row" style={{ marginBottom: 0 }}>
-              {topics.map(t => (
-                <button
-                  key={t}
-                  type="button"
-                  className={`chip${topicFilter === t ? ' active' : ''}`}
-                  onClick={() => setTopicFilter(t)}
-                >
-                  {t}
-                  <span className="chip-count">{topicCounts[t]}</span>
-                </button>
-              ))}
+          <div className="emp-table-toolbar" style={{ marginBottom: 10 }}>
+            <div className="emp-search-box">
+              <IconSearch size={15} />
+              <input
+                type="search"
+                placeholder="Search library by title, topic, or creator…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
             </div>
 
             <div className="lib-controls">
@@ -324,6 +321,20 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
                 <option value="title">Title A–Z</option>
               </select>
             </div>
+          </div>
+
+          <div className="chip-row" style={{ marginBottom: 16 }}>
+            {topics.map(t => (
+              <button
+                key={t}
+                type="button"
+                className={`chip${topicFilter === t ? ' active' : ''}`}
+                onClick={() => setTopicFilter(t)}
+              >
+                {t}
+                <span className="chip-count">{topicCounts[t]}</span>
+              </button>
+            ))}
           </div>
 
           {loading ? (

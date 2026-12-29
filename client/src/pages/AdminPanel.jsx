@@ -1306,19 +1306,15 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             </button>
           </div>
 
-          <div className="lib-toolbar">
-            <div className="chip-row" style={{ marginBottom: 0 }}>
-              {libTopics.map(topic => (
-                <button
-                  key={topic}
-                  type="button"
-                  className={`chip${libTopic === topic ? ' active' : ''}`}
-                  onClick={() => setLibTopic(topic)}
-                >
-                  {topic}
-                  <span className="chip-count">{libTopicCounts[topic]}</span>
-                </button>
-              ))}
+          <div className="emp-table-toolbar" style={{ marginBottom: 10 }}>
+            <div className="emp-search-box">
+              <IconSearch size={15} />
+              <input
+                type="search"
+                placeholder="Search library by title, topic, or creator…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
             </div>
 
             <div className="lib-controls">
@@ -1345,6 +1341,20 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                 <option value="completed">Most completed</option>
               </select>
             </div>
+          </div>
+
+          <div className="chip-row" style={{ marginBottom: 16 }}>
+            {libTopics.map(topic => (
+              <button
+                key={topic}
+                type="button"
+                className={`chip${libTopic === topic ? ' active' : ''}`}
+                onClick={() => setLibTopic(topic)}
+              >
+                {topic}
+                <span className="chip-count">{libTopicCounts[topic]}</span>
+              </button>
+            ))}
           </div>
 
           {filteredTrainings.length === 0 ? (

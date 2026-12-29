@@ -9,6 +9,7 @@ import {
   IconHome,
   IconMessage,
   IconPlay,
+  IconSearch,
   IconThumbsUp,
 } from '../components/Icons.jsx';
 
@@ -201,26 +202,16 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
       )}
 
       {/* Interactive Toolbar */}
-      <div className="lib-toolbar" style={{ marginTop: 6 }}>
-        <div className="chip-row" style={{ marginBottom: 0 }}>
-          {[
-            { key: 'all', label: 'All Videos', count: ownerCounts.all },
-            { key: 'mine', label: 'My Videos', count: ownerCounts.mine },
-            { key: 'admin', label: 'By Admin', count: ownerCounts.admin },
-            { key: 'team', label: 'By Team', count: ownerCounts.team },
-          ].map(f => (
-            <button
-              key={f.key}
-              type="button"
-              className={`chip${ownerFilter === f.key ? ' active' : ''}`}
-              onClick={() => setOwnerFilter(f.key)}
-            >
-              {f.label}
-              <span className="chip-count">{f.count}</span>
-            </button>
-          ))}
+      <div className="emp-table-toolbar" style={{ marginTop: 6, marginBottom: 10 }}>
+        <div className="emp-search-box">
+          <IconSearch size={15} />
+          <input
+            type="search"
+            placeholder="Search videos by title, topic, description, or creator…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
         </div>
-
         <div className="lib-controls">
           <div className="view-toggle-group" role="tablist" aria-label="Feed layout">
             <button
@@ -271,6 +262,25 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
             <option value="points">Highest points</option>
           </select>
         </div>
+      </div>
+
+      <div className="chip-row" style={{ marginBottom: 16 }}>
+        {[
+          { key: 'all', label: 'All Videos', count: ownerCounts.all },
+          { key: 'mine', label: 'My Videos', count: ownerCounts.mine },
+          { key: 'admin', label: 'By Admin', count: ownerCounts.admin },
+          { key: 'team', label: 'By Team', count: ownerCounts.team },
+        ].map(f => (
+          <button
+            key={f.key}
+            type="button"
+            className={`chip${ownerFilter === f.key ? ' active' : ''}`}
+            onClick={() => setOwnerFilter(f.key)}
+          >
+            {f.label}
+            <span className="chip-count">{f.count}</span>
+          </button>
+        ))}
       </div>
 
       {loading ? (
