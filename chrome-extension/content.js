@@ -573,35 +573,6 @@
     }
   }
 
-  function scrapeProduct() {
-    const asin = extractAsin();
-    if (!asin) return null;
-
-    const title = (document.querySelector('#productTitle')?.textContent || '').trim();
-    const brandRaw = (document.querySelector('#bylineInfo')?.textContent || '').trim();
-    const brandName = brandRaw
-      .replace(/^Visit the\s+/i, '')
-      .replace(/\s+Store$/i, '')
-      .replace(/^Brand:\s*/i, '')
-      .trim() || 'Unknown Brand';
-
-    const { sellingPrice, mrp, discountPct } = extractPriceAndMrp();
-
-    const ratingTitle = document.querySelector('#acrPopover')?.getAttribute('title') || '';
-    const rMatch = ratingTitle.match(/([\d.]+)\s*out of\s*5/i);
-    const rating = rMatch ? Number(rMatch[1]) : 0;
-
-    const reviewText = document.querySelector('#acrCustomerReviewText')?.textContent || '';
-    const reviewCount = Math.round(parseNumber(reviewText));
-
-    const boughtBadgeEl = document.querySelector('#social-proofing-faceout-title-tk_bought span, [id*="social-proofing"] span');
-    const boughtText = (boughtBadgeEl?.textContent || '').replace(/\s+/g, ' ').trim();
-
-    const bullets = Array.from(document.querySelectorAll('#feature-bullets ul li span.a-list-item'))
-      .map(el => el.textContent.trim())
-      .filter(t => t && !/Make sure this fits/i.test(t))
-      .slice(0, 8);
-
   const INDIA_STATES = [
     { code: 'JK', name: 'Jammu & Kashmir', capital: 'Srinagar', pin: '190001', r: 1, c: 3 },
     { code: 'HP', name: 'Himachal Pradesh', capital: 'Shimla', pin: '171001', r: 2, c: 3 },
@@ -663,7 +634,7 @@
     return '';
   }
 
-  function extractImageCountAndVideo() {
+  function extractImageCountAndVideo(asin = '') {
     let scriptCount = 0;
     let scriptHasVideo = false;
     const scripts = document.querySelectorAll('script');
@@ -851,7 +822,37 @@
     return best > 0 ? best : 1;
   }
 
-    const { imageCount, hasVideo } = extractImageCountAndVideo();
+
+  function scrapeProduct() {
+    const asin = extractAsin();
+    if (!asin) return null;
+
+    const title = (document.querySelector('#productTitle')?.textContent || '').trim();
+    const brandRaw = (document.querySelector('#bylineInfo')?.textContent || '').trim();
+    const brandName = brandRaw
+      .replace(/^Visit the\s+/i, '')
+      .replace(/\s+Store$/i, '')
+      .replace(/^Brand:\s*/i, '')
+      .trim() || 'Unknown Brand';
+
+    const { sellingPrice, mrp, discountPct } = extractPriceAndMrp();
+
+    const ratingTitle = document.querySelector('#acrPopover')?.getAttribute('title') || '';
+    const rMatch = ratingTitle.match(/([\d.]+)\s*out of\s*5/i);
+    const rating = rMatch ? Number(rMatch[1]) : 0;
+
+    const reviewText = document.querySelector('#acrCustomerReviewText')?.textContent || '';
+    const reviewCount = Math.round(parseNumber(reviewText));
+
+    const boughtBadgeEl = document.querySelector('#social-proofing-faceout-title-tk_bought span, [id*="social-proofing"] span');
+    const boughtText = (boughtBadgeEl?.textContent || '').replace(/\s+/g, ' ').trim();
+
+    const bullets = Array.from(document.querySelectorAll('#feature-bullets ul li span.a-list-item'))
+      .map(el => el.textContent.trim())
+      .filter(t => t && !/Make sure this fits/i.test(t))
+      .slice(0, 8);
+
+    const { imageCount, hasVideo } = extractImageCountAndVideo(asin);
     const aplusInfo = extractAPlusAndBrandInfo();
     const { hasAPlus, aPlusImageCount, aPlusModuleCount, hasBrandStory, brandStoryCardCount, hasBrandStore, brandStoreUrl } = aplusInfo;
     const description = cleanNodeText(document.querySelector('#productDescription'));
