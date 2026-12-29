@@ -266,26 +266,26 @@
     const isFast = p.fulfillment === 'FBA' || p.isPrime;
     const hubColor = isFast ? '#059669' : '#1f6fa8';
     const hubs = [
-      { name: 'Delhi NCR', x: 112, y: 58, eta: isFast ? '1d' : '2-3d' },
-      { name: 'Mumbai', x: 64, y: 120, eta: isFast ? '1d' : '2-3d' },
-      { name: 'Kolkata', x: 184, y: 104, eta: isFast ? '1-2d' : '3-4d' },
-      { name: 'Hyderabad', x: 118, y: 142, eta: isFast ? '1d' : '2-3d' },
-      { name: 'Bengaluru', x: 108, y: 174, eta: isFast ? '1d' : '2-3d' },
+      { name: 'Delhi NCR', x: 102, y: 58, eta: isFast ? '1d' : '2-3d' },
+      { name: 'Mumbai', x: 64, y: 122, eta: isFast ? '1d' : '2-3d' },
+      { name: 'Kolkata', x: 162, y: 102, eta: isFast ? '1-2d' : '3-4d' },
+      { name: 'Hyderabad', x: 106, y: 140, eta: isFast ? '1d' : '2-3d' },
+      { name: 'Bengaluru', x: 102, y: 168, eta: isFast ? '1d' : '2-3d' },
     ];
     return `
       <div class="eezy-map-box">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong style="font-size:11.5px;color:#0b1c2c;">India Fulfillment &amp; Delivery Network</strong>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <strong style="font-size:11.5px;color:#0b1c2c;">Amazon.in FC Hub Network</strong>
           <span style="font-size:10.5px;color:#475569;">To: <strong>${p.locationLabel}</strong></span>
         </div>
-        <svg viewBox="0 0 240 210" width="100%" height="145" aria-label="Amazon India delivery hub map">
-          <path d="M110 14 L145 24 L158 55 L195 82 L212 96 L192 122 L162 146 L132 182 L108 202 L84 176 L62 142 L42 110 L56 76 L88 46 Z"
-                fill="#ffffff" stroke="#94a3b8" stroke-width="1.6" />
+        <svg viewBox="0 0 230 215" width="100%" height="155" aria-label="Amazon India delivery hub map">
+          <path d="M98,12 L114,16 L124,28 L120,40 L134,52 L152,64 L170,74 L188,68 L206,76 L212,92 L196,102 L180,96 L168,112 L154,126 L138,144 L122,164 L112,188 L102,204 L92,186 L82,162 L70,136 L58,118 L46,102 L58,86 L52,72 L66,56 L82,42 L86,24 Z"
+                fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-linejoin="round" />
           ${hubs.map(h => `
-            <line x1="112" y1="58" x2="${h.x}" y2="${h.y}" stroke="#cbd5e1" stroke-dasharray="2 2" stroke-width="1" />
-            <circle cx="${h.x}" cy="${h.y}" r="10" fill="${hubColor}" fill-opacity="0.16" />
-            <circle cx="${h.x}" cy="${h.y}" r="4.5" fill="${hubColor}" stroke="#fff" stroke-width="1.2" />
-            <text x="${h.x + 7}" y="${h.y + 3}" font-size="8.5" font-weight="700" fill="#0b1c2c">${h.name} (${h.eta})</text>
+            <line x1="102" y1="58" x2="${h.x}" y2="${h.y}" stroke="#cbd5e1" stroke-dasharray="2.5 2.5" stroke-width="1" />
+            <circle cx="${h.x}" cy="${h.y}" r="9" fill="${hubColor}" fill-opacity="0.18" />
+            <circle cx="${h.x}" cy="${h.y}" r="4.2" fill="${hubColor}" stroke="#fff" stroke-width="1.2" />
+            <text x="${h.x + 7}" y="${h.y + 3}" font-size="8.2" font-weight="700" fill="#0b1c2c">${h.name} (${h.eta})</text>
           `).join('')}
         </svg>
         <div class="eezy-map-legend">
@@ -672,6 +672,52 @@
     render();
   }
 
+  function injectListingBadges() {
+    const cards = Array.from(document.querySelectorAll('div[data-asin]')).filter(c => {
+      const asin = (c.getAttribute('data-asin') || '').trim();
+      return /^[A-Z0-9]{10}$/i.test(asin) && !c.querySelector('.eezy-serp-bar');
+    });
+
+    for (const card of cards) {
+      const asin = card.getAttribute('data-asin').trim().toUpperCase();
+      const price = Math.round(parseNumber(card.querySelector('.a-price .a-price-whole')?.textContent || '0'));
+      const rText = card.querySelector('.a-icon-alt')?.textContent || '';
+      const rMatch = rText.match(/([\d.]+)\s+out/i);
+      const rating = rMatch ? rMatch[1] : '—';
+      const isPrime = !!card.querySelector('.a-icon-prime');
+      const isSponsored = /Sponsored/i.test(card.textContent.slice(0, 120));
+      const estMargin = price > 0 ? '~18–26%' : '—';
+
+      const bar = document.createElement('div');
+      bar.className = 'eezy-serp-bar';
+      bar.innerHTML = `
+        <div class="eezy-serp-chips">
+          <span class="eezy-serp-chip" data-copy="${asin}" title="Click to copy ASIN">ASIN: ${asin}</span>
+          <span class="eezy-serp-chip ${isPrime ? 'is-prime' : ''}">${isPrime ? 'Prime / FBA' : 'Standard'}</span>
+          <span class="eezy-serp-chip">★ ${rating}</span>
+          <span class="eezy-serp-chip">Est. Margin ${estMargin}</span>
+          ${isSponsored ? '<span class="eezy-serp-chip is-ad">Sponsored</span>' : ''}
+        </div>
+        <a class="eezy-serp-btn" href="https://www.amazon.in/dp/${asin}" target="_blank">Open Audit ↗</a>
+      `;
+
+      bar.querySelector('[data-copy]')?.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        navigator.clipboard?.writeText(asin);
+        const el = e.currentTarget;
+        const orig = el.textContent;
+        el.textContent = '✓ Copied!';
+        setTimeout(() => { el.textContent = orig; }, 1200);
+      });
+
+      const target =
+        card.querySelector('.puis-padding-right, .sg-col-inner, .a-section.a-spacing-small') ||
+        card;
+      target.appendChild(bar);
+    }
+  }
+
   chrome.storage.local.get(['eezyEnabled'], ({ eezyEnabled }) => {
     if (eezyEnabled === false) return;
     const product = scrapeAmazonProduct();
@@ -679,7 +725,12 @@
       mountProductWidget(product);
       return;
     }
+    injectListingBadges();
     const xray = scrapeSearchResults();
     if (xray) mountSearchXray(xray);
+
+    // Watch dynamic Amazon Business / infinite scroll listings
+    const obs = new MutationObserver(() => injectListingBadges());
+    obs.observe(document.body, { childList: true, subtree: true });
   });
 })();

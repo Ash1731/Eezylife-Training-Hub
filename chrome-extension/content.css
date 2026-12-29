@@ -41,11 +41,13 @@
   max-height: 86vh;
   display: flex;
   flex-direction: column;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(203, 213, 225, 0.9);
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 24px 60px rgba(11, 28, 44, 0.36);
+  box-shadow: 0 24px 60px rgba(11, 28, 44, 0.32);
 }
 
 .eezy-head {
@@ -433,4 +435,66 @@
   font-size: 11.5px;
   text-align: center;
   font-weight: 600;
+}
+
+/* Inline Translucent Floating Strip on Every Amazon.in Search Listing */
+.eezy-serp-bar {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(11, 28, 44, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(31, 111, 168, 0.55);
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 11.5px;
+  box-shadow: 0 6px 16px rgba(11, 28, 44, 0.16);
+}
+
+.eezy-serp-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.eezy-serp-chip {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  font-weight: 700;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.eezy-serp-chip.is-prime {
+  background: rgba(5, 150, 105, 0.28);
+  color: #6ee7b7;
+}
+
+.eezy-serp-chip.is-ad {
+  background: rgba(234, 88, 12, 0.3);
+  color: #fdba74;
+}
+
+.eezy-serp-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 0;
+  background: #1f6fa8;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.eezy-serp-btn:hover {
+  background: #2b82c2;
 }
