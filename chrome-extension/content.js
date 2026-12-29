@@ -150,13 +150,41 @@
       'India'
     ).replace(/\s+/g, ' ').trim();
 
-    const deliveryDays = /today|same day/i.test(deliveryRaw)
-      ? 0
-      : /tomorrow/i.test(deliveryRaw)
-        ? 1
-        : isFba || isPrime
-          ? 2
-          : 4;
+    // Parse exact delivery day difference from Amazon's live delivery promise
+    let deliveryDays = isFba || isPrime ? 2 : 4;
+    let deliveryShortDate = '';
+    if (/today|same day/i.test(deliveryRaw)) {
+      deliveryDays = 0;
+      deliveryShortDate = 'Today';
+    } else if (/tomorrow/i.test(deliveryRaw)) {
+      deliveryDays = 1;
+      deliveryShortDate = 'Tomorrow';
+    } else {
+      const mDate = deliveryRaw.match(/(\d{1,2})\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)/i);
+      if (mDate) {
+        const dayNum = Number(mDate[1]);
+        const monNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+        const monIdx = monNames.indexOf(mDate[2].slice(0, 3).toLowerCase());
+        if (monIdx >= 0 && dayNum >= 1 && dayNum <= 31) {
+          const now = new Date();
+          const startNow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          let target = new Date(now.getFullYear(), monIdx, dayNum);
+          if (target.getTime() < startNow.getTime() - 7 * 86400000) {
+            target = new Date(now.getFullYear() + 1, monIdx, dayNum);
+          }
+          const diff = Math.round((target.getTime() - startNow.getTime()) / 86400000);
+          if (diff >= 0 && diff <= 45) deliveryDays = diff;
+          deliveryShortDate = `${dayNum} ${mDate[2].slice(0, 3)}`;
+        }
+      }
+    }
+
+    // Extract accurate Sold By from Amazon Buy Box tabular / merchant info
+    const soldByEl =
+      document.querySelector('#sellerProfileTriggerId') ||
+      document.querySelector('.tabular-buybox-text[tabular-attribute-name="Sold by"] a') ||
+      document.querySelector('.tabular-buybox-text[tabular-attribute-name="Sold by"] span');
+    const soldBy = (soldByEl?.textContent || merchantText || 'Brand / Amazon').replace(/\s+/g, ' ').trim();
 
     return {
       asin,
@@ -172,13 +200,15 @@
       hasAPlus,
       description,
       bsr,
-      merchantText,
+      merchantText: soldBy,
+      soldBy,
       stockText,
       sellerCount,
       fulfillment: isFba ? 'FBA' : 'Easy Ship',
       isPrime,
       deliveryRaw: deliveryRaw || (isFba ? 'Prime 1–2 Day Delivery' : 'Standard 3–5 Day Delivery'),
       deliveryDays,
+      deliveryShortDate,
       locationLabel,
       keywords: extractKeywords(title, bullets),
     };
@@ -264,33 +294,39 @@
 
   function renderIndiaDeliveryMap(p) {
     const isFast = p.fulfillment === 'FBA' || p.isPrime;
-    const hubColor = isFast ? '#059669' : '#1f6fa8';
     const hubs = [
-      { name: 'Delhi NCR', x: 102, y: 58, eta: isFast ? '1d' : '2-3d' },
-      { name: 'Mumbai', x: 64, y: 122, eta: isFast ? '1d' : '2-3d' },
-      { name: 'Kolkata', x: 162, y: 102, eta: isFast ? '1-2d' : '3-4d' },
-      { name: 'Hyderabad', x: 106, y: 140, eta: isFast ? '1d' : '2-3d' },
-      { name: 'Bengaluru', x: 102, y: 168, eta: isFast ? '1d' : '2-3d' },
+      { name: 'Delhi NCR', eta: isFast ? '1–2d' : '2–4d', zone: 'North' },
+      { name: 'Mumbai', eta: isFast ? '1–2d' : '2–4d', zone: 'West' },
+      { name: 'Bengaluru', eta: isFast ? '1–2d' : '3–4d', zone: 'South' },
+      { name: 'Hyderabad', eta: isFast ? '1–2d' : '3–4d', zone: 'Central' },
+      { name: 'Kolkata', eta: isFast ? '2–3d' : '3–5d', zone: 'East' },
     ];
     return `
+      <div class="eezy-deliv-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <strong style="font-size:12px;color:#0b1c2c;">Sold By &amp; Fulfillment</strong>
+          <span class="eezy-speed-pill ${isFast ? 'fast' : 'std'}">${p.fulfillment}</span>
+        </div>
+        <div class="eezy-buybox-row"><span>Product Sold By</span><strong>${p.soldBy}</strong></div>
+        <div class="eezy-buybox-row"><span>Ships To</span><strong>${p.locationLabel}</strong></div>
+        <div class="eezy-buybox-row"><span>Stock Status</span><strong>${p.stockText.slice(0, 32)}</strong></div>
+      </div>
+
       <div class="eezy-map-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <strong style="font-size:11.5px;color:#0b1c2c;">Amazon.in FC Hub Network</strong>
-          <span style="font-size:10.5px;color:#475569;">To: <strong>${p.locationLabel}</strong></span>
+          <strong style="font-size:11.5px;color:#0b1c2c;">Amazon.in Regional FC Estimates</strong>
+          <span style="font-size:10.5px;color:#475569;">${isFast ? 'Prime Network' : 'Standard Network'}</span>
         </div>
-        <svg viewBox="0 0 230 215" width="100%" height="155" aria-label="Amazon India delivery hub map">
-          <path d="M98,12 L114,16 L124,28 L120,40 L134,52 L152,64 L170,74 L188,68 L206,76 L212,92 L196,102 L180,96 L168,112 L154,126 L138,144 L122,164 L112,188 L102,204 L92,186 L82,162 L70,136 L58,118 L46,102 L58,86 L52,72 L66,56 L82,42 L86,24 Z"
-                fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-linejoin="round" />
+        <div class="eezy-hub-grid">
           ${hubs.map(h => `
-            <line x1="102" y1="58" x2="${h.x}" y2="${h.y}" stroke="#cbd5e1" stroke-dasharray="2.5 2.5" stroke-width="1" />
-            <circle cx="${h.x}" cy="${h.y}" r="9" fill="${hubColor}" fill-opacity="0.18" />
-            <circle cx="${h.x}" cy="${h.y}" r="4.2" fill="${hubColor}" stroke="#fff" stroke-width="1.2" />
-            <text x="${h.x + 7}" y="${h.y + 3}" font-size="8.2" font-weight="700" fill="#0b1c2c">${h.name} (${h.eta})</text>
+            <div class="eezy-hub-chip">
+              <span class="eezy-hub-dot ${isFast ? 'fast' : 'std'}"></span>
+              <div>
+                <strong>${h.name}</strong>
+                <span>${h.zone} · ${h.eta}</span>
+              </div>
+            </div>
           `).join('')}
-        </svg>
-        <div class="eezy-map-legend">
-          <span>● ${isFast ? 'Prime / FBA Regional Hubs (1–2d)' : 'Standard Seller Network (2–5d)'}</span>
-          <span>${p.fulfillment}</span>
         </div>
       </div>
     `;
@@ -328,7 +364,7 @@
 
       const scoreBg = lqs.score >= 80 ? '#059669' : lqs.score >= 55 ? '#d97706' : '#dc2626';
       const speedCls = product.deliveryDays <= 1 ? 'fast' : product.deliveryDays <= 3 ? 'std' : 'slow';
-      const speedText = product.deliveryDays <= 1 ? '1-Day Express' : product.deliveryDays <= 3 ? '2–3 Days' : '4–5 Days';
+      const speedText = product.deliveryDays === 0 ? 'Same Day' : product.deliveryDays === 1 ? 'Tomorrow (1d)' : `${product.deliveryDays} Days`;
 
       if (!expanded) {
         root.innerHTML = `
@@ -408,7 +444,7 @@
                   <div class="eezy-tl-step">
                     <span class="eezy-tl-dot"></span>
                     <strong>Delivered</strong>
-                    <span>${product.deliveryDays <= 1 ? 'Tomorrow' : `+${product.deliveryDays}d`}</span>
+                    <span>${product.deliveryShortDate ? `${product.deliveryShortDate} (${product.deliveryDays}d)` : `+${product.deliveryDays}d`}</span>
                   </div>
                 </div>
               </div>
