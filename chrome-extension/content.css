@@ -13,15 +13,13 @@
   to { --eezy-angle: 360deg; }
 }
 
-/* 1. Inline Product Top Intelligence Strip (Clean Executive Slate + Navy/Blue Accent) */
+/* 1. Inline Product Top Intelligence Strip (Rich Navy Header + Cool Slate-Blue Surface + Hover-Only Animated Border) */
 #eezy-top-strip {
   margin: 10px 0 14px;
-  border: 1.5px solid transparent;
+  border: 2.5px solid #1f6fa8;
   border-radius: 14px;
-  background:
-    linear-gradient(#ffffff, #ffffff) padding-box,
-    linear-gradient(135deg, #cbd5e1 0%, #1f6fa8 45%, #0b1c2c 100%) border-box;
-  box-shadow: 0 4px 18px rgba(11, 28, 44, 0.08);
+  background: #e4ecf5;
+  box-shadow: 0 6px 20px rgba(11, 28, 44, 0.14);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   color: #0f172a;
   overflow: visible;
@@ -31,8 +29,13 @@
 }
 
 #eezy-top-strip:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 10px 28px rgba(31, 111, 168, 0.16);
+  transform: translateY(-2px);
+  border-color: transparent;
+  background:
+    linear-gradient(#e4ecf5, #e4ecf5) padding-box,
+    conic-gradient(from var(--eezy-angle), #0b1c2c 0deg, #1f6fa8 75deg, #38bdf8 140deg, #10b981 215deg, #2563eb 295deg, #0b1c2c 360deg) border-box;
+  animation: eezyBorderSpin 2.6s linear infinite;
+  box-shadow: 0 12px 30px rgba(31, 111, 168, 0.26), 0 0 16px rgba(56, 189, 248, 0.22);
 }
 
 .eezy-strip-head {
@@ -42,9 +45,10 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 10px 15px;
-  border-bottom: 1px solid #e2e8f0;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  border-radius: 12px 12px 0 0;
+  border-bottom: 1px solid #1c3a56;
+  background: linear-gradient(135deg, #0b1c2c 0%, #143352 100%);
+  color: #ffffff;
+  border-radius: 11px 11px 0 0;
 }
 
 .eezy-strip-brand {
@@ -170,35 +174,36 @@
 .eezy-strip-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  padding: 10px 12px;
-  background: #f1f5f9;
+  gap: 9px;
+  padding: 11px 12px;
+  background: linear-gradient(180deg, #e1eaf4 0%, #d8e4f0 100%);
 }
 
 .eezy-kpi-cell {
   padding: 10px 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #c2d3e6;
   border-radius: 10px;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  background: linear-gradient(180deg, #ffffff 0%, #eef5fc 100%);
+  box-shadow: 0 2px 5px rgba(11, 28, 44, 0.06);
   display: grid;
   gap: 3px;
   align-content: start;
   cursor: default;
   font-variant-numeric: tabular-nums;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease, background 0.16s ease;
 }
 
 .eezy-kpi-cell:hover {
-  border-color: #93c5fd;
-  box-shadow: 0 4px 12px rgba(31, 111, 168, 0.1);
+  border-color: #1f6fa8;
+  background: linear-gradient(180deg, #ffffff 0%, #e0eeff 100%);
+  box-shadow: 0 5px 14px rgba(31, 111, 168, 0.16);
 }
 
 .eezy-kpi-cell.is-click { cursor: pointer; }
 .eezy-kpi-cell.is-click:hover {
   border-color: #2563eb;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.12);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.18);
 }
 
 .eezy-kpi-lbl {
@@ -457,7 +462,7 @@
   border-radius: 0 0 12px 12px;
 }
 
-/* 2. Inline White Card on Search Results (Clean Elevated Tiles) */
+/* 2. Inline Cards on Search Results (Rich Slate-Blue Surface + Hover-Only Animated Border) */
 .eezy-serp-card {
   display: block;
   box-sizing: border-box;
@@ -465,22 +470,33 @@
   max-width: 100%;
   min-width: 0;
   margin: 10px 8px 8px;
-  border: 1.5px solid transparent;
+  border: 2.5px solid #1f6fa8;
   border-radius: 12px;
-  background:
-    linear-gradient(#ffffff, #ffffff) padding-box,
-    linear-gradient(135deg, #cbd5e1 0%, #1f6fa8 50%, #0b1c2c 100%) border-box;
+  background: #e4ecf5;
   overflow: hidden;
   clear: both;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   color: #0f172a;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
-  transition: transform 0.16s ease, box-shadow 0.18s ease;
+  box-shadow: 0 4px 14px rgba(11, 28, 44, 0.1);
+  transition: transform 0.18s ease, box-shadow 0.2s ease;
 }
 
 .eezy-serp-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(31, 111, 168, 0.18);
+  border-color: transparent;
+  background:
+    linear-gradient(#e4ecf5, #e4ecf5) padding-box,
+    conic-gradient(from var(--eezy-angle), #0b1c2c 0deg, #1f6fa8 75deg, #38bdf8 140deg, #10b981 215deg, #2563eb 295deg, #0b1c2c 360deg) border-box;
+  animation: eezyBorderSpin 2.6s linear infinite;
+  box-shadow: 0 12px 28px rgba(31, 111, 168, 0.26), 0 0 14px rgba(56, 189, 248, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #eezy-top-strip:hover,
+  #eezy-serp-bar:hover,
+  .eezy-serp-card:hover {
+    animation: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -784,9 +800,19 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 8px 12px;
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  border-radius: 10px 10px 0 0;
+  background: linear-gradient(135deg, #0b1c2c 0%, #143352 100%);
+  color: #ffffff;
+  border-bottom: 1px solid #1c3a56;
+  border-radius: 9px 9px 0 0;
+}
+
+.eezy-sc-head .eezy-sc-asin,
+.eezy-sc-head .eezy-sc-asin strong {
+  color: #e2e8f0;
+}
+
+.eezy-sc-head .eezy-sc-copy {
+  color: #7dd3fc;
 }
 
 .eezy-spon-tag {
@@ -802,23 +828,32 @@
 /* Search Page Summary Strip */
 #eezy-serp-bar {
   margin: 8px 0 12px;
-  border: 1.5px solid transparent;
+  border: 2.5px solid #1f6fa8;
   border-radius: 13px;
-  background:
-    linear-gradient(#ffffff, #ffffff) padding-box,
-    linear-gradient(135deg, #cbd5e1 0%, #1f6fa8 45%, #0b1c2c 100%) border-box;
-  box-shadow: 0 4px 14px rgba(11, 28, 44, 0.08);
+  background: #e4ecf5;
+  box-shadow: 0 6px 18px rgba(11, 28, 44, 0.12);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   color: #0f172a;
   overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.2s ease;
+}
+
+#eezy-serp-bar:hover {
+  transform: translateY(-2px);
+  border-color: transparent;
+  background:
+    linear-gradient(#e4ecf5, #e4ecf5) padding-box,
+    conic-gradient(from var(--eezy-angle), #0b1c2c 0deg, #1f6fa8 75deg, #38bdf8 140deg, #10b981 215deg, #2563eb 295deg, #0b1c2c 360deg) border-box;
+  animation: eezyBorderSpin 2.6s linear infinite;
+  box-shadow: 0 12px 28px rgba(31, 111, 168, 0.24);
 }
 
 .eezy-serp-summary-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 9px;
   padding: 10px 12px;
-  background: #f1f5f9;
+  background: linear-gradient(180deg, #e1eaf4 0%, #d8e4f0 100%);
 }
 
 /* Search Card Grid KPIs */
@@ -827,17 +862,23 @@
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 7px;
   padding: 9px 10px;
-  background: #f1f5f9;
+  background: linear-gradient(180deg, #e1eaf4 0%, #d8e4f0 100%);
 }
 
 .eezy-sc-kpi {
   padding: 7px 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #c2d3e6;
   border-radius: 8px;
-  background: #ffffff;
+  background: linear-gradient(180deg, #ffffff 0%, #eff6fc 100%);
   display: grid;
   gap: 2px;
   font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.eezy-sc-kpi:hover {
+  border-color: #1f6fa8;
+  background: #ffffff;
 }
 
 .eezy-sc-kpi small {
@@ -920,8 +961,8 @@
 }
 
 .eezy-sc-foot {
-  background: #ffffff;
-  border-top: 1px solid #e2e8f0;
+  background: #eef4fa;
+  border-top: 1px solid #c2d3e6;
   padding: 8px 12px;
   display: flex;
   align-items: center;
@@ -929,7 +970,7 @@
   gap: 10px;
   font-size: 11.5px;
   color: #334155;
-  border-radius: 0 0 10px 10px;
+  border-radius: 0 0 9px 9px;
 }
 
 .eezy-sc-foot strong {
@@ -980,9 +1021,26 @@
   justify-content: space-between;
   gap: 12px;
   padding: 13px 18px;
-  border-bottom: 1px solid #e2e8f0;
-  background: #ffffff;
+  border-bottom: 1px solid #1c3a56;
+  background: linear-gradient(135deg, #0b1c2c 0%, #143352 100%);
+  color: #ffffff;
   flex-shrink: 0;
+}
+
+.eezy-m-head h2 {
+  color: #ffffff !important;
+}
+
+.eezy-m-head .eezy-m-prod-title {
+  color: #f1f5f9 !important;
+}
+
+.eezy-m-head .eezy-m-head-left div {
+  color: #93c5fd;
+}
+
+.eezy-m-head .eezy-m-head-left strong {
+  color: #ffffff;
 }
 
 /* Product Thumbnail & Title Banner inside strip & modal */
@@ -1158,7 +1216,7 @@
   align-content: start;
   box-sizing: border-box;
   min-width: 0;
-  background: radial-gradient(circle at 95% 0%, rgba(31, 111, 168, 0.05) 0%, transparent 45%), #f4f7fb;
+  background: radial-gradient(circle at 90% 0%, rgba(31, 111, 168, 0.12) 0%, transparent 50%), linear-gradient(180deg, #e7eff8 0%, #dde7f3 100%);
 }
 
 .eezy-tab-anim,

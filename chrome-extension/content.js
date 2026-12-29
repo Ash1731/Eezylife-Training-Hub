@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.20';
+    '2.0.21';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -2112,7 +2112,7 @@
       strip.innerHTML = `
         <div class="eezy-strip-head">
           <div class="eezy-strip-brand">
-            ${logoImg('eezy-logo-img')}
+            <span class="eezy-logo-pill">${logoImg('eezy-logo-img')}</span>
             <button type="button" class="eezy-asin-tag" id="eezy-s-copy-asin" data-tip="Click to copy ASIN">ASIN: ${p.asin}</button>
             <span class="eezy-live-tag">● Live</span>
           </div>
@@ -2269,7 +2269,7 @@
     bar.innerHTML = `
       <div class="eezy-strip-head">
         <div class="eezy-strip-brand">
-          ${logoImg('eezy-logo-img')}
+          <span class="eezy-logo-pill">${logoImg('eezy-logo-img')}</span>
           <span class="eezy-asin-tag">Search: <strong>${esc(searchQuery)}</strong></span>
           <span class="eezy-live-tag">● ${valid.length} Scanned</span>
         </div>
