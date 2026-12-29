@@ -6509,6 +6509,117 @@ table tbody tr:hover {
 }
 
 /* ==========================================================================
+   CRAFTED VIDEO CARD & LIST HOVER CHOREOGRAPHY (All Videos + Library)
+   ========================================================================== */
+.video-card,
+.feed-hero-card,
+.feed-list-row {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease;
+}
+
+.video-card:hover {
+  transform: translate3d(0, -4px, 0);
+}
+
+.video-card.is-provider-youtube:hover {
+  box-shadow: 0 10px 24px -10px rgba(220, 38, 38, 0.28), 0 4px 10px rgba(11, 28, 44, 0.06);
+}
+.video-card.is-provider-onedrive:hover {
+  box-shadow: 0 10px 24px -10px rgba(0, 120, 212, 0.28), 0 4px 10px rgba(11, 28, 44, 0.06);
+}
+.video-card.is-provider-gdrive:hover {
+  box-shadow: 0 10px 24px -10px rgba(5, 150, 105, 0.28), 0 4px 10px rgba(11, 28, 44, 0.06);
+}
+
+/* Diagonal glossy sheen sweep across video thumbnail on hover */
+.video-thumb,
+.feed-hero-thumb,
+.feed-list-thumb {
+  position: relative;
+  overflow: hidden;
+}
+
+.video-thumb::after,
+.feed-hero-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.16) 48%, transparent 66%);
+  transform: translateX(-110%);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.video-card:hover .video-thumb::after,
+.feed-hero-card:hover .feed-hero-thumb::after {
+  transform: translateX(110%);
+}
+
+/* Springy play circle + ambient ring halo */
+.video-card .play-circle,
+.feed-hero-card .play-circle,
+.feed-list-row .play-circle {
+  transition:
+    transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.24s ease;
+}
+
+.video-card:hover .play-circle,
+.feed-hero-card:hover .play-circle,
+.feed-list-row:hover .play-circle {
+  transform: scale(1.14);
+  box-shadow:
+    0 0 0 7px rgba(255, 255, 255, 0.18),
+    0 12px 26px rgba(0, 0, 0, 0.36);
+}
+
+/* Title & badge micro-response */
+.video-card .video-title {
+  transition: color 0.16s ease;
+}
+
+.video-card.is-provider-youtube:hover .video-title { color: #b91c1c; }
+.video-card.is-provider-onedrive:hover .video-title { color: #005fa8; }
+.video-card.is-provider-gdrive:hover .video-title { color: #047857; }
+
+.video-card .thumb-badge-br,
+.video-card .thumb-badge-tl {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 3;
+}
+
+.video-card:hover .thumb-badge-br {
+  transform: translateY(-2px);
+}
+
+/* List View left bar reveal */
+.feed-list-row {
+  position: relative;
+  overflow: hidden;
+}
+
+.feed-list-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3.5px;
+  background: var(--brand);
+  transform: scaleY(0);
+  transform-origin: center;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.feed-list-row:hover::before {
+  transform: scaleY(1);
+}
+
+/* ==========================================================================
    UNIFIED SEARCH BAR POLISH (Topbar + All Inline Page Search Bars)
    ========================================================================== */
 
