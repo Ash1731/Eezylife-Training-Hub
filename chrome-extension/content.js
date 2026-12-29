@@ -1,4 +1,34 @@
 (() => {
+  const EXT_VERSION =
+    (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
+    (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
+    '2.0.14';
+  const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
+  const pingedAsins = new Set();
+
+  async function sendExtensionPing(asin = '', isAudit = false) {
+    try {
+      const key = `${asin || 'home'}|${isAudit ? 1 : 0}`;
+      if (pingedAsins.has(key)) return;
+      const { eezyToken } = await chrome.storage.local.get(['eezyToken']);
+      if (!eezyToken) return;
+      pingedAsins.add(key);
+      fetch(`${API_BASE}/amazon/ext-ping`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${eezyToken}`,
+        },
+        body: JSON.stringify({
+          version: EXT_VERSION,
+          source: EXT_SOURCE,
+          lastAsin: asin || '',
+          isAudit,
+        }),
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   const API_BASE = 'https://eezylife-training-hub.onrender.com/api';
   const LOGO_URL =
     (typeof window !== 'undefined' && window.__EEZY_LOGO__) ||
@@ -1157,8 +1187,12 @@
       `;
     }
 
+    const TAB_ORDER = ['lqi', 'delivery', 'keywords', 'profit', 'reviews'];
     const bodyEl = document.getElementById('eezy-m-body');
-    const tabChanged = lastModalTab !== activeModalTab;
+    const prevIdx = TAB_ORDER.indexOf(lastModalTab);
+    const nextIdx = TAB_ORDER.indexOf(activeModalTab);
+    const tabChanged = lastModalTab !== '' && lastModalTab !== activeModalTab;
+    const slideCls = nextIdx >= prevIdx ? 'eezy-slide-next' : 'eezy-slide-prev';
     lastModalTab = activeModalTab;
     if (bodyEl) {
       bodyEl.innerHTML = `
@@ -1523,9 +1557,9 @@
     }
 
     if (tabChanged && bodyEl) {
-      bodyEl.classList.remove('eezy-tab-anim');
+      bodyEl.classList.remove('eezy-tab-anim', 'eezy-slide-next', 'eezy-slide-prev');
       void bodyEl.offsetWidth;
-      bodyEl.classList.add('eezy-tab-anim');
+      bodyEl.classList.add(slideCls);
       bodyEl.scrollTop = 0;
     }
 
@@ -1635,12 +1669,25 @@
     const kwSearchEl = document.getElementById('eezy-kw-search');
     if (kwSearchEl) {
       kwSearchEl.oninput = () => {
-        kwSearch = kwSearchEl.value;
-        const pos = kwSearchEl.selectionStart;
-        renderModal();
-        const next = document.getElementById('eezy-kw-search');
-        next?.focus();
-        next?.setSelectionRange(pos, pos);
+        kwSearch = kwSearchEl.value.trim().toLowerCase();
+        const tbody = bg.querySelector('.eezy-kw-table tbody');
+        if (!tbody) return;
+        const rows = kwSearch ? allKw.filter(k => k.term.toLowerCase().includes(kwSearch)) : allKw;
+        tbody.innerHTML = rows.map(k => `
+          <tr>
+            <td><strong>${esc(k.term)}</strong></td>
+            <td>${k.ngram}-gram</td>
+            <td><span class="eezy-rel-pill ${k.relevancy === 'Medium' ? 'med' : ''}">${k.relevancy}</span></td>
+            <td>${k.count}×</td>
+            <td>
+              ${k.inT ? '<span class="eezy-avail-pill" data-tip="In Title">T</span>' : ''}
+              ${k.inB ? '<span class="eezy-avail-pill b" data-tip="In Bullets">B</span>' : ''}
+              ${k.inD ? '<span class="eezy-avail-pill d" data-tip="In Description">D</span>' : ''}
+              ${!k.inT && !k.inB && !k.inD ? '<span style="color:#94a3b8;">Custom</span>' : ''}
+            </td>
+            <td><strong>${k.weight}</strong></td>
+          </tr>
+        `).join('');
       };
     }
 
@@ -2142,6 +2189,7 @@
     currentProduct = fresh;
     currentLqi = computeLqi(fresh);
     if (asinChanged) {
+      sendExtensionPing(fresh.asin, true);
       profitState.cogs = Math.round(fresh.sellingPrice * 0.35) || 250;
       profitState.brandTag = fresh.brandName;
       selectedTopicLabel = '';
@@ -2207,6 +2255,7 @@
       injectProductTopStrip(currentProduct, currentLqi);
       mountFab();
       startVariationWatcher();
+      sendExtensionPing(currentProduct.asin, true);
 
       // Re-scrape once after 1.6s in case Amazon Business lazy-loaded BSR / Sold By / Price / A+ / Brand Story
       if (!currentProduct.bsr || !currentProduct.sellingPrice || currentProduct.soldBy === 'Not shown' || !currentProduct.hasAPlus || !currentProduct.hasBrandStory) {
@@ -2220,6 +2269,7 @@
 
     injectSearchCards();
     mountFab();
+    sendExtensionPing('', false);
     searchObserver = new MutationObserver(() => {
       clearTimeout(searchDebounce);
       searchDebounce = setTimeout(() => injectSearchCards(), 260);

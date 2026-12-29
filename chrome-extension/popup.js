@@ -84,6 +84,11 @@ document.getElementById('login-btn').addEventListener('click', async () => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Login failed');
     await chrome.storage.local.set({ eezyToken: data.token, eezyUser: data.user });
+    fetch(`${API_BASE}/amazon/ext-ping`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.token}` },
+      body: JSON.stringify({ version: chrome.runtime?.getManifest?.().version || '2.0.14', source: 'extension', isAudit: false }),
+    }).catch(() => {});
     renderAuth({ eezyToken: data.token, eezyUser: data.user, eezyEnabled: enabledEl.checked });
     showMsg('Signed in! Amazon.in audit suite unlocked.');
   } catch (err) {

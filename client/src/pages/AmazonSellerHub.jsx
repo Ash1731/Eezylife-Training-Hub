@@ -183,6 +183,25 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
   const [lqsKwInput, setLqsKwInput] = useState('');
   const [lqsSaving, setLqsSaving] = useState(false);
 
+  // Admin-only employee extension usage status
+  const [extStatus, setExtStatus] = useState([]);
+  const [extStatusLoading, setExtStatusLoading] = useState(false);
+  const [extFilter, setExtFilter] = useState('all'); // all | connected | today | pending
+  const [extSearch, setExtSearch] = useState('');
+
+  async function loadExtStatus() {
+    if (!isAdmin) return;
+    setExtStatusLoading(true);
+    try {
+      const { data } = await api.get('/amazon/ext-status');
+      setExtStatus(Array.isArray(data) ? data : []);
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not load employee extension status.');
+    } finally {
+      setExtStatusLoading(false);
+    }
+  }
+
   async function loadProducts() {
     setLoading(true);
     try {
@@ -206,7 +225,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
 
   useEffect(() => {
     loadProducts();
-  }, []);
+    if (isAdmin) loadExtStatus();
+  }, [isAdmin]);
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -425,6 +445,45 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
     toast?.success('Downloaded amazon-in-seller-hub.csv');
   }
 
+  const extStats = useMemo(() => {
+    const total = extStatus.length;
+    const connected = extStatus.filter(e => e.connected).length;
+    const today = extStatus.filter(e => e.activeToday).length;
+    return { total, connected, today, pending: Math.max(0, total - connected) };
+  }, [extStatus]);
+
+  const filteredExtStatus = useMemo(() => {
+    const q = extSearch.trim().toLowerCase();
+    return extStatus.filter(e => {
+      if (extFilter === 'connected' && !e.connected) return false;
+      if (extFilter === 'today' && !e.activeToday) return false;
+      if (extFilter === 'pending' && e.connected) return false;
+      if (!q) return true;
+      return (
+        e.name?.toLowerCase().includes(q) ||
+        e.email?.toLowerCase().includes(q) ||
+        e.department?.toLowerCase().includes(q) ||
+        e.designation?.toLowerCase().includes(q) ||
+        e.lastAsin?.toLowerCase().includes(q)
+      );
+    });
+  }, [extStatus, extFilter, extSearch]);
+
+  function fmtRelative(dateVal) {
+    if (!dateVal) return 'Never';
+    const d = new Date(dateVal);
+    if (Number.isNaN(d.getTime())) return 'Never';
+    const diffMs = Date.now() - d.getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return 'Just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    if (days < 7) return `${days}d ago`;
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  }
+
   const liveCalc = useMemo(() => computeProfit(calcData), [calcData]);
   const liveLqs = useMemo(() => computeLqs(lqsData), [lqsData]);
 
@@ -497,6 +556,18 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         <button type="button" className={`tab-btn${tab === 'extension' ? ' active' : ''}`} onClick={() => setTab('extension')}>
           Chrome Extension
         </button>
+        {isAdmin && (
+          <button
+            type="button"
+            className={`tab-btn${tab === 'status' ? ' active' : ''}`}
+            onClick={() => {
+              setTab('status');
+              loadExtStatus();
+            }}
+          >
+            Employee Status ({extStats.connected}/{extStats.total})
+          </button>
+        )}
       </div>
 
       {tab === 'tracker' && (
@@ -980,6 +1051,147 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {tab === 'status' && isAdmin && (
+        <div style={{ display: 'grid', gap: 16 }}>
+          <div className="stat-grid" style={{ marginBottom: 0 }}>
+            <button type="button" className="stat-card stat-card-btn" onClick={() => setExtFilter('all')}>
+              <div className="stat-label">Total Employees</div>
+              <div className="stat-value">{extStats.total}</div>
+            </button>
+            <button type="button" className="stat-card stat-card-btn" onClick={() => setExtFilter('connected')}>
+              <div className="stat-label">Signed In (Email Added)</div>
+              <div className="stat-value" style={{ color: 'var(--brand)' }}>{extStats.connected}</div>
+            </button>
+            <button type="button" className="stat-card stat-card-btn" onClick={() => setExtFilter('today')}>
+              <div className="stat-label">Active Today (24h)</div>
+              <div className="stat-value" style={{ color: '#059669' }}>{extStats.today}</div>
+            </button>
+            <button type="button" className="stat-card stat-card-btn" onClick={() => setExtFilter('pending')}>
+              <div className="stat-label">Not Signed In Yet</div>
+              <div className="stat-value" style={{ color: extStats.pending > 0 ? '#d97706' : '#059669' }}>{extStats.pending}</div>
+            </button>
+          </div>
+
+          <div className="emp-table-toolbar">
+            <div className="emp-search-box">
+              <IconSearch size={15} />
+              <input
+                type="search"
+                placeholder="Search employee name, email, department, or ASIN…"
+                value={extSearch}
+                onChange={e => setExtSearch(e.target.value)}
+              />
+            </div>
+
+            <div className="lib-controls" style={{ flexWrap: 'wrap' }}>
+              {[
+                { id: 'all', label: `All (${extStats.total})` },
+                { id: 'connected', label: `Connected (${extStats.connected})` },
+                { id: 'today', label: `Active Today (${extStats.today})` },
+                { id: 'pending', label: `Not Signed In (${extStats.pending})` },
+              ].map(f => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`btn btn-sm${extFilter === f.id ? ' btn-brand' : ''}`}
+                  onClick={() => setExtFilter(f.id)}
+                >
+                  {f.label}
+                </button>
+              ))}
+              <button type="button" className="btn btn-sm" onClick={loadExtStatus} disabled={extStatusLoading}>
+                {extStatusLoading ? 'Refreshing…' : '↻ Refresh'}
+              </button>
+            </div>
+          </div>
+
+          <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Role / Dept</th>
+                    <th>Email Added / Status</th>
+                    <th>Version</th>
+                    <th>Last ASIN</th>
+                    <th>Audits / Saved</th>
+                    <th>Last Active</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {extStatusLoading && extStatus.length === 0 ? (
+                    <tr><td colSpan={7} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>Loading employee status…</td></tr>
+                  ) : filteredExtStatus.length === 0 ? (
+                    <tr><td colSpan={7} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>No employees match this filter.</td></tr>
+                  ) : filteredExtStatus.map(emp => (
+                    <tr key={emp.id}>
+                      <td>
+                        <div style={{ display: 'grid', gap: 2 }}>
+                          <strong style={{ color: 'var(--navy)' }}>{emp.name}</strong>
+                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{emp.email}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'grid', gap: 2 }}>
+                          <span>{emp.designation || '—'}</span>
+                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{emp.department || '—'}</span>
+                        </div>
+                      </td>
+                      <td>
+                        {emp.activeToday ? (
+                          <span className="badge completed">● Active Today</span>
+                        ) : emp.connected ? (
+                          <span className="badge info">✓ Signed In</span>
+                        ) : (
+                          <span className="badge pending">Not Signed In</span>
+                        )}
+                      </td>
+                      <td>
+                        {emp.connected ? (
+                          <div style={{ display: 'grid', gap: 2 }}>
+                            <strong>{emp.version ? `v${emp.version}` : '—'}</strong>
+                            <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              {emp.source === 'userscript' ? 'Tampermonkey' : emp.source === 'extension' ? 'Chrome Ext' : '—'}
+                            </span>
+                          </div>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)' }}>—</span>
+                        )}
+                      </td>
+                      <td>
+                        {emp.lastAsin ? (
+                          <a
+                            href={`https://www.amazon.in/dp/${emp.lastAsin}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="badge amz-asin-pill"
+                          >
+                            {emp.lastAsin} ↗
+                          </a>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)' }}>—</span>
+                        )}
+                      </td>
+                      <td>
+                        <strong>{emp.auditCount}</strong> audits · <strong>{emp.savedAsins}</strong> saved
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap', color: emp.lastSeenAt ? 'var(--text)' : 'var(--text-muted)' }}>
+                        {fmtRelative(emp.lastSeenAt)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <p className="page-subtitle" style={{ fontSize: 12 }}>
+            Status updates automatically whenever an employee signs into the Eezylife extension (v2.0.14+) or opens an Amazon.in product/search page. Employees on older versions should update via <strong>Chrome Extension → Install Free Script</strong>.
+          </p>
         </div>
       )}
 

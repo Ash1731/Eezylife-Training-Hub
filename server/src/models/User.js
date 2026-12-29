@@ -25,6 +25,14 @@ const userSchema = new mongoose.Schema({
   welcomeEmailSentAt: { type: Date },
   active: { type: Boolean, default: true },
   mustChangePassword: { type: Boolean, default: true },
+  extensionStatus: {
+    connected: { type: Boolean, default: false },
+    version: { type: String, default: '' },
+    lastSeenAt: { type: Date, default: null },
+    lastAsin: { type: String, default: '' },
+    source: { type: String, default: '' }, // 'userscript' | 'extension'
+    auditCount: { type: Number, default: 0 },
+  },
 }, { timestamps: true });
 
 export default mongoose.model('User', userSchema);

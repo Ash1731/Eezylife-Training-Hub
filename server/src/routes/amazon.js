@@ -36,6 +36,78 @@ router.get('/', async (req, res) => {
   res.json(items);
 });
 
+// Lightweight heartbeat sent by Chrome extension / userscript for signed-in employees
+router.post('/ext-ping', async (req, res) => {
+  try {
+    const version = String(req.body.version || '').trim().slice(0, 24);
+    const source = req.body.source === 'userscript' ? 'userscript' : 'extension';
+    const rawAsin = String(req.body.lastAsin || '').trim().toUpperCase();
+    const lastAsin = /^[A-Z0-9]{10}$/.test(rawAsin) ? rawAsin : '';
+    const isAudit = !!req.body.isAudit;
+
+    const $set = {
+      'extensionStatus.connected': true,
+      'extensionStatus.lastSeenAt': new Date(),
+      'extensionStatus.source': source,
+    };
+    if (version) $set['extensionStatus.version'] = version;
+    if (lastAsin) $set['extensionStatus.lastAsin'] = lastAsin;
+
+    const update = { $set };
+    if (isAudit) update.$inc = { 'extensionStatus.auditCount': 1 };
+
+    await User.findByIdAndUpdate(req.user.id, update);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Could not record extension ping' });
+  }
+});
+
+// Admin-only: see which employees are signed in & actively using the Amazon extension
+router.get('/ext-status', async (req, res) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Admin access required' });
+  }
+  const [users, asinCounts] = await Promise.all([
+    User.find({ role: 'employee' })
+      .select('name email department designation active extensionStatus createdAt')
+      .sort({ 'extensionStatus.lastSeenAt': -1, name: 1 })
+      .lean(),
+    AmazonProduct.aggregate([
+      { $group: { _id: '$owner', count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const countMap = new Map(asinCounts.map(r => [String(r._id), r.count]));
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  const list = users.map(u => {
+    const ext = u.extensionStatus || {};
+    const lastSeen = ext.lastSeenAt ? new Date(ext.lastSeenAt) : null;
+    const activeToday = !!(lastSeen && (now - lastSeen.getTime()) <= dayMs);
+    const connected = !!(ext.connected || lastSeen);
+    return {
+      id: u._id,
+      name: u.name,
+      email: u.email,
+      department: u.department || '',
+      designation: u.designation || '',
+      active: u.active !== false,
+      connected,
+      activeToday,
+      version: ext.version || '',
+      source: ext.source || '',
+      lastAsin: ext.lastAsin || '',
+      lastSeenAt: lastSeen,
+      auditCount: Number(ext.auditCount) || 0,
+      savedAsins: countMap.get(String(u._id)) || 0,
+    };
+  });
+
+  res.json(list);
+});
+
 // Add a new Amazon.in client ASIN
 router.post('/', async (req, res) => {
   try {

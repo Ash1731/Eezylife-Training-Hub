@@ -179,7 +179,7 @@ const extraCss = `
 const userscript = `// ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.13
+// @version      2.0.14
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Training Hub.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -422,6 +422,11 @@ const userscript = `// ==UserScript==
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Invalid email or password.');
         gmSet({ eezyToken: data.token, eezyUser: data.user, eezyEnabled: true });
+        eezyFetch(API_BASE + '/amazon/ext-ping', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
+          body: JSON.stringify({ version: '2.0.14', source: 'userscript', isAudit: false }),
+        }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
         setTimeout(closeLoginModal, 500);
@@ -434,6 +439,8 @@ const userscript = `// ==UserScript==
     });
   }
 
+  window.__EEZY_SOURCE__ = 'userscript';
+  window.__EEZY_VERSION__ = '2.0.14';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   if (typeof GM_registerMenuCommand === 'function') {
