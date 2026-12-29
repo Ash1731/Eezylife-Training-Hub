@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.21';
+    '2.0.22';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -2346,7 +2346,7 @@
       box.innerHTML = `
         <div class="eezy-sc-head">
           <span style="display:inline-flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;">
-            ${logoImg('eezy-logo-sm')}
+            <span class="eezy-logo-pill">${logoImg('eezy-logo-sm')}</span>
             <span class="eezy-sc-asin">ASIN: <strong>${asin}</strong> <span class="eezy-sc-copy" data-copy="${asin}">Copy</span></span>
             ${isSponsored ? '<span class="eezy-spon-tag">Sponsored</span>' : ''}
           </span>
