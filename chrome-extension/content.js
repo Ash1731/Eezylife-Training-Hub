@@ -901,8 +901,15 @@
     const lockFab = document.createElement('button');
     lockFab.id = 'eezy-fab';
     lockFab.type = 'button';
-    lockFab.innerHTML = '<span class="eezy-mark" style="width:18px;height:18px;font-size:10px;">E</span><span>Eezylife Extension · Sign in via icon</span>';
+    const hasInlineLogin = typeof window.__EEZY_OPEN_LOGIN__ === 'function';
+    lockFab.innerHTML = hasInlineLogin
+      ? '<span class="eezy-mark" style="width:18px;height:18px;font-size:10px;">E</span><span>Eezylife Extension · Sign in</span>'
+      : '<span class="eezy-mark" style="width:18px;height:18px;font-size:10px;">E</span><span>Eezylife Extension · Sign in via icon</span>';
     lockFab.onclick = () => {
+      if (typeof window.__EEZY_OPEN_LOGIN__ === 'function') {
+        window.__EEZY_OPEN_LOGIN__();
+        return;
+      }
       lockFab.innerHTML = '<span class="eezy-mark" style="width:18px;height:18px;font-size:10px;">E</span><span>Click the Eezylife icon (top-right) to login</span>';
     };
     document.body.appendChild(lockFab);

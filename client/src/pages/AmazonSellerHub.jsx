@@ -978,13 +978,13 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                   <IconLock size={12} />
                   Company Only · Login Required
                 </span>
-                <span className="amz-ext-pill live">100% Real-Time DOM</span>
+                <span className="amz-ext-pill live">100% Free · ₹0 Setup</span>
               </div>
               <h2>Eezylife Amazon.in Seller Audit Extension</h2>
               <p>
-                Built exclusively for Eezylife employees and client growth teams. Sign in inside the extension using your{' '}
-                <strong>Eezylife work email &amp; password</strong> to unlock live Amazon.in overlays, LQI audits, keyword tables,
-                profit calculations, and delivery timelines synced with this Hub.
+                Built exclusively for Eezylife employees and client growth teams — <strong>zero fees required</strong>.
+                Install with 1 click using the free auto-updating script (or publish free on Microsoft Edge Add-ons), then sign in with your{' '}
+                <strong>Eezylife work email &amp; password</strong> right on Amazon.in.
               </p>
               <div className="amz-ext-actions">
                 {EXTENSION_STORE_URL ? (
@@ -995,36 +995,39 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                     className="btn btn-primary"
                   >
                     <IconExternalLink size={15} />
-                    Install from Chrome Web Store
+                    Install from Extension Store (Free)
                   </a>
                 ) : (
                   <a
-                    href="/eezylife-amazon-extension.zip"
-                    download="eezylife-amazon-extension.zip"
+                    href="/eezylife-amazon.user.js"
                     className="btn btn-primary"
                   >
                     <IconDownload size={15} />
-                    Download Extension (.zip)
+                    Install Free Script (Chrome / Edge)
                   </a>
                 )}
                 {EXTENSION_STORE_URL && (
-                  <a
-                    href="/eezylife-amazon-extension.zip"
-                    download="eezylife-amazon-extension.zip"
-                    className="btn"
-                  >
+                  <a href="/eezylife-amazon.user.js" className="btn">
                     <IconDownload size={14} />
-                    Download .zip Package
+                    Install Script (.user.js)
                   </a>
                 )}
                 <a
-                  href="https://www.amazon.in"
+                  href="https://www.tampermonkey.net/"
                   target="_blank"
                   rel="noreferrer"
                   className="btn amz-ext-ghost-btn"
                 >
-                  Open Amazon.in
+                  Get Free Tampermonkey
                   <IconExternalLink size={13} />
+                </a>
+                <a
+                  href="/eezylife-amazon-extension.zip"
+                  download="eezylife-amazon-extension.zip"
+                  className="btn amz-ext-ghost-btn"
+                >
+                  <IconDownload size={14} />
+                  Download .zip
                 </a>
               </div>
             </div>
@@ -1032,7 +1035,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
               <div className="amz-ext-mark">E</div>
               <div className="amz-ext-side-copy">
                 <strong>Protected Access</strong>
-                <span>Unsigned users only see a sign-in lock pill on Amazon.in.</span>
+                <span>Unsigned users only see a Sign In lock pill on Amazon.in. Click it to log in right on the page.</span>
                 <small>Signed in as: {user?.email || 'Employee'}</small>
               </div>
             </div>
@@ -1040,34 +1043,37 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
 
           <div className="amz-ext-grid">
             <section className="panel amz-ext-card">
-              <h3>Employee Setup (3 Steps)</h3>
-              <p className="amz-ext-card-sub">Follow these steps once on your work Chrome browser:</p>
+              <h3>Option 1: Free 1-Click in Chrome / Brave / Edge (₹0)</h3>
+              <p className="amz-ext-card-sub">
+                Works immediately with <strong>no $5 fee</strong>, <strong>no global Developer Mode</strong>, and <strong>auto-updates</strong> whenever Eezylife updates the tool:
+              </p>
               <ol className="amz-ext-steps">
                 <li>
                   <span className="amz-ext-step-num">1</span>
                   <div>
-                    <strong>{EXTENSION_STORE_URL ? 'Add from Chrome Web Store' : 'Download & Install the Package'}</strong>
+                    <strong>Add Free Tampermonkey (One Time)</strong>
                     <p>
-                      {EXTENSION_STORE_URL ? (
-                        <>Click <strong>Install from Chrome Web Store</strong> above and confirm <strong>Add extension</strong> — no Developer Mode needed.</>
-                      ) : (
-                        <>Download <code>eezylife-amazon-extension.zip</code> above, extract the folder, open <code>chrome://extensions</code>, enable Developer Mode once, and click <strong>Load unpacked</strong>.</>
-                      )}
+                      Click <strong>Get Free Tampermonkey</strong> above and add it from the Chrome Web Store.
+                      On Chrome 138+, open <code>chrome://extensions</code> → Tampermonkey → <strong>Details</strong> → turn ON <strong>Allow User Scripts</strong>.
                     </p>
                   </div>
                 </li>
                 <li>
                   <span className="amz-ext-step-num">2</span>
                   <div>
-                    <strong>Sign In with Eezylife Email &amp; Password</strong>
-                    <p>Click the <strong>Eezylife (E)</strong> icon in Chrome&apos;s top-right toolbar and sign in using your registered Eezylife Training Hub email &amp; password.</p>
+                    <strong>Click &ldquo;Install Free Script&rdquo; Above</strong>
+                    <p>
+                      Tampermonkey opens a confirmation tab for <code>eezylife-amazon.user.js</code>. Click <strong>Install</strong> — it auto-updates from this website.
+                    </p>
                   </div>
                 </li>
                 <li>
                   <span className="amz-ext-step-num">3</span>
                   <div>
-                    <strong>Audit Any Amazon.in Listing Live</strong>
-                    <p>Open any <code>amazon.in</code> product or search page. The real-time SellerApp-style suite unlocks immediately (no page refresh needed).</p>
+                    <strong>Sign In Directly on Amazon.in</strong>
+                    <p>
+                      Open any <code>amazon.in</code> product or search page, click the <strong>Eezylife Extension · Sign in</strong> pill, and enter your Eezylife work email &amp; password.
+                    </p>
                   </div>
                 </li>
               </ol>
@@ -1075,35 +1081,35 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
 
             <section className="panel amz-ext-card amz-ext-store-note">
               <div className="amz-ext-note-head">
-                <IconLock size={16} />
-                <h3>How to Remove Developer Mode Permanently</h3>
+                <IconCheckCircle size={16} />
+                <h3>Option 2: Microsoft Edge Add-ons Store (₹0 Free)</h3>
               </div>
               <p className="amz-ext-card-sub">
-                Google Chrome strictly requires extensions to be published on the <strong>Chrome Web Store</strong> to install with 1 click and zero Developer Mode.
-                Use <strong>Unlisted</strong> visibility to keep it private for Eezylife staff:
+                Want a <strong>real official Store link</strong> with zero helper extensions and zero Developer Mode — completely free?{' '}
+                <strong>Microsoft Edge Add-ons charges $0</strong> and uses our exact same extension ZIP:
               </p>
               <ul className="amz-ext-checklist">
                 <li>
                   <IconCheckCircle size={15} />
-                  <span>Register at <strong>chrome.google.com/webstore/devconsole</strong> (one-time $5 Google fee).</span>
+                  <span>Sign up free at <strong>partner.microsoft.com/dashboard/microsoftedge</strong> (<strong>$0 fee</strong> — no card needed).</span>
                 </li>
                 <li>
                   <IconCheckCircle size={15} />
-                  <span>Upload the exact <code>eezylife-amazon-extension.zip</code> package and set Visibility to <strong>Unlisted</strong> (hidden from public search — link-only).</span>
+                  <span>Upload <code>eezylife-amazon-extension.zip</code> and set Visibility to <strong>Hidden / Unlisted</strong> (only Eezylife staff with the link can install).</span>
                 </li>
                 <li>
                   <IconCheckCircle size={15} />
-                  <span>Once approved, add <code>VITE_EXTENSION_STORE_URL</code> in Vercel env vars — the button above automatically redirects straight to the store page.</span>
+                  <span>Add <code>VITE_EXTENSION_STORE_URL=&lt;edge-store-link&gt;</code> in Vercel env vars — the main button above switches to a 1-click Store link.</span>
                 </li>
               </ul>
               <div className="amz-ext-status-line">
                 <span className={`badge ${EXTENSION_STORE_URL ? 'completed' : 'pending'}`}>
-                  {EXTENSION_STORE_URL ? 'Store Link Connected' : 'Direct .zip Active'}
+                  {EXTENSION_STORE_URL ? 'Store Link Active' : 'Free Script Ready'}
                 </span>
                 <span>
                   {EXTENSION_STORE_URL
-                    ? 'Employees install via 1-click Unlisted Chrome Web Store link.'
-                    : 'Set VITE_EXTENSION_STORE_URL in Vercel after Unlisted approval.'}
+                    ? 'Employees install in 1 click from the official Extension Store.'
+                    : 'No $5 Chrome Web Store fee needed — both options above are 100% free.'}
                 </span>
               </div>
             </section>
