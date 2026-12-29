@@ -189,19 +189,21 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
   const [extFilter, setExtFilter] = useState('all'); // all | connected | today | pending
   const [extSearch, setExtSearch] = useState('');
 
-  async function loadExtStatus() {
+  async function loadExtStatus(silent = false) {
     if (!isAdmin) return;
-    setExtStatusLoading(true);
+    if (!silent) setExtStatusLoading(true);
     try {
       const { data } = await api.get('/amazon/ext-status');
       setExtStatus(Array.isArray(data) ? data : []);
     } catch (err) {
-      const msg = err.response?.status === 404
-        ? 'Backend update pending: in Render click Manual Deploy → Deploy latest commit.'
-        : (err.response?.data?.message || 'Could not load employee extension status.');
-      toast?.error(msg);
+      if (!silent) {
+        const msg = err.response?.status === 404
+          ? 'Backend update pending: in Render click Manual Deploy → Deploy latest commit.'
+          : (err.response?.data?.message || 'Could not load employee extension status.');
+        toast?.error(msg);
+      }
     } finally {
-      setExtStatusLoading(false);
+      if (!silent) setExtStatusLoading(false);
     }
   }
 
@@ -233,6 +235,13 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
     loadProducts();
     if (isAdmin) loadExtStatus();
   }, [isAdmin]);
+
+  // Real-time auto-refresh every 12s while Admin views the Employee Status tab
+  useEffect(() => {
+    if (!isAdmin || tab !== 'status') return;
+    const id = setInterval(() => loadExtStatus(true), 12000);
+    return () => clearInterval(id);
+  }, [isAdmin, tab]);
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -1108,7 +1117,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                   {f.label}
                 </button>
               ))}
-              <button type="button" className="btn btn-sm" onClick={loadExtStatus} disabled={extStatusLoading}>
+              <span className="badge completed" style={{ fontSize: 11 }}>● Live (12s)</span>
+              <button type="button" className="btn btn-sm" onClick={() => loadExtStatus(false)} disabled={extStatusLoading}>
                 {extStatusLoading ? 'Refreshing…' : '↻ Refresh'}
               </button>
             </div>
@@ -1137,7 +1147,10 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                     <tr key={emp.id}>
                       <td>
                         <div style={{ display: 'grid', gap: 2 }}>
-                          <strong style={{ color: 'var(--navy)' }}>{emp.name}</strong>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <strong style={{ color: 'var(--navy)' }}>{emp.name}</strong>
+                            {emp.role === 'admin' && <span className="badge info" style={{ fontSize: 10, padding: '1px 6px' }}>Admin</span>}
+                          </div>
                           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{emp.email}</span>
                         </div>
                       </td>

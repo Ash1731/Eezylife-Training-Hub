@@ -69,8 +69,8 @@ router.get('/ext-status', async (req, res) => {
     return res.status(403).json({ message: 'Admin access required' });
   }
   const [users, asinCounts] = await Promise.all([
-    User.find({ role: 'employee' })
-      .select('name email department designation active extensionStatus createdAt')
+    User.find({})
+      .select('name email role department designation active extensionStatus createdAt')
       .sort({ 'extensionStatus.lastSeenAt': -1, name: 1 })
       .lean(),
     AmazonProduct.aggregate([
@@ -91,6 +91,7 @@ router.get('/ext-status', async (req, res) => {
       id: u._id,
       name: u.name,
       email: u.email,
+      role: u.role || 'employee',
       department: u.department || '',
       designation: u.designation || '',
       active: u.active !== false,

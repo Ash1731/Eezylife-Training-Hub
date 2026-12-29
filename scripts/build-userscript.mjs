@@ -180,7 +180,7 @@ const extraCss = `
 const userscript = `// ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.16
+// @version      2.0.17
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Training Hub.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -426,7 +426,7 @@ const userscript = `// ==UserScript==
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.16', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.17', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -441,7 +441,7 @@ const userscript = `// ==UserScript==
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.16';
+  window.__EEZY_VERSION__ = '2.0.17';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)

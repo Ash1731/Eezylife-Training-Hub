@@ -2,18 +2,17 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.16';
+    '2.0.17';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
-  async function sendExtensionPing(asin = '', isAudit = false) {
+  async function sendExtensionPing(asin = '', isAudit = false, force = false) {
     try {
       const key = `${asin || 'home'}|${isAudit ? 1 : 0}`;
-      if (pingedAsins.has(key)) return;
+      if (!force && pingedAsins.has(key)) return;
       const { eezyToken } = await chrome.storage.local.get(['eezyToken']);
       if (!eezyToken) return;
-      pingedAsins.add(key);
-      fetch(`${API_BASE}/amazon/ext-ping`, {
+      const res = await fetch(`${API_BASE}/amazon/ext-ping`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -25,7 +24,10 @@
           lastAsin: asin || '',
           isAudit,
         }),
-      }).catch(() => {});
+      });
+      if (res && res.ok) {
+        pingedAsins.add(key);
+      }
     } catch (_) {}
   }
 
