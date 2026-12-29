@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.7
+// @version      2.0.8
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Training Hub.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -26,7 +26,7 @@
   window.__EEZY_LOGO__ = LOGO_DATA_URI;
 
   // Inject styles (bypasses page CSP)
-  const FULL_CSS = "/* ==========================================================================\n   EEZYLIFE AMAZON.IN SELLER SUITE v2.0 — SellerApp-Inspired Clean Light UI\n   ========================================================================== */\n\n/* Animated Eezylife Brand Gradient Border (GPU-smooth via @property) */\n@property --eezy-angle {\n  syntax: '<angle>';\n  initial-value: 0deg;\n  inherits: false;\n}\n\n@keyframes eezyBorderSpin {\n  to { --eezy-angle: 360deg; }\n}\n\n/* 1. Inline Product Top Intelligence Strip */\n#eezy-top-strip {\n  margin: 10px 0 14px;\n  border: 2px solid transparent;\n  border-radius: 13px;\n  background:\n    linear-gradient(#ffffff, #ffffff) padding-box,\n    conic-gradient(from var(--eezy-angle), #d5e2f0 0deg, #1f6fa8 70deg, #38bdf8 130deg, #d5e2f0 200deg, #0b1c2c 280deg, #10b981 325deg, #d5e2f0 360deg) border-box;\n  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  color: #0f172a;\n  overflow: visible;\n  position: relative;\n  z-index: 40;\n  animation: eezyBorderSpin 8s linear infinite;\n  transition: transform 0.18s ease, box-shadow 0.2s ease;\n}\n\n#eezy-top-strip:hover {\n  transform: translateY(-1px);\n  box-shadow: 0 10px 28px rgba(31, 111, 168, 0.18), 0 0 0 1px rgba(56, 189, 248, 0.16);\n  animation-duration: 3.6s;\n}\n\n.eezy-strip-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  padding: 9px 14px;\n  border-bottom: 1px solid #eef2f6;\n  background: #f8fafc;\n  border-radius: 12px 12px 0 0;\n}\n\n.eezy-strip-brand {\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  font-size: 12px;\n  font-weight: 700;\n}\n\n.eezy-mark {\n  width: 22px;\n  height: 22px;\n  border-radius: 6px;\n  background: linear-gradient(135deg, #0b1c2c, #2563eb);\n  color: #fff;\n  font-size: 11.5px;\n  font-weight: 900;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n\n.eezy-logo-img {\n  height: 26px;\n  width: auto;\n  display: block;\n  object-fit: contain;\n}\n\n.eezy-logo-sm {\n  height: 18px;\n  width: auto;\n  display: block;\n  object-fit: contain;\n}\n\n.eezy-logo-fab {\n  height: 18px;\n  width: auto;\n  display: block;\n  object-fit: contain;\n}\n\n.eezy-logo-pill {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  background: #ffffff;\n  padding: 3px 7px;\n  border-radius: 999px;\n  line-height: 1;\n}\n\n.eezy-powered {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 11px;\n  font-weight: 600;\n  color: #64748b;\n  padding-right: 10px;\n  border-right: 1px solid #cbd5e1;\n}\n\n.eezy-asin-tag {\n  padding: 3px 9px;\n  border-radius: 6px;\n  border: 1px solid #cbd5e1;\n  background: #ffffff;\n  font-size: 11.5px;\n  font-weight: 700;\n  color: #334155;\n  cursor: pointer;\n}\n\n.eezy-asin-tag:hover { border-color: #2563eb; color: #2563eb; }\n\n.eezy-live-tag {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 10.5px;\n  font-weight: 700;\n  color: #047857;\n  background: #ecfdf5;\n  border: 1px solid #a7f3d0;\n  padding: 2px 8px;\n  border-radius: 999px;\n}\n\n.eezy-strip-actions {\n  display: flex;\n  gap: 7px;\n  flex-wrap: wrap;\n}\n\n.eezy-sbtn {\n  padding: 6px 11px;\n  border-radius: 7px;\n  border: 1px solid #cbd5e1;\n  background: #ffffff;\n  color: #0f172a;\n  font-size: 11.5px;\n  font-weight: 700;\n  cursor: pointer;\n  text-decoration: none;\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n}\n\n.eezy-sbtn:hover { background: #f1f5f9; border-color: #94a3b8; }\n\n.eezy-sbtn.primary {\n  background: #2563eb;\n  border-color: #2563eb;\n  color: #ffffff;\n}\n\n.eezy-sbtn.primary:hover { background: #1d4ed8; }\n\n.eezy-strip-grid {\n  display: grid;\n  grid-template-columns: repeat(6, minmax(0, 1fr));\n}\n\n.eezy-kpi-cell {\n  padding: 12px 14px;\n  border-right: 1px solid #eef2f6;\n  display: grid;\n  gap: 3px;\n  align-content: start;\n  cursor: default;\n  transition: background 0.16s ease, box-shadow 0.16s ease;\n}\n\n.eezy-kpi-cell:last-child { border-right: 0; }\n\n.eezy-kpi-cell:hover {\n  background: #f6faff;\n  box-shadow: inset 0 2.5px 0 #1f6fa8;\n}\n\n.eezy-kpi-cell.is-click { cursor: pointer; }\n.eezy-kpi-cell.is-click:hover {\n  background: #eef6ff;\n  box-shadow: inset 0 2.5px 0 #2563eb;\n}\n\n.eezy-kpi-lbl {\n  font-size: 10px;\n  font-weight: 700;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  color: #64748b;\n}\n\n.eezy-kpi-val {\n  font-size: 18px;\n  font-weight: 800;\n  color: #0f172a;\n  letter-spacing: -0.02em;\n  line-height: 1.2;\n}\n\n.eezy-kpi-sub {\n  font-size: 11.5px;\n  color: #475569;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.eezy-kpi-link {\n  font-size: 11px;\n  font-weight: 700;\n  color: #2563eb;\n  cursor: pointer;\n}\n\n.eezy-lqi-pill {\n  display: inline-block;\n  width: fit-content;\n  padding: 1px 8px;\n  border-radius: 999px;\n  font-size: 10.5px;\n  font-weight: 700;\n}\n\n.eezy-lqi-pill.high { background: #dcfce7; color: #166534; }\n.eezy-lqi-pill.med { background: #fef3c7; color: #92400e; }\n.eezy-lqi-pill.low { background: #fee2e2; color: #991b1b; }\n\n.eezy-strip-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 7px 14px;\n  border-top: 1px solid #eef2f6;\n  background: #fafcfe;\n  font-size: 11.5px;\n  color: #475569;\n  gap: 10px;\n  flex-wrap: wrap;\n  border-radius: 0 0 12px 12px;\n}\n\n/* Info Icon & Fractional Amazon-Style Stars Popover */\n.eezy-kpi-lbl {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n}\n\n.eezy-info-dot,\n.eezy-info-btn {\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  font-size: 9.5px;\n  font-weight: 800;\n  font-style: italic;\n  font-family: Georgia, serif;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  text-transform: none;\n  letter-spacing: 0;\n  flex-shrink: 0;\n  padding: 0;\n  line-height: 1;\n}\n\n.eezy-info-dot {\n  border: 1px solid #cbd5e1;\n  background: #f8fafc;\n  color: #64748b;\n  cursor: help;\n}\n\n.eezy-info-btn {\n  border: 1px solid #93c5fd;\n  background: #eff6ff;\n  color: #1d4ed8;\n  cursor: pointer;\n}\n\n.eezy-info-btn:hover,\n.eezy-info-btn.active {\n  background: #2563eb;\n  border-color: #2563eb;\n  color: #ffffff;\n}\n\n.eezy-rating-cell {\n  position: relative;\n}\n\n.eezy-rating-inline {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  flex-wrap: wrap;\n}\n\n.eezy-stars {\n  display: inline-flex;\n  align-items: center;\n  gap: 1px;\n  line-height: 1;\n}\n\n.eezy-star-svg {\n  display: block;\n}\n\n.eezy-rating-pop {\n  position: absolute;\n  top: calc(100% + 6px);\n  left: 0;\n  width: 280px;\n  max-width: 86vw;\n  background: #f4f6f8;\n  border: 1px solid #cbd5e1;\n  border-radius: 12px;\n  padding: 12px;\n  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.22);\n  z-index: 2147483642;\n  display: grid;\n  gap: 9px;\n}\n\n.eezy-rpop-top {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n\n.eezy-rpop-stars {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 14px;\n  color: #0f172a;\n}\n\n.eezy-rpop-stars span {\n  font-size: 12.5px;\n  color: #475569;\n  font-weight: 600;\n}\n\n.eezy-rpop-x {\n  width: 22px;\n  height: 22px;\n  border-radius: 6px;\n  border: 1px solid #cbd5e1;\n  background: #ffffff;\n  color: #334155;\n  font-size: 14px;\n  line-height: 1;\n  cursor: pointer;\n}\n\n.eezy-rpop-mean {\n  background: #ffffff;\n  border: 1px solid #e2e8f0;\n  border-radius: 8px;\n  padding: 9px 10px;\n  display: grid;\n  gap: 5px;\n}\n\n.eezy-rpop-mean p {\n  margin: 0;\n  font-size: 11.5px;\n  line-height: 1.45;\n  color: #475569;\n}\n\n.eezy-rpop-hist {\n  background: #ffffff;\n  border: 1px solid #e2e8f0;\n  border-radius: 8px;\n  padding: 8px 10px;\n  display: grid;\n  gap: 4px;\n}\n\n.eezy-rpop-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  font-size: 11px;\n  color: #64748b;\n}\n\n.eezy-details-drawer {\n  padding: 12px 14px;\n  border-top: 1px solid #eef2f6;\n  background: #f8fafc;\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 10px;\n  font-size: 12px;\n}\n\n/* 2. Inline White Card on Search Results (Interactive animated border on hover) */\n.eezy-serp-card {\n  display: block;\n  box-sizing: border-box;\n  width: calc(100% - 16px);\n  max-width: 100%;\n  min-width: 0;\n  margin: 10px 8px 8px;\n  border: 1.5px solid #d7e2ed;\n  border-radius: 11px;\n  background: #ffffff;\n  overflow: hidden;\n  clear: both;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  color: #0f172a;\n  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);\n  transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.18s ease;\n}\n\n.eezy-serp-card:hover {\n  transform: translateY(-2px);\n  border-color: transparent;\n  background:\n    linear-gradient(#ffffff, #ffffff) padding-box,\n    conic-gradient(from var(--eezy-angle), #1f6fa8 0deg, #38bdf8 90deg, #0b1c2c 180deg, #10b981 270deg, #1f6fa8 360deg) border-box;\n  animation: eezyBorderSpin 3.4s linear infinite;\n  box-shadow: 0 10px 24px rgba(31, 111, 168, 0.2);\n}\n\n@media (prefers-reduced-motion: reduce) {\n  #eezy-top-strip,\n  .eezy-serp-card:hover,\n  #eezy-fab {\n    animation: none !important;\n  }\n}\n\n.eezy-sc-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex-wrap: wrap;\n  padding: 7px 12px;\n  background: #f8fafc;\n  border-bottom: 1px solid #e6edf5;\n}\n\n.eezy-sc-asin {\n  font-size: 11.5px;\n  color: #475569;\n  white-space: nowrap;\n}\n\n.eezy-sc-asin strong {\n  color: #0f172a;\n}\n\n.eezy-sc-top {\n  padding: 9px 12px;\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));\n  gap: 5px 14px;\n}\n\n.eezy-fba-tag {\n  padding: 2px 8px;\n  border-radius: 5px;\n  font-size: 10.5px;\n  font-weight: 800;\n  background: #059669;\n  color: #ffffff;\n  white-space: nowrap;\n  flex-shrink: 0;\n}\n\n.eezy-fba-tag.is-fbm { background: #1f6fa8; }\n\n.eezy-sc-row {\n  display: flex;\n  align-items: baseline;\n  gap: 6px;\n  font-size: 11.5px;\n  color: #64748b;\n  min-width: 0;\n}\n\n.eezy-sc-row strong {\n  color: #0f172a;\n  overflow-wrap: anywhere;\n}\n\n.eezy-sc-copy {\n  cursor: pointer;\n  color: #2563eb;\n  font-weight: 700;\n}\n\n.eezy-sc-foot {\n  background: #eef5fc;\n  border-top: 1px solid #dbe7f3;\n  padding: 7px 12px;\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  text-align: center;\n  font-size: 11px;\n  color: #334155;\n}\n\n.eezy-sc-foot strong {\n  display: block;\n  font-size: 13px;\n  color: #0f172a;\n}\n\n.eezy-sc-foot .ok { color: #059669; font-weight: 900; }\n.eezy-sc-foot .no { color: #94a3b8; font-weight: 900; }\n\n/* 3. Floating Suite Modal (LQI Ring, Keyword T/B/D Table, Delivery Timelines, Profit, Reviews) */\n#eezy-modal-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483645;\n  background: rgba(15, 23, 42, 0.45);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 20px;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n}\n\n#eezy-modal {\n  width: min(980px, 96vw);\n  max-height: 90vh;\n  background: #ffffff;\n  border-radius: 14px;\n  border: 1px solid #d7e2ed;\n  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.32);\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  color: #0f172a;\n}\n\n.eezy-m-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 12px 18px;\n  border-bottom: 1px solid #e2e8f0;\n  background: #ffffff;\n}\n\n/* Product Thumbnail & Title Banner inside strip & modal */\n.eezy-prod-banner {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  padding: 9px 14px;\n  border-bottom: 1px solid #eef2f6;\n  background: #ffffff;\n}\n\n.eezy-prod-thumb,\n.eezy-m-thumb,\n.eezy-snap-thumb {\n  border-radius: 7px;\n  border: 1px solid #e2e8f0;\n  background: #ffffff;\n  object-fit: contain;\n  flex-shrink: 0;\n}\n\n.eezy-prod-thumb { width: 42px; height: 42px; padding: 2px; }\n.eezy-m-thumb { width: 40px; height: 40px; padding: 2px; }\n.eezy-snap-thumb { width: 48px; height: 48px; padding: 2px; }\n\n.eezy-prod-info {\n  min-width: 0;\n  display: grid;\n  gap: 2px;\n}\n\n.eezy-prod-info strong {\n  font-size: 13px;\n  color: #0f172a;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.eezy-prod-info span {\n  font-size: 11.5px;\n  color: #64748b;\n}\n\n.eezy-m-prod-title {\n  font-size: 12px;\n  font-weight: 600;\n  color: #334155;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  max-width: 580px;\n}\n\n.eezy-snap-head {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  padding-bottom: 8px;\n  border-bottom: 1px solid #e2e8f0;\n}\n\n.eezy-hist-box {\n  border: 1px solid #e2e8f0;\n  border-radius: 10px;\n  padding: 12px 14px;\n  background: #f8fafc;\n  display: grid;\n  gap: 6px;\n}\n\n.eezy-hist-row {\n  display: grid;\n  grid-template-columns: 30px minmax(0, 1fr) 38px;\n  align-items: center;\n  gap: 8px;\n  font-size: 12px;\n  color: #334155;\n}\n\n.eezy-hist-track {\n  height: 8px;\n  border-radius: 999px;\n  background: #e2e8f0;\n  overflow: hidden;\n}\n\n.eezy-hist-fill {\n  height: 100%;\n  border-radius: 999px;\n  background: #f59e0b;\n}\n\n.eezy-topic-row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 9px;\n}\n\n.eezy-topic-pill {\n  padding: 2px 9px;\n  border-radius: 999px;\n  font-size: 11px;\n  font-weight: 700;\n  background: #e2e8f0;\n  color: #334155;\n}\n\n.eezy-topic-pill.pos { background: #dcfce7; color: #166534; }\n.eezy-topic-pill.neg { background: #fee2e2; color: #991b1b; }\n.eezy-topic-pill.mix { background: #fef3c7; color: #92400e; }\n\n.eezy-m-head-left {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n\n.eezy-m-head h2 {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 800;\n  color: #0f172a;\n}\n\n.eezy-m-tabs {\n  display: flex;\n  gap: 2px;\n  padding: 0 18px;\n  border-bottom: 1px solid #e2e8f0;\n  background: #f8fafc;\n  overflow-x: auto;\n}\n\n.eezy-m-tab {\n  padding: 10px 13px;\n  border: 0;\n  border-bottom: 2.5px solid transparent;\n  background: transparent;\n  font-size: 12.5px;\n  font-weight: 700;\n  color: #475569;\n  cursor: pointer;\n  white-space: nowrap;\n}\n\n.eezy-m-tab.active {\n  color: #2563eb;\n  border-bottom-color: #2563eb;\n  background: #ffffff;\n}\n\n.eezy-m-body {\n  padding: 16px 18px;\n  overflow-y: auto;\n  flex: 1;\n  display: grid;\n  gap: 14px;\n  align-content: start;\n}\n\n.eezy-m-close {\n  width: 30px;\n  height: 30px;\n  border-radius: 7px;\n  border: 1px solid #cbd5e1;\n  background: #fff;\n  color: #334155;\n  font-size: 15px;\n  cursor: pointer;\n}\n\n.eezy-m-close:hover { background: #f1f5f9; }\n\n/* LQI Ring Breakdown (Screenshot 4) */\n.eezy-lqi-layout {\n  display: grid;\n  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);\n  gap: 16px;\n}\n\n.eezy-lqi-hero {\n  display: flex;\n  align-items: center;\n  gap: 16px;\n  padding: 14px;\n  border-radius: 12px;\n  background: #f0fdf4;\n  border: 1px solid #bbf7d0;\n}\n\n.eezy-ring {\n  width: 68px;\n  height: 68px;\n  border-radius: 50%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-shrink: 0;\n}\n\n.eezy-ring-inner {\n  width: 52px;\n  height: 52px;\n  border-radius: 50%;\n  background: #ffffff;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  font-size: 17px;\n  font-weight: 900;\n  color: #0f172a;\n}\n\n.eezy-lqi-list {\n  display: grid;\n  gap: 7px;\n}\n\n.eezy-lqi-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 8px 11px;\n  border-radius: 8px;\n  border: 1px solid #eef2f6;\n  background: #f8fafc;\n  font-size: 12.5px;\n}\n\n/* Keyword Table (Screenshot 5) */\n.eezy-kw-toolbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n\n.eezy-kw-table-wrap {\n  border: 1px solid #e2e8f0;\n  border-radius: 10px;\n  overflow-x: auto;\n}\n\n.eezy-kw-table {\n  width: 100%;\n  border-collapse: collapse;\n  font-size: 12.5px;\n}\n\n.eezy-kw-table th {\n  background: #f8fafc;\n  color: #475569;\n  font-size: 11px;\n  font-weight: 700;\n  text-transform: uppercase;\n  padding: 10px 12px;\n  text-align: left;\n  border-bottom: 1px solid #e2e8f0;\n  white-space: nowrap;\n}\n\n.eezy-kw-table td {\n  padding: 9px 12px;\n  border-bottom: 1px solid #f1f5f9;\n}\n\n.eezy-kw-table tr:hover td { background: #f8fbff; }\n\n.eezy-rel-pill {\n  padding: 2px 9px;\n  border-radius: 999px;\n  font-size: 11px;\n  font-weight: 700;\n  background: #ecfdf5;\n  color: #047857;\n  border: 1px solid #a7f3d0;\n}\n\n.eezy-rel-pill.med {\n  background: #eff6ff;\n  color: #1d4ed8;\n  border-color: #bfdbfe;\n}\n\n.eezy-avail-pill {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  border-radius: 5px;\n  background: #dbeafe;\n  color: #1d4ed8;\n  font-size: 11px;\n  font-weight: 800;\n  margin-right: 4px;\n}\n\n.eezy-avail-pill.b { background: #e0e7ff; color: #4338ca; }\n.eezy-avail-pill.d { background: #dcfce7; color: #166534; }\n\n/* Delivery Timelines Table & Detail (Screenshot 2) */\n.eezy-deliv-kpis {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.eezy-dkpi {\n  padding: 11px 13px;\n  border-radius: 10px;\n  border: 1px solid #e2e8f0;\n  background: #f8fafc;\n}\n\n.eezy-dkpi small {\n  display: block;\n  font-size: 10px;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: #64748b;\n  margin-bottom: 3px;\n}\n\n.eezy-dkpi strong {\n  font-size: 15px;\n  color: #0f172a;\n}\n\n.eezy-city-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));\n  gap: 10px;\n}\n\n.eezy-city-card {\n  padding: 11px 12px;\n  border-radius: 10px;\n  border: 1px solid #e2e8f0;\n  background: #ffffff;\n  display: grid;\n  gap: 4px;\n  font-size: 12px;\n}\n\n.eezy-city-card.is-live {\n  border-color: #16a34a;\n  background: #f0fdf4;\n}\n\n/* Profit Calculator */\n.eezy-prof-grid {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 16px;\n}\n\n.eezy-form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.eezy-fld label {\n  display: block;\n  font-size: 11px;\n  font-weight: 700;\n  color: #475569;\n  margin-bottom: 4px;\n}\n\n.eezy-fld input,\n.eezy-fld select {\n  width: 100%;\n  box-sizing: border-box;\n  padding: 7px 10px;\n  border: 1px solid #cbd5e1;\n  border-radius: 7px;\n  font-size: 13px;\n  background: #fff;\n}\n\n.eezy-m-foot {\n  padding: 11px 18px;\n  border-top: 1px solid #e2e8f0;\n  background: #f8fafc;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n\n/* Floating launcher pill (minimized) */\n#eezy-fab {\n  position: fixed;\n  right: 18px;\n  bottom: 18px;\n  z-index: 2147483640;\n  display: inline-flex;\n  align-items: center;\n  gap: 9px;\n  padding: 10px 15px;\n  border-radius: 999px;\n  color: #ffffff;\n  border: 2px solid transparent;\n  background:\n    linear-gradient(#0b1c2c, #0b1c2c) padding-box,\n    conic-gradient(from var(--eezy-angle), #2563eb 0deg, #38bdf8 110deg, #0b1c2c 200deg, #10b981 290deg, #2563eb 360deg) border-box;\n  animation: eezyBorderSpin 5s linear infinite;\n  box-shadow: 0 12px 30px rgba(11, 28, 44, 0.36);\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  font-size: 12.5px;\n  font-weight: 700;\n  cursor: pointer;\n  transition: transform 0.18s ease, box-shadow 0.2s ease;\n}\n\n#eezy-fab:hover {\n  transform: translateY(-2px) scale(1.02);\n  box-shadow: 0 16px 36px rgba(37, 99, 235, 0.38);\n  animation-duration: 2.4s;\n}\n\n@media (max-width: 900px) {\n  .eezy-strip-grid { grid-template-columns: repeat(3, 1fr); }\n  .eezy-lqi-layout, .eezy-prof-grid { grid-template-columns: 1fr; }\n  .eezy-deliv-kpis { grid-template-columns: repeat(2, 1fr); }\n  .eezy-details-drawer { grid-template-columns: repeat(2, 1fr); }\n}\n\n\n#eezy-login-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483647;\n  background: rgba(11, 28, 44, 0.56);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 16px;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n}\n#eezy-login-card {\n  width: 100%;\n  max-width: 390px;\n  background: #ffffff;\n  border-radius: 14px;\n  overflow: hidden;\n  box-shadow: 0 24px 60px rgba(11, 28, 44, 0.35);\n  border: 1px solid #d7e2ed;\n  color: #0b1c2c;\n}\n#eezy-login-card .ezl-head {\n  background: linear-gradient(135deg, #0b1c2c, #163d61);\n  color: #ffffff;\n  padding: 16px 18px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n}\n#eezy-login-card .ezl-brand {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n#eezy-login-card .ezl-logo-pill {\n  background: #ffffff;\n  border-radius: 8px;\n  padding: 4px 8px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n#eezy-login-card .ezl-logo-pill img {\n  height: 22px;\n  width: auto;\n  display: block;\n}\n#eezy-login-card .ezl-brand strong {\n  display: block;\n  font-size: 15px;\n  line-height: 1.2;\n}\n#eezy-login-card .ezl-brand small {\n  display: block;\n  font-size: 11px;\n  color: #cbd5e1;\n}\n#eezy-login-card .ezl-close {\n  background: rgba(255, 255, 255, 0.14);\n  border: 0;\n  color: #ffffff;\n  width: 28px;\n  height: 28px;\n  border-radius: 7px;\n  font-size: 18px;\n  line-height: 1;\n  cursor: pointer;\n}\n#eezy-login-card .ezl-close:hover {\n  background: rgba(255, 255, 255, 0.24);\n}\n#eezy-login-card .ezl-body {\n  padding: 18px;\n  display: grid;\n  gap: 11px;\n}\n#eezy-login-card label {\n  display: block;\n  font-size: 12px;\n  font-weight: 700;\n  color: #334155;\n  margin-bottom: 4px;\n}\n#eezy-login-card input {\n  width: 100%;\n  box-sizing: border-box;\n  padding: 9px 11px;\n  border: 1px solid #cbd5e1;\n  border-radius: 8px;\n  font-size: 13px;\n  color: #0b1c2c;\n  background: #ffffff;\n}\n#eezy-login-card input:focus {\n  outline: none;\n  border-color: #1f6fa8;\n  box-shadow: 0 0 0 3px rgba(31, 111, 168, 0.16);\n}\n#eezy-login-card .ezl-submit {\n  width: 100%;\n  padding: 10px 14px;\n  border: 0;\n  border-radius: 9px;\n  background: #1f6fa8;\n  color: #ffffff;\n  font-weight: 700;\n  font-size: 13px;\n  cursor: pointer;\n  margin-top: 2px;\n}\n#eezy-login-card .ezl-submit:hover:not(:disabled) {\n  background: #175987;\n}\n#eezy-login-card .ezl-submit:disabled {\n  opacity: 0.7;\n  cursor: wait;\n}\n#eezy-login-card .ezl-msg {\n  font-size: 12px;\n  padding: 8px 10px;\n  border-radius: 8px;\n  display: none;\n}\n#eezy-login-card .ezl-msg.err {\n  display: block;\n  background: #fef2f2;\n  color: #991b1b;\n  border: 1px solid #fecaca;\n}\n#eezy-login-card .ezl-msg.ok {\n  display: block;\n  background: #ecfdf5;\n  color: #065f46;\n  border: 1px solid #a7f3d0;\n}\n#eezy-login-card .ezl-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  font-size: 11px;\n  color: #64748b;\n  padding-top: 6px;\n  border-top: 1px solid #e2e8f0;\n}\n#eezy-login-card .ezl-foot a {\n  color: #1f6fa8;\n  font-weight: 700;\n  text-decoration: none;\n}\n#eezy-login-card .ezl-logout {\n  width: 100%;\n  padding: 8px 12px;\n  border: 1px solid #fecaca;\n  background: #fef2f2;\n  color: #b91c1c;\n  border-radius: 8px;\n  font-weight: 700;\n  font-size: 12.5px;\n  cursor: pointer;\n}\n";
+  const FULL_CSS = "/* ==========================================================================\n   EEZYLIFE AMAZON.IN SELLER SUITE v2.0 — SellerApp-Inspired Clean Light UI\n   ========================================================================== */\n\n/* Animated Eezylife Brand Gradient Border (GPU-smooth via @property) */\n@property --eezy-angle {\n  syntax: '<angle>';\n  initial-value: 0deg;\n  inherits: false;\n}\n\n@keyframes eezyBorderSpin {\n  to { --eezy-angle: 360deg; }\n}\n\n/* 1. Inline Product Top Intelligence Strip (Thicker 3px animated border + hover glow) */\n#eezy-top-strip {\n  margin: 10px 0 14px;\n  border: 3px solid transparent;\n  border-radius: 14px;\n  background:\n    linear-gradient(#ffffff, #ffffff) padding-box,\n    conic-gradient(from var(--eezy-angle), #0b1c2c 0deg, #1f6fa8 75deg, #38bdf8 135deg, #10b981 215deg, #2563eb 295deg, #0b1c2c 360deg) border-box;\n  box-shadow: 0 6px 22px rgba(31, 111, 168, 0.16);\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  color: #0f172a;\n  overflow: visible;\n  position: relative;\n  z-index: 40;\n  animation: eezyBorderSpin 6s linear infinite;\n  transition: transform 0.2s ease, box-shadow 0.22s ease;\n}\n\n#eezy-top-strip:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 14px 36px rgba(31, 111, 168, 0.28), 0 0 22px rgba(56, 189, 248, 0.24);\n  animation-duration: 2.8s;\n}\n\n.eezy-strip-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  padding: 9px 14px;\n  border-bottom: 1px solid #eef2f6;\n  background: #f8fafc;\n  border-radius: 12px 12px 0 0;\n}\n\n.eezy-strip-brand {\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  font-size: 12px;\n  font-weight: 700;\n}\n\n.eezy-mark {\n  width: 22px;\n  height: 22px;\n  border-radius: 6px;\n  background: linear-gradient(135deg, #0b1c2c, #2563eb);\n  color: #fff;\n  font-size: 11.5px;\n  font-weight: 900;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n\n.eezy-logo-img {\n  height: 26px;\n  width: auto;\n  display: block;\n  object-fit: contain;\n}\n\n.eezy-logo-sm {\n  height: 18px;\n  width: auto;\n  display: block;\n  object-fit: contain;\n}\n\n.eezy-logo-fab {\n  height: 18px;\n  width: auto;\n  display: block;\n  object-fit: contain;\n}\n\n.eezy-logo-pill {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  background: #ffffff;\n  padding: 3px 7px;\n  border-radius: 999px;\n  line-height: 1;\n}\n\n.eezy-powered {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 11px;\n  font-weight: 600;\n  color: #64748b;\n  padding-right: 10px;\n  border-right: 1px solid #cbd5e1;\n}\n\n.eezy-asin-tag {\n  padding: 3px 9px;\n  border-radius: 6px;\n  border: 1px solid #cbd5e1;\n  background: #ffffff;\n  font-size: 11.5px;\n  font-weight: 700;\n  color: #334155;\n  cursor: pointer;\n}\n\n.eezy-asin-tag:hover { border-color: #2563eb; color: #2563eb; }\n\n.eezy-live-tag {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 10.5px;\n  font-weight: 700;\n  color: #047857;\n  background: #ecfdf5;\n  border: 1px solid #a7f3d0;\n  padding: 2px 8px;\n  border-radius: 999px;\n}\n\n.eezy-strip-actions {\n  display: flex;\n  gap: 7px;\n  flex-wrap: wrap;\n}\n\n.eezy-sbtn {\n  padding: 6px 11px;\n  border-radius: 7px;\n  border: 1px solid #cbd5e1;\n  background: #ffffff;\n  color: #0f172a;\n  font-size: 11.5px;\n  font-weight: 700;\n  cursor: pointer;\n  text-decoration: none;\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n}\n\n.eezy-sbtn:hover { background: #f1f5f9; border-color: #94a3b8; }\n\n.eezy-sbtn.primary {\n  background: #2563eb;\n  border-color: #2563eb;\n  color: #ffffff;\n}\n\n.eezy-sbtn.primary:hover { background: #1d4ed8; }\n\n.eezy-strip-grid {\n  display: grid;\n  grid-template-columns: repeat(6, minmax(0, 1fr));\n}\n\n.eezy-kpi-cell {\n  padding: 12px 14px;\n  border-right: 1px solid #eef2f6;\n  display: grid;\n  gap: 3px;\n  align-content: start;\n  cursor: default;\n  transition: background 0.16s ease, box-shadow 0.16s ease;\n}\n\n.eezy-kpi-cell:last-child { border-right: 0; }\n\n.eezy-kpi-cell:hover {\n  background: #f6faff;\n  box-shadow: inset 0 2.5px 0 #1f6fa8;\n}\n\n.eezy-kpi-cell.is-click { cursor: pointer; }\n.eezy-kpi-cell.is-click:hover {\n  background: #eef6ff;\n  box-shadow: inset 0 2.5px 0 #2563eb;\n}\n\n.eezy-kpi-lbl {\n  font-size: 10px;\n  font-weight: 700;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  color: #64748b;\n}\n\n.eezy-kpi-val {\n  font-size: 18px;\n  font-weight: 800;\n  color: #0f172a;\n  letter-spacing: -0.02em;\n  line-height: 1.2;\n}\n\n.eezy-kpi-sub {\n  font-size: 11.5px;\n  color: #475569;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.eezy-kpi-link {\n  font-size: 11px;\n  font-weight: 700;\n  color: #2563eb;\n  cursor: pointer;\n}\n\n.eezy-lqi-pill {\n  display: inline-block;\n  width: fit-content;\n  padding: 1px 8px;\n  border-radius: 999px;\n  font-size: 10.5px;\n  font-weight: 700;\n}\n\n.eezy-lqi-pill.high { background: #dcfce7; color: #166534; }\n.eezy-lqi-pill.med { background: #fef3c7; color: #92400e; }\n.eezy-lqi-pill.low { background: #fee2e2; color: #991b1b; }\n\n.eezy-strip-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 7px 14px;\n  border-top: 1px solid #eef2f6;\n  background: #fafcfe;\n  font-size: 11.5px;\n  color: #475569;\n  gap: 10px;\n  flex-wrap: wrap;\n  border-radius: 0 0 12px 12px;\n}\n\n/* Info Icon & Fractional Amazon-Style Stars Popover */\n.eezy-kpi-lbl {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n}\n\n.eezy-info-dot,\n.eezy-info-btn {\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  font-size: 9.5px;\n  font-weight: 800;\n  font-style: italic;\n  font-family: Georgia, serif;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  text-transform: none;\n  letter-spacing: 0;\n  flex-shrink: 0;\n  padding: 0;\n  line-height: 1;\n}\n\n.eezy-info-dot {\n  border: 1px solid #cbd5e1;\n  background: #f8fafc;\n  color: #64748b;\n  cursor: help;\n}\n\n.eezy-info-btn {\n  border: 1px solid #93c5fd;\n  background: #eff6ff;\n  color: #1d4ed8;\n  cursor: pointer;\n}\n\n.eezy-info-btn:hover,\n.eezy-info-btn.active {\n  background: #2563eb;\n  border-color: #2563eb;\n  color: #ffffff;\n}\n\n.eezy-rating-cell {\n  position: relative;\n}\n\n.eezy-rating-inline {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  flex-wrap: wrap;\n}\n\n.eezy-stars {\n  display: inline-flex;\n  align-items: center;\n  gap: 1px;\n  line-height: 1;\n}\n\n.eezy-star-svg {\n  display: block;\n}\n\n.eezy-rating-pop {\n  position: absolute;\n  top: calc(100% + 6px);\n  left: 0;\n  width: 280px;\n  max-width: 86vw;\n  background: #f4f6f8;\n  border: 1px solid #cbd5e1;\n  border-radius: 12px;\n  padding: 12px;\n  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.22);\n  z-index: 2147483642;\n  display: grid;\n  gap: 9px;\n}\n\n.eezy-rpop-top {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n\n.eezy-rpop-stars {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 14px;\n  color: #0f172a;\n}\n\n.eezy-rpop-stars span {\n  font-size: 12.5px;\n  color: #475569;\n  font-weight: 600;\n}\n\n.eezy-rpop-x {\n  width: 22px;\n  height: 22px;\n  border-radius: 6px;\n  border: 1px solid #cbd5e1;\n  background: #ffffff;\n  color: #334155;\n  font-size: 14px;\n  line-height: 1;\n  cursor: pointer;\n}\n\n.eezy-rpop-mean {\n  background: #ffffff;\n  border: 1px solid #e2e8f0;\n  border-radius: 8px;\n  padding: 9px 10px;\n  display: grid;\n  gap: 5px;\n}\n\n.eezy-rpop-mean p {\n  margin: 0;\n  font-size: 11.5px;\n  line-height: 1.45;\n  color: #475569;\n}\n\n.eezy-rpop-hist {\n  background: #ffffff;\n  border: 1px solid #e2e8f0;\n  border-radius: 8px;\n  padding: 8px 10px;\n  display: grid;\n  gap: 4px;\n}\n\n.eezy-rpop-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  font-size: 11px;\n  color: #64748b;\n}\n\n.eezy-details-drawer {\n  padding: 12px 14px;\n  border-top: 1px solid #eef2f6;\n  background: #f8fafc;\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 10px;\n  font-size: 12px;\n}\n\n/* 2. Inline White Card on Search Results (Always-visible 3px animated border + hover backdrop glow) */\n.eezy-serp-card {\n  display: block;\n  box-sizing: border-box;\n  width: calc(100% - 16px);\n  max-width: 100%;\n  min-width: 0;\n  margin: 10px 8px 8px;\n  border: 3px solid transparent;\n  border-radius: 12px;\n  background:\n    linear-gradient(#ffffff, #ffffff) padding-box,\n    conic-gradient(from var(--eezy-angle), #0b1c2c 0deg, #1f6fa8 80deg, #38bdf8 145deg, #10b981 225deg, #2563eb 300deg, #0b1c2c 360deg) border-box;\n  overflow: hidden;\n  clear: both;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  color: #0f172a;\n  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);\n  animation: eezyBorderSpin 7s linear infinite;\n  transition: transform 0.2s ease, box-shadow 0.22s ease;\n}\n\n.eezy-serp-card:hover {\n  transform: translateY(-3px);\n  animation-duration: 2.6s;\n  box-shadow: 0 14px 30px rgba(31, 111, 168, 0.28), 0 0 18px rgba(56, 189, 248, 0.24);\n}\n\n@media (prefers-reduced-motion: reduce) {\n  #eezy-top-strip,\n  .eezy-serp-card,\n  #eezy-fab {\n    animation: none !important;\n  }\n}\n\n/* Keep rightmost popover from clipping off the right edge of the strip */\n.eezy-strip-grid .eezy-kpi-cell:nth-child(n+5) .eezy-rating-pop {\n  left: auto;\n  right: 0;\n}\n\n/* India State Tile-Grid Map & Sales Tracker */\n.eezy-map-toolbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n\n.eezy-view-switch {\n  display: inline-flex;\n  border: 1px solid #cbd5e1;\n  border-radius: 8px;\n  overflow: hidden;\n  background: #f8fafc;\n}\n\n.eezy-vbtn {\n  padding: 6px 13px;\n  border: 0;\n  background: transparent;\n  font-size: 12px;\n  font-weight: 700;\n  color: #475569;\n  cursor: pointer;\n}\n\n.eezy-vbtn.active {\n  background: #1f6fa8;\n  color: #ffffff;\n}\n\n.eezy-india-wrap {\n  display: grid;\n  grid-template-columns: 165px minmax(0, 1fr) 235px;\n  gap: 14px;\n  align-items: start;\n}\n\n.eezy-map-legend {\n  border: 1px solid #e2e8f0;\n  border-radius: 10px;\n  padding: 12px;\n  background: #f8fafc;\n  display: grid;\n  gap: 7px;\n  font-size: 11.5px;\n  color: #334155;\n}\n\n.eezy-map-legend strong {\n  font-size: 11px;\n  text-transform: uppercase;\n  letter-spacing: 0.04em;\n  color: #0f172a;\n}\n\n.eezy-map-legend span {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n}\n\n.eezy-map-legend i {\n  width: 11px;\n  height: 11px;\n  border-radius: 3px;\n  flex-shrink: 0;\n}\n\n.eezy-india-grid {\n  display: grid;\n  grid-template-columns: repeat(8, minmax(38px, 1fr));\n  grid-auto-rows: 42px;\n  gap: 5px;\n  padding: 14px;\n  border: 1px solid #e2e8f0;\n  border-radius: 12px;\n  background: linear-gradient(180deg, #f8fbff 0%, #f1f5f9 100%);\n  overflow-x: auto;\n}\n\n.eezy-st-tile {\n  position: relative;\n  border-radius: 7px;\n  border: 1.5px solid #cbd5e1;\n  background: #e2e8f0;\n  color: #0f172a;\n  font-size: 11px;\n  font-weight: 800;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  padding: 2px;\n  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;\n}\n\n.eezy-st-tile:hover {\n  transform: translateY(-2px);\n  border-color: #0b1c2c;\n  box-shadow: 0 6px 14px rgba(11, 28, 44, 0.18);\n  z-index: 2;\n}\n\n.eezy-st-tile.is-selected {\n  border: 2.5px solid #0b1c2c;\n  box-shadow: 0 0 0 3px rgba(31, 111, 168, 0.25);\n  z-index: 3;\n}\n\n.eezy-st-tile.is-fast { background: #16a34a; border-color: #15803d; color: #ffffff; }\n.eezy-st-tile.is-mod { background: #d97706; border-color: #b45309; color: #ffffff; }\n.eezy-st-tile.is-slow { background: #ea580c; border-color: #c2410c; color: #ffffff; }\n.eezy-st-tile.is-risk { background: #dc2626; border-color: #b91c1c; color: #ffffff; }\n\n.eezy-st-live {\n  font-size: 7.5px;\n  font-weight: 900;\n  letter-spacing: 0.04em;\n  background: rgba(255, 255, 255, 0.28);\n  padding: 0 4px;\n  border-radius: 3px;\n  margin-top: 1px;\n}\n\n.eezy-st-sold {\n  position: absolute;\n  top: -5px;\n  right: -5px;\n  min-width: 16px;\n  height: 16px;\n  padding: 0 4px;\n  border-radius: 999px;\n  background: #1f6fa8;\n  color: #ffffff;\n  font-size: 9px;\n  font-weight: 800;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  border: 1.5px solid #ffffff;\n}\n\n.eezy-st-detail {\n  border: 1px solid #dbe4ee;\n  border-radius: 11px;\n  padding: 13px;\n  background: #ffffff;\n  display: grid;\n  gap: 6px;\n}\n\n.eezy-st-detail-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  padding-bottom: 6px;\n  border-bottom: 1px solid #eef2f6;\n  font-size: 13.5px;\n  color: #0f172a;\n}\n\n.eezy-st-sales-box {\n  margin-top: 6px;\n  padding-top: 9px;\n  border-top: 1px solid #eef2f6;\n  display: grid;\n  gap: 6px;\n}\n\n.eezy-st-sales-box label {\n  font-size: 11px;\n  font-weight: 700;\n  color: #334155;\n}\n\n.eezy-st-sales-box input {\n  width: 100%;\n  min-width: 0;\n  padding: 6px 9px;\n  border: 1px solid #cbd5e1;\n  border-radius: 7px;\n  font-size: 12.5px;\n}\n\n.eezy-st-sales-box small {\n  font-size: 10.5px;\n  color: #64748b;\n  line-height: 1.4;\n}\n\n@media (max-width: 900px) {\n  .eezy-india-wrap {\n    grid-template-columns: 1fr;\n  }\n}\n\n.eezy-sc-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex-wrap: wrap;\n  padding: 7px 12px;\n  background: #f8fafc;\n  border-bottom: 1px solid #e6edf5;\n}\n\n.eezy-sc-asin {\n  font-size: 11.5px;\n  color: #475569;\n  white-space: nowrap;\n}\n\n.eezy-sc-asin strong {\n  color: #0f172a;\n}\n\n.eezy-sc-top {\n  padding: 9px 12px;\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));\n  gap: 5px 14px;\n}\n\n.eezy-fba-tag {\n  padding: 2px 8px;\n  border-radius: 5px;\n  font-size: 10.5px;\n  font-weight: 800;\n  background: #059669;\n  color: #ffffff;\n  white-space: nowrap;\n  flex-shrink: 0;\n}\n\n.eezy-fba-tag.is-fbm { background: #1f6fa8; }\n\n.eezy-sc-row {\n  display: flex;\n  align-items: baseline;\n  gap: 6px;\n  font-size: 11.5px;\n  color: #64748b;\n  min-width: 0;\n}\n\n.eezy-sc-row strong {\n  color: #0f172a;\n  overflow-wrap: anywhere;\n}\n\n.eezy-sc-copy {\n  cursor: pointer;\n  color: #2563eb;\n  font-weight: 700;\n}\n\n.eezy-sc-foot {\n  background: #eef5fc;\n  border-top: 1px solid #dbe7f3;\n  padding: 7px 12px;\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  text-align: center;\n  font-size: 11px;\n  color: #334155;\n}\n\n.eezy-sc-foot strong {\n  display: block;\n  font-size: 13px;\n  color: #0f172a;\n}\n\n.eezy-sc-foot .ok { color: #059669; font-weight: 900; }\n.eezy-sc-foot .no { color: #94a3b8; font-weight: 900; }\n\n/* 3. Floating Suite Modal (LQI Ring, Keyword T/B/D Table, Delivery Timelines, Profit, Reviews) */\n#eezy-modal-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483645;\n  background: rgba(15, 23, 42, 0.45);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 20px;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n}\n\n#eezy-modal {\n  width: min(980px, 96vw);\n  max-height: 90vh;\n  background: #ffffff;\n  border-radius: 14px;\n  border: 1px solid #d7e2ed;\n  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.32);\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  color: #0f172a;\n}\n\n.eezy-m-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 12px 18px;\n  border-bottom: 1px solid #e2e8f0;\n  background: #ffffff;\n}\n\n/* Product Thumbnail & Title Banner inside strip & modal */\n.eezy-prod-banner {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  padding: 9px 14px;\n  border-bottom: 1px solid #eef2f6;\n  background: #ffffff;\n}\n\n.eezy-prod-thumb,\n.eezy-m-thumb,\n.eezy-snap-thumb {\n  border-radius: 7px;\n  border: 1px solid #e2e8f0;\n  background: #ffffff;\n  object-fit: contain;\n  flex-shrink: 0;\n}\n\n.eezy-prod-thumb { width: 42px; height: 42px; padding: 2px; }\n.eezy-m-thumb { width: 40px; height: 40px; padding: 2px; }\n.eezy-snap-thumb { width: 48px; height: 48px; padding: 2px; }\n\n.eezy-prod-info {\n  min-width: 0;\n  display: grid;\n  gap: 2px;\n}\n\n.eezy-prod-info strong {\n  font-size: 13px;\n  color: #0f172a;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.eezy-prod-info span {\n  font-size: 11.5px;\n  color: #64748b;\n}\n\n.eezy-m-prod-title {\n  font-size: 12px;\n  font-weight: 600;\n  color: #334155;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  max-width: 580px;\n}\n\n.eezy-snap-head {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  padding-bottom: 8px;\n  border-bottom: 1px solid #e2e8f0;\n}\n\n.eezy-hist-box {\n  border: 1px solid #e2e8f0;\n  border-radius: 10px;\n  padding: 12px 14px;\n  background: #f8fafc;\n  display: grid;\n  gap: 6px;\n}\n\n.eezy-hist-row {\n  display: grid;\n  grid-template-columns: 30px minmax(0, 1fr) 38px;\n  align-items: center;\n  gap: 8px;\n  font-size: 12px;\n  color: #334155;\n}\n\n.eezy-hist-track {\n  height: 8px;\n  border-radius: 999px;\n  background: #e2e8f0;\n  overflow: hidden;\n}\n\n.eezy-hist-fill {\n  height: 100%;\n  border-radius: 999px;\n  background: #f59e0b;\n}\n\n.eezy-topic-row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 9px;\n}\n\n.eezy-topic-pill {\n  padding: 2px 9px;\n  border-radius: 999px;\n  font-size: 11px;\n  font-weight: 700;\n  background: #e2e8f0;\n  color: #334155;\n}\n\n.eezy-topic-pill.pos { background: #dcfce7; color: #166534; }\n.eezy-topic-pill.neg { background: #fee2e2; color: #991b1b; }\n.eezy-topic-pill.mix { background: #fef3c7; color: #92400e; }\n\n.eezy-m-head-left {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n\n.eezy-m-head h2 {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 800;\n  color: #0f172a;\n}\n\n.eezy-m-tabs {\n  display: flex;\n  gap: 2px;\n  padding: 0 18px;\n  border-bottom: 1px solid #e2e8f0;\n  background: #f8fafc;\n  overflow-x: auto;\n}\n\n.eezy-m-tab {\n  padding: 10px 13px;\n  border: 0;\n  border-bottom: 2.5px solid transparent;\n  background: transparent;\n  font-size: 12.5px;\n  font-weight: 700;\n  color: #475569;\n  cursor: pointer;\n  white-space: nowrap;\n}\n\n.eezy-m-tab.active {\n  color: #2563eb;\n  border-bottom-color: #2563eb;\n  background: #ffffff;\n}\n\n.eezy-m-body {\n  padding: 16px 18px;\n  overflow-y: auto;\n  flex: 1;\n  display: grid;\n  gap: 14px;\n  align-content: start;\n}\n\n.eezy-m-close {\n  width: 30px;\n  height: 30px;\n  border-radius: 7px;\n  border: 1px solid #cbd5e1;\n  background: #fff;\n  color: #334155;\n  font-size: 15px;\n  cursor: pointer;\n}\n\n.eezy-m-close:hover { background: #f1f5f9; }\n\n/* LQI Ring Breakdown (Screenshot 4) */\n.eezy-lqi-layout {\n  display: grid;\n  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);\n  gap: 16px;\n}\n\n.eezy-lqi-hero {\n  display: flex;\n  align-items: center;\n  gap: 16px;\n  padding: 14px;\n  border-radius: 12px;\n  background: #f0fdf4;\n  border: 1px solid #bbf7d0;\n}\n\n.eezy-ring {\n  width: 68px;\n  height: 68px;\n  border-radius: 50%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-shrink: 0;\n}\n\n.eezy-ring-inner {\n  width: 52px;\n  height: 52px;\n  border-radius: 50%;\n  background: #ffffff;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  font-size: 17px;\n  font-weight: 900;\n  color: #0f172a;\n}\n\n.eezy-lqi-list {\n  display: grid;\n  gap: 7px;\n}\n\n.eezy-lqi-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 8px 11px;\n  border-radius: 8px;\n  border: 1px solid #eef2f6;\n  background: #f8fafc;\n  font-size: 12.5px;\n}\n\n/* Keyword Table (Screenshot 5) */\n.eezy-kw-toolbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n\n.eezy-kw-table-wrap {\n  border: 1px solid #e2e8f0;\n  border-radius: 10px;\n  overflow-x: auto;\n}\n\n.eezy-kw-table {\n  width: 100%;\n  border-collapse: collapse;\n  font-size: 12.5px;\n}\n\n.eezy-kw-table th {\n  background: #f8fafc;\n  color: #475569;\n  font-size: 11px;\n  font-weight: 700;\n  text-transform: uppercase;\n  padding: 10px 12px;\n  text-align: left;\n  border-bottom: 1px solid #e2e8f0;\n  white-space: nowrap;\n}\n\n.eezy-kw-table td {\n  padding: 9px 12px;\n  border-bottom: 1px solid #f1f5f9;\n}\n\n.eezy-kw-table tr:hover td { background: #f8fbff; }\n\n.eezy-rel-pill {\n  padding: 2px 9px;\n  border-radius: 999px;\n  font-size: 11px;\n  font-weight: 700;\n  background: #ecfdf5;\n  color: #047857;\n  border: 1px solid #a7f3d0;\n}\n\n.eezy-rel-pill.med {\n  background: #eff6ff;\n  color: #1d4ed8;\n  border-color: #bfdbfe;\n}\n\n.eezy-avail-pill {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  border-radius: 5px;\n  background: #dbeafe;\n  color: #1d4ed8;\n  font-size: 11px;\n  font-weight: 800;\n  margin-right: 4px;\n}\n\n.eezy-avail-pill.b { background: #e0e7ff; color: #4338ca; }\n.eezy-avail-pill.d { background: #dcfce7; color: #166534; }\n\n/* Delivery Timelines Table & Detail (Screenshot 2) */\n.eezy-deliv-kpis {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.eezy-dkpi {\n  padding: 11px 13px;\n  border-radius: 10px;\n  border: 1px solid #e2e8f0;\n  background: #f8fafc;\n}\n\n.eezy-dkpi small {\n  display: block;\n  font-size: 10px;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: #64748b;\n  margin-bottom: 3px;\n}\n\n.eezy-dkpi strong {\n  font-size: 15px;\n  color: #0f172a;\n}\n\n.eezy-city-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));\n  gap: 10px;\n}\n\n.eezy-city-card {\n  padding: 11px 12px;\n  border-radius: 10px;\n  border: 1px solid #e2e8f0;\n  background: #ffffff;\n  display: grid;\n  gap: 4px;\n  font-size: 12px;\n}\n\n.eezy-city-card.is-live {\n  border-color: #16a34a;\n  background: #f0fdf4;\n}\n\n/* Profit Calculator */\n.eezy-prof-grid {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 16px;\n}\n\n.eezy-form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.eezy-fld label {\n  display: block;\n  font-size: 11px;\n  font-weight: 700;\n  color: #475569;\n  margin-bottom: 4px;\n}\n\n.eezy-fld input,\n.eezy-fld select {\n  width: 100%;\n  box-sizing: border-box;\n  padding: 7px 10px;\n  border: 1px solid #cbd5e1;\n  border-radius: 7px;\n  font-size: 13px;\n  background: #fff;\n}\n\n.eezy-m-foot {\n  padding: 11px 18px;\n  border-top: 1px solid #e2e8f0;\n  background: #f8fafc;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n\n/* Floating launcher pill (minimized) */\n#eezy-fab {\n  position: fixed;\n  right: 18px;\n  bottom: 18px;\n  z-index: 2147483640;\n  display: inline-flex;\n  align-items: center;\n  gap: 9px;\n  padding: 10px 15px;\n  border-radius: 999px;\n  color: #ffffff;\n  border: 3px solid transparent;\n  background:\n    linear-gradient(#0b1c2c, #0b1c2c) padding-box,\n    conic-gradient(from var(--eezy-angle), #2563eb 0deg, #38bdf8 110deg, #0b1c2c 200deg, #10b981 290deg, #2563eb 360deg) border-box;\n  animation: eezyBorderSpin 5s linear infinite;\n  box-shadow: 0 12px 30px rgba(11, 28, 44, 0.36);\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  font-size: 12.5px;\n  font-weight: 700;\n  cursor: pointer;\n  transition: transform 0.18s ease, box-shadow 0.2s ease;\n}\n\n#eezy-fab:hover {\n  transform: translateY(-2px) scale(1.02);\n  box-shadow: 0 16px 36px rgba(37, 99, 235, 0.38);\n  animation-duration: 2.4s;\n}\n\n@media (max-width: 900px) {\n  .eezy-strip-grid { grid-template-columns: repeat(3, 1fr); }\n  .eezy-lqi-layout, .eezy-prof-grid { grid-template-columns: 1fr; }\n  .eezy-deliv-kpis { grid-template-columns: repeat(2, 1fr); }\n  .eezy-details-drawer { grid-template-columns: repeat(2, 1fr); }\n}\n\n\n#eezy-login-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483647;\n  background: rgba(11, 28, 44, 0.56);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 16px;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n}\n#eezy-login-card {\n  width: 100%;\n  max-width: 390px;\n  background: #ffffff;\n  border-radius: 14px;\n  overflow: hidden;\n  box-shadow: 0 24px 60px rgba(11, 28, 44, 0.35);\n  border: 1px solid #d7e2ed;\n  color: #0b1c2c;\n}\n#eezy-login-card .ezl-head {\n  background: linear-gradient(135deg, #0b1c2c, #163d61);\n  color: #ffffff;\n  padding: 16px 18px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n}\n#eezy-login-card .ezl-brand {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n#eezy-login-card .ezl-logo-pill {\n  background: #ffffff;\n  border-radius: 8px;\n  padding: 4px 8px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n#eezy-login-card .ezl-logo-pill img {\n  height: 22px;\n  width: auto;\n  display: block;\n}\n#eezy-login-card .ezl-brand strong {\n  display: block;\n  font-size: 15px;\n  line-height: 1.2;\n}\n#eezy-login-card .ezl-brand small {\n  display: block;\n  font-size: 11px;\n  color: #cbd5e1;\n}\n#eezy-login-card .ezl-close {\n  background: rgba(255, 255, 255, 0.14);\n  border: 0;\n  color: #ffffff;\n  width: 28px;\n  height: 28px;\n  border-radius: 7px;\n  font-size: 18px;\n  line-height: 1;\n  cursor: pointer;\n}\n#eezy-login-card .ezl-close:hover {\n  background: rgba(255, 255, 255, 0.24);\n}\n#eezy-login-card .ezl-body {\n  padding: 18px;\n  display: grid;\n  gap: 11px;\n}\n#eezy-login-card label {\n  display: block;\n  font-size: 12px;\n  font-weight: 700;\n  color: #334155;\n  margin-bottom: 4px;\n}\n#eezy-login-card input {\n  width: 100%;\n  box-sizing: border-box;\n  padding: 9px 11px;\n  border: 1px solid #cbd5e1;\n  border-radius: 8px;\n  font-size: 13px;\n  color: #0b1c2c;\n  background: #ffffff;\n}\n#eezy-login-card input:focus {\n  outline: none;\n  border-color: #1f6fa8;\n  box-shadow: 0 0 0 3px rgba(31, 111, 168, 0.16);\n}\n#eezy-login-card .ezl-submit {\n  width: 100%;\n  padding: 10px 14px;\n  border: 0;\n  border-radius: 9px;\n  background: #1f6fa8;\n  color: #ffffff;\n  font-weight: 700;\n  font-size: 13px;\n  cursor: pointer;\n  margin-top: 2px;\n}\n#eezy-login-card .ezl-submit:hover:not(:disabled) {\n  background: #175987;\n}\n#eezy-login-card .ezl-submit:disabled {\n  opacity: 0.7;\n  cursor: wait;\n}\n#eezy-login-card .ezl-msg {\n  font-size: 12px;\n  padding: 8px 10px;\n  border-radius: 8px;\n  display: none;\n}\n#eezy-login-card .ezl-msg.err {\n  display: block;\n  background: #fef2f2;\n  color: #991b1b;\n  border: 1px solid #fecaca;\n}\n#eezy-login-card .ezl-msg.ok {\n  display: block;\n  background: #ecfdf5;\n  color: #065f46;\n  border: 1px solid #a7f3d0;\n}\n#eezy-login-card .ezl-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  font-size: 11px;\n  color: #64748b;\n  padding-top: 6px;\n  border-top: 1px solid #e2e8f0;\n}\n#eezy-login-card .ezl-foot a {\n  color: #1f6fa8;\n  font-weight: 700;\n  text-decoration: none;\n}\n#eezy-login-card .ezl-logout {\n  width: 100%;\n  padding: 8px 12px;\n  border: 1px solid #fecaca;\n  background: #fef2f2;\n  color: #b91c1c;\n  border-radius: 8px;\n  font-weight: 700;\n  font-size: 12.5px;\n  cursor: pointer;\n}\n";
   if (typeof GM_addStyle === 'function') {
     GM_addStyle(FULL_CSS);
   } else {
@@ -848,49 +848,131 @@
       .filter(t => t && !/Make sure this fits/i.test(t))
       .slice(0, 8);
 
+  const INDIA_STATES = [
+    { code: 'JK', name: 'Jammu & Kashmir', capital: 'Srinagar', pin: '190001', r: 1, c: 3 },
+    { code: 'HP', name: 'Himachal Pradesh', capital: 'Shimla', pin: '171001', r: 2, c: 3 },
+    { code: 'PB', name: 'Punjab', capital: 'Chandigarh', pin: '141001', r: 3, c: 2 },
+    { code: 'UK', name: 'Uttarakhand', capital: 'Dehradun', pin: '248001', r: 3, c: 4 },
+    { code: 'HR', name: 'Haryana', capital: 'Chandigarh', pin: '122001', r: 4, c: 2 },
+    { code: 'DL', name: 'Delhi NCR', capital: 'New Delhi', pin: '110001', r: 4, c: 3 },
+    { code: 'UP', name: 'Uttar Pradesh', capital: 'Lucknow', pin: '226001', r: 4, c: 4 },
+    { code: 'RJ', name: 'Rajasthan', capital: 'Jaipur', pin: '302001', r: 5, c: 1 },
+    { code: 'MP', name: 'Madhya Pradesh', capital: 'Bhopal', pin: '462001', r: 5, c: 3 },
+    { code: 'BR', name: 'Bihar', capital: 'Patna', pin: '800001', r: 5, c: 5 },
+    { code: 'SK', name: 'Sikkim', capital: 'Gangtok', pin: '737101', r: 4, c: 6 },
+    { code: 'AS', name: 'Assam', capital: 'Dispur', pin: '781001', r: 5, c: 7 },
+    { code: 'AR', name: 'Arunachal Pradesh', capital: 'Itanagar', pin: '791111', r: 4, c: 8 },
+    { code: 'GJ', name: 'Gujarat', capital: 'Gandhinagar', pin: '382010', r: 6, c: 1 },
+    { code: 'CG', name: 'Chhattisgarh', capital: 'Raipur', pin: '492001', r: 6, c: 4 },
+    { code: 'JH', name: 'Jharkhand', capital: 'Ranchi', pin: '834001', r: 6, c: 5 },
+    { code: 'WB', name: 'West Bengal', capital: 'Kolkata', pin: '700001', r: 6, c: 6 },
+    { code: 'ML', name: 'Meghalaya', capital: 'Shillong', pin: '793001', r: 6, c: 7 },
+    { code: 'NL', name: 'Nagaland', capital: 'Kohima', pin: '797001', r: 5, c: 8 },
+    { code: 'MH', name: 'Maharashtra', capital: 'Mumbai', pin: '400001', r: 7, c: 2 },
+    { code: 'OD', name: 'Odisha', capital: 'Bhubaneswar', pin: '751001', r: 7, c: 5 },
+    { code: 'TR', name: 'Tripura', capital: 'Agartala', pin: '799001', r: 7, c: 7 },
+    { code: 'MN', name: 'Manipur', capital: 'Imphal', pin: '795001', r: 6, c: 8 },
+    { code: 'GA', name: 'Goa', capital: 'Panaji', pin: '403001', r: 8, c: 2 },
+    { code: 'TS', name: 'Telangana', capital: 'Hyderabad', pin: '500001', r: 8, c: 4 },
+    { code: 'MZ', name: 'Mizoram', capital: 'Aizawl', pin: '796001', r: 7, c: 8 },
+    { code: 'KA', name: 'Karnataka', capital: 'Bengaluru', pin: '560001', r: 9, c: 3 },
+    { code: 'AP', name: 'Andhra Pradesh', capital: 'Amaravati', pin: '522001', r: 9, c: 4 },
+    { code: 'KL', name: 'Kerala', capital: 'Thiruvananthapuram', pin: '695001', r: 10, c: 3 },
+    { code: 'TN', name: 'Tamil Nadu', capital: 'Chennai', pin: '600001', r: 10, c: 4 },
+  ];
+
+  function pincodeToStateCode(pin = '') {
+    const p2 = String(pin || '').replace(/\D/g, '').slice(0, 2);
+    if (!p2 || p2.length < 2) return '';
+    const n = Number(p2);
+    if (p2 === '11') return 'DL';
+    if (n >= 12 && n <= 13) return 'HR';
+    if (n >= 14 && n <= 16) return 'PB';
+    if (p2 === '17') return 'HP';
+    if (n >= 18 && n <= 19) return 'JK';
+    if (n >= 20 && n <= 28) return 'UP';
+    if (n >= 30 && n <= 34) return 'RJ';
+    if (n >= 36 && n <= 39) return 'GJ';
+    if (n >= 40 && n <= 44) return 'MH';
+    if (n >= 45 && n <= 48) return 'MP';
+    if (p2 === '49') return 'CG';
+    if (p2 === '50') return 'TS';
+    if (n >= 51 && n <= 53) return 'AP';
+    if (n >= 56 && n <= 59) return 'KA';
+    if (n >= 60 && n <= 66) return 'TN';
+    if (n >= 67 && n <= 69) return 'KL';
+    if (n >= 70 && n <= 74) return 'WB';
+    if (n >= 75 && n <= 77) return 'OD';
+    if (p2 === '78') return 'AS';
+    if (p2 === '79') return 'ML';
+    if (n >= 80 && n <= 85) return 'BR';
+    return '';
+  }
+
   function extractImageCountAndVideo() {
     let scriptCount = 0;
     let scriptHasVideo = false;
     const scripts = document.querySelectorAll('script');
     for (const s of scripts) {
       const txt = s.textContent || '';
-      if (!txt.includes('colorImages') && !txt.includes('ImageBlockATF')) continue;
+      if (!txt.includes('colorImages') && !txt.includes('ImageBlockATF') && !txt.includes('mediaAsin')) continue;
 
-      if (/"videos"\s*:\s*\[\s*\{/.test(txt) || /'videos'\s*:\s*\[\s*\{/.test(txt) || /"videoCount"\s*:\s*[1-9]/.test(txt)) {
+      if (/['"]videos['"]\s*:\s*\[\s*\{/.test(txt) || /['"]videoCount['"]\s*:\s*[1-9]/.test(txt)) {
         scriptHasVideo = true;
       }
 
-      // Extract exact "initial": [...] image objects from ImageBlockATF / colorImages
-      const idx = txt.search(/['"]initial['"]\s*:\s*\[/);
-      if (idx >= 0) {
-        const slice = txt.slice(idx);
-        const hiMatches = slice.match(/"hiRes"\s*:\s*(?:"https?:\/\/[^"]+"|null)/g) || [];
-        const largeMatches = slice.match(/"large"\s*:\s*"https?:\/\/[^"]+"/g) || [];
-        const found = Math.max(hiMatches.length, largeMatches.length);
-        if (found > scriptCount) scriptCount = found;
+      // Parse strictly within the matching 'initial': [...] array (supports single & double quotes)
+      const initMatch = txt.match(/['"]initial['"]\s*:\s*\[/);
+      if (initMatch && initMatch.index >= 0) {
+        const start = initMatch.index + initMatch[0].length - 1;
+        let depth = 0;
+        let end = txt.length;
+        for (let i = start; i < txt.length; i++) {
+          if (txt[i] === '[') depth++;
+          else if (txt[i] === ']') {
+            depth--;
+            if (depth === 0) { end = i + 1; break; }
+          }
+        }
+        const arrSlice = txt.slice(start, end);
+        const ids = new Set();
+        const urlRx = /['"](?:hiRes|large|mainUrl)['"]\s*:\s*['"](https?:\/\/[^'"]+)['"]/g;
+        let m;
+        while ((m = urlRx.exec(arrSlice)) !== null) {
+          const u = m[1];
+          if (/transparent-pixel|grey-pixel|play-button|video|sprite/i.test(u)) continue;
+          const id = (u.match(/\/I\/([A-Za-z0-9+_-]+)\./) || [])[1] || u;
+          ids.add(id);
+        }
+        if (ids.size > scriptCount) scriptCount = ids.size;
       }
     }
 
-    // DOM fallback / visible gallery thumbnail check (excluding videos & 360 badges)
-    const thumbs = Array.from(document.querySelectorAll('#altImages li.imageThumbnail img'));
+    // Lightbox gallery (#ivThumbs) sometimes holds all 8 even when #altImages shows 6 + overlay
+    const ivThumbs = document.querySelectorAll('#ivThumbs .ivThumb, #ivThumbs div[id^="ivImage_"]');
+    const ivCount = ivThumbs.length;
+
+    // #altImages unique thumbnails (supports src OR data-src, skips video & 360 badges)
+    const thumbs = Array.from(document.querySelectorAll('#altImages li.imageThumbnail img, #altImages li.item img'));
     const uniq = new Set();
     for (const img of thumbs) {
-      if (img.closest('.videoThumbnail, .videoCount, .a-hidden')) continue;
-      const src = (img.getAttribute('src') || '').trim();
-      if (!src || /transparent-pixel|grey-pixel|play-button|video/i.test(src)) continue;
-      // Normalize Amazon image ID (e.g. 71abcXYZ._SX38_SY50_.jpg -> 71abcXYZ)
+      if (img.closest('.videoThumbnail, .videoCount, .a-360, .view360, .overlayRestOfImages, .textMoreImages')) continue;
+      const src = (img.getAttribute('data-old-hires') || img.getAttribute('data-src') || img.getAttribute('src') || '').trim();
+      if (!src || /transparent-pixel|grey-pixel|play-button|video|360/i.test(src)) continue;
       const id = (src.match(/\/I\/([A-Za-z0-9+_-]+)\./) || [])[1] || src;
       uniq.add(id);
     }
 
-    // Check "+2" overlay badge on last thumbnail if Amazon hid extra images behind it
+    // Check "+2" OR "2+" overlay badge on the last thumbnail (e.g., "2+ images" or "+2")
     let plusExtra = 0;
-    const overlayTxt = cleanNodeText(document.querySelector('#altImages .textMoreImages, #altImages .a-overlay-text'));
-    const pm = overlayTxt.match(/\+\s*(\d+)/);
-    if (pm) plusExtra = Number(pm[1]) || 0;
+    const overlayEl = document.querySelector('#altImages .textMoreImages, #altImages .a-overlay-text, #altImages .overlayRestOfImages');
+    const overlayTxt = cleanNodeText(overlayEl);
+    const pm = overlayTxt.match(/\+\s*(\d+)|(\d+)\s*\+/);
+    if (pm) plusExtra = Number(pm[1] || pm[2]) || 0;
 
+    // Note: if Amazon shows 6 thumbnails where the 6th carries "+2", real total = 6 + 2 = 8
     const domCount = uniq.size + (plusExtra > 0 ? plusExtra : 0);
-    const imageCount = Math.max(scriptCount, domCount);
+    const imageCount = Math.max(scriptCount, ivCount, domCount);
 
     const hasVideo =
       scriptHasVideo ||
@@ -1173,6 +1255,24 @@
   let customKeywords = [];
   let kwSearch = '';
   let profitState = { cogs: 350, refPct: 12, ship: 65, gstPct: 18, misc: 20, brandTag: '' };
+  let deliveryView = 'map'; // 'map' | 'table'
+  let selectedStateCode = '';
+  let stateOrdersMap = {}; // { [ASIN]: { [stateCode]: unitsSold } }
+
+  function loadStateOrders(asin) {
+    chrome.storage.local.get(['eezyStateOrders'], ({ eezyStateOrders }) => {
+      stateOrdersMap = (eezyStateOrders && typeof eezyStateOrders === 'object') ? eezyStateOrders : {};
+      if (modalOpen && activeModalTab === 'delivery') renderModal();
+    });
+  }
+
+  function saveStateOrder(asin, stateCode, units) {
+    const clean = Math.max(0, Math.round(Number(units) || 0));
+    if (!stateOrdersMap[asin]) stateOrdersMap[asin] = {};
+    if (clean > 0) stateOrdersMap[asin][stateCode] = clean;
+    else delete stateOrdersMap[asin][stateCode];
+    chrome.storage.local.set({ eezyStateOrders: stateOrdersMap });
+  }
 
   function closeModal() {
     modalOpen = false;
@@ -1183,6 +1283,10 @@
     if (!currentProduct) return;
     activeModalTab = tab;
     modalOpen = true;
+    if (tab === 'delivery') {
+      if (!selectedStateCode) selectedStateCode = pincodeToStateCode(currentProduct.pincode) || 'UP';
+      loadStateOrders(currentProduct.asin);
+    }
     renderModal();
     if (tab === 'reviews' && currentProduct.reviews.items.length === 0) {
       fetchLiveReviewsForAsin(currentProduct.asin, false);
@@ -1286,56 +1390,124 @@
                 <button type="button" class="eezy-sbtn primary" id="eezy-m-track-btn" style="justify-content:center;padding:10px;">+ Track Product in Eezylife Hub</button>
               </div>
             </div>
-          ` : activeModalTab === 'delivery' ? `
-            <div class="eezy-deliv-kpis">
-              <div class="eezy-dkpi"><small>Live ETA</small><strong style="color:#047857;">${esc(p.delivery.label)}</strong></div>
-              <div class="eezy-dkpi"><small>Current Pincode</small><strong>${esc(p.locationLabel)}</strong></div>
-              <div class="eezy-dkpi"><small>Sold By (Buy Box)</small><strong>${esc(p.soldBy)}</strong></div>
-              <div class="eezy-dkpi"><small>Availability</small><strong>${esc(p.stockText.slice(0, 22))}</strong></div>
-            </div>
+          ` : activeModalTab === 'delivery' ? (() => {
+            const liveStateCode = pincodeToStateCode(p.pincode);
+            const activeCode = selectedStateCode || liveStateCode || 'UP';
+            const activeState = INDIA_STATES.find(s => s.code === activeCode) || INDIA_STATES[0];
+            const asinOrders = stateOrdersMap[p.asin] || {};
+            const totalLoggedUnits = Object.values(asinOrders).reduce((a, b) => a + (Number(b) || 0), 0);
+            const soldStateCount = Object.values(asinOrders).filter(v => Number(v) > 0).length;
+            const liveDays = p.delivery?.days;
+            const liveTier = liveDays === null || liveDays === undefined
+              ? 'mod'
+              : liveDays <= 1 ? 'fast' : liveDays <= 7 ? 'mod' : 'slow';
+            const isOutOfStock = /currently unavailable|out of stock/i.test(p.stockText || '');
+            const activeIsLive = activeState.code === liveStateCode;
+            const activeUnits = Number(asinOrders[activeState.code]) || 0;
 
-            <div style="border:1px solid #dbe4ee;border-radius:11px;padding:14px;background:#f8fafc;display:grid;gap:8px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong>Exact Live Promise from Amazon.in</strong>
-                <button type="button" class="eezy-sbtn" id="eezy-dl-delivery">↓ Download Delivery Report</button>
+            return `
+              <div class="eezy-deliv-kpis">
+                <div class="eezy-dkpi"><small>Live ETA</small><strong style="color:#047857;">${esc(p.delivery.label)}</strong></div>
+                <div class="eezy-dkpi"><small>Active Pincode</small><strong>${esc(p.locationLabel)}</strong></div>
+                <div class="eezy-dkpi"><small>Sold By (Buy Box)</small><strong>${esc(p.soldBy)}</strong></div>
+                <div class="eezy-dkpi"><small>States Sold (Logged)</small><strong style="color:#1f6fa8;">${soldStateCount} · ${totalLoggedUnits} units</strong></div>
               </div>
-              <div style="font-size:13px;color:#1e293b;">${esc(p.deliveryRaw)}</div>
-              <div style="font-size:11.5px;color:#64748b;">
-                Note: For 100% accuracy with zero fake numbers, only your active Amazon delivery pincode (<strong>${esc(p.locationLabel)}</strong>) is shown as live scanned. Change your pincode in Amazon's top-left "Deliver to" box and refresh to check another city!
-              </div>
-            </div>
 
-            <div class="eezy-city-grid">
-              <div class="eezy-city-card is-live">
-                <div style="display:flex;justify-content:space-between;">
-                  <strong>${esc(p.locationLabel)}</strong>
-                  <span class="eezy-lqi-pill high">LIVE</span>
+              <div class="eezy-map-toolbar">
+                <div class="eezy-view-switch">
+                  <button type="button" class="eezy-vbtn${deliveryView === 'map' ? ' active' : ''}" id="eezy-dv-map">Map View</button>
+                  <button type="button" class="eezy-vbtn${deliveryView === 'table' ? ' active' : ''}" id="eezy-dv-table">Table View</button>
                 </div>
-                <div>ETA: <strong>${esc(p.delivery.label)}</strong></div>
-                <div>Price: <strong>₹${p.sellingPrice.toLocaleString('en-IN')}</strong></div>
-                <div>Seller: <strong>${esc(p.soldBy)}</strong></div>
-                <div style="font-size:10.5px;color:#64748b;">Checked: ${p.scannedAt}</div>
+                <button type="button" class="eezy-sbtn" id="eezy-dl-delivery">↓ Download Report (CSV)</button>
               </div>
-              ${[
-                { city: 'Delhi NCR', pin: '110001' },
-                { city: 'Mumbai', pin: '400001' },
-                { city: 'Bengaluru', pin: '560001' },
-                { city: 'Hyderabad', pin: '500001' },
-                { city: 'Chennai', pin: '600001' },
-                { city: 'Kolkata', pin: '700001' },
-                { city: 'Gandhinagar', pin: '382010' },
-              ].filter(c => c.pin !== p.pincode).map(c => `
-                <div class="eezy-city-card">
-                  <div style="display:flex;justify-content:space-between;">
-                    <strong>${c.city}</strong>
-                    <span class="eezy-lqi-pill med" style="background:#f1f5f9;color:#475569;">${c.pin}</span>
+
+              ${deliveryView === 'map' ? `
+                <div class="eezy-india-wrap">
+                  <div class="eezy-map-legend">
+                    <strong>ETA &amp; Sales Legend</strong>
+                    <span><i style="background:#16a34a;"></i>Fast — Same / Next day</span>
+                    <span><i style="background:#d97706;"></i>Moderate — 2 to 7 days</span>
+                    <span><i style="background:#ea580c;"></i>Slow — Over 7 days</span>
+                    <span><i style="background:#dc2626;"></i>Not deliverable</span>
+                    <span><i style="background:#e2e8f0;border:1px solid #cbd5e1;"></i>Not scanned yet</span>
+                    <span><i style="background:#1f6fa8;"></i>Blue dot = State Sold</span>
                   </div>
-                  <div style="color:#64748b;font-size:11.5px;">Not scanned yet</div>
-                  <div style="font-size:10.5px;color:#94a3b8;">Set pincode ${c.pin} in Amazon to check live</div>
+
+                  <div class="eezy-india-grid" role="grid" aria-label="India State Delivery and Sales Map">
+                    ${INDIA_STATES.map(st => {
+                      const isLive = st.code === liveStateCode;
+                      const units = Number(asinOrders[st.code]) || 0;
+                      const cls = isLive ? (isOutOfStock ? 'is-risk' : `is-${liveTier}`) : '';
+                      return `
+                        <button
+                          type="button"
+                          class="eezy-st-tile ${cls}${st.code === activeState.code ? ' is-selected' : ''}"
+                          data-st="${st.code}"
+                          style="grid-row:${st.r};grid-column:${st.c};"
+                          title="${st.name} (${st.pin})${isLive ? ' · LIVE' : ''}${units > 0 ? ` · ${units} sold` : ''}"
+                        >
+                          <span class="eezy-st-code">${st.code}</span>
+                          ${isLive ? '<span class="eezy-st-live">LIVE</span>' : ''}
+                          ${units > 0 ? `<span class="eezy-st-sold">${units}</span>` : ''}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+
+                  <div class="eezy-st-detail">
+                    <div class="eezy-st-detail-head">
+                      <strong>${esc(activeState.name)}</strong>
+                      <span class="eezy-lqi-pill ${activeIsLive ? 'high' : 'med'}">${activeIsLive ? 'LIVE' : activeState.pin}</span>
+                    </div>
+                    <div class="eezy-sc-row"><span>Capital</span><strong>${esc(activeState.capital)}</strong></div>
+                    <div class="eezy-sc-row"><span>Pincode</span><strong>${activeIsLive && p.pincode ? p.pincode : activeState.pin}</strong></div>
+                    <div class="eezy-sc-row"><span>ETA Value</span><strong>${activeIsLive ? esc(p.delivery.label) : 'Not scanned yet'}</strong></div>
+                    <div class="eezy-sc-row"><span>Availability</span><strong>${activeIsLive ? esc(p.stockText.slice(0, 26)) : 'Set pin in Amazon'}</strong></div>
+                    <div class="eezy-sc-row"><span>Price</span><strong>${activeIsLive && p.sellingPrice > 0 ? `₹${p.sellingPrice.toLocaleString('en-IN')}` : '—'}</strong></div>
+                    <div class="eezy-sc-row"><span>Seller</span><strong>${activeIsLive ? esc(p.soldBy) : '—'}</strong></div>
+                    <div class="eezy-sc-row"><span>Checked</span><strong>${activeIsLive ? p.scannedAt : '—'}</strong></div>
+
+                    <div class="eezy-st-sales-box">
+                      <label for="eezy-st-units-inp">Seller Central Units Sold (${activeState.code})</label>
+                      <div style="display:flex;gap:6px;">
+                        <input id="eezy-st-units-inp" type="number" min="0" value="${activeUnits || ''}" placeholder="e.g. 24" />
+                        <button type="button" class="eezy-sbtn primary" id="eezy-st-units-save">Save</button>
+                      </div>
+                      <small>Amazon.in hides state-wise sales publicly. Log real units from Seller Central Business Reports.</small>
+                    </div>
+                  </div>
                 </div>
-              `).join('')}
-            </div>
-          ` : activeModalTab === 'keywords' ? `
+              ` : `
+                <div class="eezy-kw-table-wrap">
+                  <table class="eezy-kw-table">
+                    <thead>
+                      <tr><th>State</th><th>Capital</th><th>Pincode</th><th>Delivery ETA</th><th>Units Sold (Logged)</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                      ${INDIA_STATES.map(st => {
+                        const isLive = st.code === liveStateCode;
+                        const units = Number(asinOrders[st.code]) || 0;
+                        return `
+                          <tr>
+                            <td><strong>${esc(st.name)}</strong></td>
+                            <td>${esc(st.capital)}</td>
+                            <td>${isLive && p.pincode ? p.pincode : st.pin}</td>
+                            <td>${isLive ? `<strong>${esc(p.delivery.label)}</strong>` : '<span style="color:#94a3b8;">Not scanned</span>'}</td>
+                            <td>${units > 0 ? `<strong style="color:#1f6fa8;">${units} sold</strong>` : '—'}</td>
+                            <td><span class="eezy-lqi-pill ${isLive ? 'high' : 'med'}">${isLive ? 'LIVE' : 'Pending'}</span></td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `}
+
+              <div style="font-size:11.5px;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:9px 12px;">
+                <strong>Exact Live Promise:</strong> ${esc(p.deliveryRaw)} · Change Amazon&apos;s top-left &ldquo;Deliver to&rdquo; pincode and refresh to scan another state live.
+              </div>
+            `;
+          })() : activeModalTab === 'keywords' ? `
             <div class="eezy-kw-toolbar">
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <button type="button" class="eezy-sbtn" id="eezy-kw-back">← Back</button>
@@ -1552,9 +1724,41 @@
     const dlDeliv = document.getElementById('eezy-dl-delivery');
     if (dlDeliv) {
       dlDeliv.onclick = () => {
-        downloadCsv(`delivery-${p.asin}.csv`, ['ASIN', 'Brand', 'Pincode/Location', 'ETA', 'Delivery Text', 'Sold By', 'Fulfillment', 'Price (INR)', 'Stock', 'Checked At'], [
-          [p.asin, p.brandName, p.locationLabel, p.delivery.label, p.deliveryRaw, p.soldBy, p.fulfillment, p.sellingPrice, p.stockText, p.scannedAt],
-        ]);
+        const liveStateCode = pincodeToStateCode(p.pincode);
+        const asinOrders = stateOrdersMap[p.asin] || {};
+        downloadCsv(`delivery-states-${p.asin}.csv`, ['ASIN', 'Brand', 'State', 'Code', 'Pincode', 'ETA', 'Sold By', 'Units Sold (Logged)', 'Status', 'Checked At'],
+          INDIA_STATES.map(st => {
+            const isLive = st.code === liveStateCode;
+            return [
+              p.asin, p.brandName, st.name, st.code, isLive && p.pincode ? p.pincode : st.pin,
+              isLive ? p.delivery.label : 'Not scanned', isLive ? p.soldBy : '', asinOrders[st.code] || 0,
+              isLive ? 'LIVE' : 'Pending', isLive ? p.scannedAt : '',
+            ];
+          })
+        );
+      };
+    }
+
+    const dvMap = document.getElementById('eezy-dv-map');
+    if (dvMap) dvMap.onclick = () => { deliveryView = 'map'; renderModal(); };
+    const dvTable = document.getElementById('eezy-dv-table');
+    if (dvTable) dvTable.onclick = () => { deliveryView = 'table'; renderModal(); };
+
+    bg.querySelectorAll('.eezy-st-tile[data-st]').forEach(tile => {
+      tile.onclick = () => {
+        selectedStateCode = tile.dataset.st;
+        renderModal();
+      };
+    });
+
+    const saveStBtn = document.getElementById('eezy-st-units-save');
+    if (saveStBtn) {
+      saveStBtn.onclick = () => {
+        const val = document.getElementById('eezy-st-units-inp')?.value;
+        const code = selectedStateCode || pincodeToStateCode(p.pincode) || 'UP';
+        saveStateOrder(p.asin, code, val);
+        setStatus(`✓ Saved state sales for ${code}.`, false);
+        renderModal();
       };
     }
 
@@ -1672,15 +1876,114 @@
     const bsrMain = p.bsrEntries[0];
     const bsrSub = p.bsrEntries[1];
     let detailsOpen = false;
-    let ratingInfoOpen = false;
+    let activeInfoKey = '';
 
     const onOutsideClick = e => {
-      if (ratingInfoOpen && !strip.querySelector('#eezy-cell-rating')?.contains(e.target)) {
-        ratingInfoOpen = false;
+      if (activeInfoKey && !strip.querySelector('.eezy-strip-grid')?.contains(e.target)) {
+        activeInfoKey = '';
         draw();
       }
     };
     document.addEventListener('mousedown', onOutsideClick);
+
+    function renderInfoPopover(key) {
+      if (activeInfoKey !== key) return '';
+      if (key === 'rating') {
+        const info = getRatingMeaning(p.rating, p.reviewCount);
+        return `
+          <div class="eezy-rating-pop" role="dialog" aria-label="Rating Breakdown">
+            <div class="eezy-rpop-top">
+              <div class="eezy-rpop-stars">
+                <strong>${p.rating || '0.0'}</strong>
+                ${renderAmazonStars(p.rating, 16)}
+                <span>(${p.reviewCount.toLocaleString('en-IN')})</span>
+              </div>
+              <button type="button" class="eezy-rpop-x" data-info-close="1" aria-label="Close">×</button>
+            </div>
+            <div class="eezy-rpop-mean">
+              <span class="eezy-lqi-pill ${info.cls}">${info.label}</span>
+              <p>${esc(info.meaning)}</p>
+            </div>
+            ${p.reviews?.histogram?.length > 0 ? `
+              <div class="eezy-rpop-hist">
+                ${p.reviews.histogram.map(h => `
+                  <div class="eezy-hist-row">
+                    <span>${h.star}★</span>
+                    <div class="eezy-hist-track"><div class="eezy-hist-fill" style="width:${h.pct}%;"></div></div>
+                    <strong>${h.pct}%</strong>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+            <div class="eezy-rpop-foot">
+              <span>Amazon scale: 1.0–5.0 ★</span>
+              <button type="button" class="eezy-kpi-link" data-info-tab="reviews" style="border:0;background:none;">See Reviews →</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const defs = {
+        bsr: {
+          title: 'BSR (Best Sellers Rank)',
+          badge: bsrMain ? `#${bsrMain.rank.toLocaleString('en-IN')}` : 'Not listed',
+          cls: bsrMain && bsrMain.rank <= 5000 ? 'high' : bsrMain ? 'med' : 'low',
+          text: 'Measures how fast this product sells compared to others in its Amazon.in category. Lower rank = higher daily sales velocity. Note: "(See Top 100)" is automatically ignored.',
+          cta: 'Check Profit Calc →',
+          tab: 'profit',
+        },
+        bought: {
+          title: 'Bought in Past Month',
+          badge: p.boughtText ? esc(p.boughtText.replace(/bought.*/i, '').trim()) : 'No Badge',
+          cls: p.boughtText ? 'high' : 'med',
+          text: 'Official demand badge published directly by Amazon.in when recent 30-day order volume passes Amazon’s display threshold (e.g., 50+, 200+, 1K+). Zero estimated/fake sales.',
+          cta: 'Track ASIN →',
+          tab: 'lqi',
+        },
+        lqi: {
+          title: 'Listing Health (LQI / 10)',
+          badge: `${lqi.score} · ${lqi.tier.label}`,
+          cls: lqi.tier.cls,
+          text: 'Real-time score out of 10 checking Title length, Images (7+), A+ Content, Bullets (5+), Ratings, Reviews, Video, Brand Store, and Brand Story.',
+          cta: 'Full Breakdown →',
+          tab: 'lqi',
+        },
+        kw: {
+          title: 'Top Weighted Keyword',
+          badge: esc(topKw),
+          cls: 'high',
+          text: 'Highest-weighted real search term appearing across the product Title (5 pts), Bullets (3 pts), and Description (1 pt). Open Keywords to copy 250-byte Seller Central search terms.',
+          cta: 'See All Keywords →',
+          tab: 'keywords',
+        },
+        sellers: {
+          title: 'Sellers & Buy Box',
+          badge: `${p.sellerCount} offer${p.sellerCount === 1 ? '' : 's'}`,
+          cls: p.sellerCount <= 2 ? 'high' : 'med',
+          text: `Shows competing seller count and the current Buy Box winner (${p.soldBy}). More sellers increase price-war risk & Buy Box rotation.`,
+          cta: 'Delivery Map →',
+          tab: 'delivery',
+        },
+      };
+      const d = defs[key];
+      if (!d) return '';
+      return `
+        <div class="eezy-rating-pop" role="dialog" aria-label="${esc(d.title)}">
+          <div class="eezy-rpop-top">
+            <strong style="font-size:12.5px;color:#0f172a;">${esc(d.title)}</strong>
+            <button type="button" class="eezy-rpop-x" data-info-close="1" aria-label="Close">×</button>
+          </div>
+          <div class="eezy-rpop-mean">
+            <span class="eezy-lqi-pill ${d.cls}">${d.badge}</span>
+            <p>${esc(d.text)}</p>
+          </div>
+          <div class="eezy-rpop-foot">
+            <span>Live Amazon.in metric</span>
+            <button type="button" class="eezy-kpi-link" data-info-tab="${d.tab}" style="border:0;background:none;">${d.cta}</button>
+          </div>
+        </div>
+      `;
+    }
 
     function draw() {
       strip.innerHTML = `
@@ -1707,75 +2010,47 @@
           </div>
         ` : ''}
         <div class="eezy-strip-grid">
-          <div class="eezy-kpi-cell">
-            <span class="eezy-kpi-lbl">BSR Rank <span class="eezy-info-dot" title="Best Sellers Rank on Amazon.in. Lower number = faster sales velocity in that category.">i</span></span>
+          <div class="eezy-kpi-cell eezy-rating-cell">
+            <span class="eezy-kpi-lbl">BSR Rank <button type="button" class="eezy-info-btn${activeInfoKey === 'bsr' ? ' active' : ''}" data-info="bsr">i</button></span>
             <strong class="eezy-kpi-val">${bsrMain ? `#${bsrMain.rank.toLocaleString('en-IN')}` : '—'}</strong>
             <span class="eezy-kpi-sub">${bsrSub ? `#${bsrSub.rank} ${esc(bsrSub.category)}` : esc(bsrMain?.category || 'Not listed')}</span>
+            ${renderInfoPopover('bsr')}
           </div>
-          <div class="eezy-kpi-cell">
-            <span class="eezy-kpi-lbl">Bought / Month <span class="eezy-info-dot" title="Official 'bought in past month' badge displayed by Amazon.in when volume is high enough.">i</span></span>
+          <div class="eezy-kpi-cell eezy-rating-cell">
+            <span class="eezy-kpi-lbl">Bought / Month <button type="button" class="eezy-info-btn${activeInfoKey === 'bought' ? ' active' : ''}" data-info="bought">i</button></span>
             <strong class="eezy-kpi-val">${p.boughtText ? esc(p.boughtText.replace(/bought.*/i, '').trim()) : '—'}</strong>
             <span class="eezy-kpi-sub">${esc(p.boughtText || 'No Amazon badge')}</span>
+            ${renderInfoPopover('bought')}
           </div>
           <div class="eezy-kpi-cell eezy-rating-cell" id="eezy-cell-rating">
             <span class="eezy-kpi-lbl">
               Current Rating
-              <button type="button" class="eezy-info-btn${ratingInfoOpen ? ' active' : ''}" id="eezy-rating-info-btn" title="View Amazon rating stars & meaning">i</button>
+              <button type="button" class="eezy-info-btn${activeInfoKey === 'rating' ? ' active' : ''}" data-info="rating" title="View Amazon rating stars & meaning">i</button>
             </span>
             <div class="eezy-rating-inline">
               <strong class="eezy-kpi-val">${p.rating || '—'}</strong>
               ${p.rating ? renderAmazonStars(p.rating, 13) : ''}
             </div>
             <span class="eezy-kpi-sub">(${p.reviewCount.toLocaleString('en-IN')} ratings)</span>
-            ${ratingInfoOpen ? (() => {
-              const info = getRatingMeaning(p.rating, p.reviewCount);
-              return `
-                <div class="eezy-rating-pop" role="dialog" aria-label="Rating Breakdown">
-                  <div class="eezy-rpop-top">
-                    <div class="eezy-rpop-stars">
-                      <strong>${p.rating || '0.0'}</strong>
-                      ${renderAmazonStars(p.rating, 16)}
-                      <span>(${p.reviewCount.toLocaleString('en-IN')})</span>
-                    </div>
-                    <button type="button" class="eezy-rpop-x" id="eezy-rpop-close" aria-label="Close">×</button>
-                  </div>
-                  <div class="eezy-rpop-mean">
-                    <span class="eezy-lqi-pill ${info.cls}">${info.label}</span>
-                    <p>${esc(info.meaning)}</p>
-                  </div>
-                  ${p.reviews?.histogram?.length > 0 ? `
-                    <div class="eezy-rpop-hist">
-                      ${p.reviews.histogram.map(h => `
-                        <div class="eezy-hist-row">
-                          <span>${h.star}★</span>
-                          <div class="eezy-hist-track"><div class="eezy-hist-fill" style="width:${h.pct}%;"></div></div>
-                          <strong>${h.pct}%</strong>
-                        </div>
-                      `).join('')}
-                    </div>
-                  ` : ''}
-                  <div class="eezy-rpop-foot">
-                    <span>Amazon scale: 1.0–5.0 ★</span>
-                    <button type="button" class="eezy-kpi-link" id="eezy-rpop-reviews" style="border:0;background:none;">See Reviews →</button>
-                  </div>
-                </div>
-              `;
-            })() : ''}
+            ${renderInfoPopover('rating')}
           </div>
-          <div class="eezy-kpi-cell is-click" id="eezy-cell-lqi">
-            <span class="eezy-kpi-lbl">Listing Health <span class="eezy-info-dot" title="Live Listing Quality Index (out of 10) from title, images, A+, bullets, video, Brand Store & Brand Story.">i</span></span>
+          <div class="eezy-kpi-cell eezy-rating-cell is-click" id="eezy-cell-lqi">
+            <span class="eezy-kpi-lbl">Listing Health <button type="button" class="eezy-info-btn${activeInfoKey === 'lqi' ? ' active' : ''}" data-info="lqi">i</button></span>
             <strong class="eezy-kpi-val">${lqi.score}</strong>
             <span class="eezy-lqi-pill ${lqi.tier.cls}">${lqi.tier.label}</span>
+            ${renderInfoPopover('lqi')}
           </div>
-          <div class="eezy-kpi-cell is-click" id="eezy-cell-kw">
-            <span class="eezy-kpi-lbl">Top Keyword <span class="eezy-info-dot" title="Highest-weighted real keyword appearing across the listing title, bullets & description.">i</span></span>
+          <div class="eezy-kpi-cell eezy-rating-cell is-click" id="eezy-cell-kw">
+            <span class="eezy-kpi-lbl">Top Keyword <button type="button" class="eezy-info-btn${activeInfoKey === 'kw' ? ' active' : ''}" data-info="kw">i</button></span>
             <strong class="eezy-kpi-val" style="font-size:15px;">${esc(topKw)}</strong>
             <span class="eezy-kpi-link">See All Keywords</span>
+            ${renderInfoPopover('kw')}
           </div>
-          <div class="eezy-kpi-cell">
-            <span class="eezy-kpi-lbl">Sellers / Sold By <span class="eezy-info-dot" title="Number of competing offers detected and the current Buy Box seller name.">i</span></span>
+          <div class="eezy-kpi-cell eezy-rating-cell">
+            <span class="eezy-kpi-lbl">Sellers / Sold By <button type="button" class="eezy-info-btn${activeInfoKey === 'sellers' ? ' active' : ''}" data-info="sellers">i</button></span>
             <strong class="eezy-kpi-val">${p.sellerCount}</strong>
             <span class="eezy-kpi-sub" title="${esc(p.soldBy)}">${esc(p.soldBy)}</span>
+            ${renderInfoPopover('sellers')}
           </div>
         </div>
         <div class="eezy-strip-foot">
@@ -1800,31 +2075,33 @@
         btn.textContent = '✓ Copied!';
         setTimeout(() => { btn.textContent = `ASIN: ${p.asin}`; }, 1200);
       };
-      const rInfoBtn = strip.querySelector('#eezy-rating-info-btn');
-      if (rInfoBtn) {
-        rInfoBtn.onclick = e => {
+      strip.querySelectorAll('.eezy-info-btn[data-info]').forEach(btn => {
+        btn.onclick = e => {
           e.stopPropagation();
-          ratingInfoOpen = !ratingInfoOpen;
+          const k = btn.dataset.info;
+          activeInfoKey = activeInfoKey === k ? '' : k;
           draw();
         };
-      }
-      const rCloseBtn = strip.querySelector('#eezy-rpop-close');
-      if (rCloseBtn) {
-        rCloseBtn.onclick = e => {
+      });
+      strip.querySelectorAll('[data-info-close]').forEach(btn => {
+        btn.onclick = e => {
           e.stopPropagation();
-          ratingInfoOpen = false;
+          activeInfoKey = '';
           draw();
         };
-      }
-      const rReviewsBtn = strip.querySelector('#eezy-rpop-reviews');
-      if (rReviewsBtn) {
-        rReviewsBtn.onclick = e => {
+      });
+      strip.querySelectorAll('[data-info-tab]').forEach(btn => {
+        btn.onclick = e => {
           e.stopPropagation();
-          ratingInfoOpen = false;
+          const t = btn.dataset.infoTab;
+          activeInfoKey = '';
           draw();
-          openModal('reviews');
+          openModal(t);
         };
-      }
+      });
+      strip.querySelectorAll('.eezy-rating-pop').forEach(pop => {
+        pop.onclick = e => e.stopPropagation();
+      });
       strip.querySelector('#eezy-s-deliv').onclick = () => openModal('delivery');
       strip.querySelector('#eezy-s-kw').onclick = () => openModal('keywords');
       strip.querySelector('#eezy-s-prof').onclick = () => openModal('profit');
