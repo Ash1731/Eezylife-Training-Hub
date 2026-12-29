@@ -6406,6 +6406,108 @@ table tbody tr:hover {
 .video-card.is-provider-onedrive:hover { border-color: #60a5fa; }
 .video-card.is-provider-gdrive:hover { border-color: #34d399; }
 
+/* ==========================================================================
+   60FPS MODAL SMOOTHNESS & UNIFIED VIDEO HOVER ANIMATIONS
+   ========================================================================== */
+
+/* Remove laggy full-screen backdrop blur that causes jank on Windows/mobile */
+.modal-backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(11, 28, 44, 0.56) !important;
+  animation: modalFadeFast 0.14s ease-out !important;
+}
+
+.mobile-drawer-backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(11, 28, 44, 0.56) !important;
+  animation: modalFadeFast 0.14s ease-out !important;
+}
+
+.modal-card {
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  animation: modalPopFast 0.16s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.mobile-drawer {
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  animation: drawerSlideIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.topbar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: #ffffff !important;
+}
+
+@keyframes modalFadeFast {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalPopFast {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@media (max-width: 640px) {
+  .modal-card {
+    animation: sheetFast 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+}
+
+@keyframes sheetFast {
+  from { opacity: 0.7; transform: translate3d(0, 26px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* Match YouTube hover animation smoothly on OneDrive & Google Drive placeholder cards */
+.video-thumb-placeholder {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;
+  will-change: transform;
+}
+
+.video-thumb-placeholder .play-circle {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+  will-change: transform;
+}
+
+.video-card:hover .video-thumb-placeholder,
+.feed-hero-card:hover .video-thumb-placeholder,
+.feed-list-row:hover .video-thumb-placeholder {
+  transform: scale(1.045);
+  filter: brightness(1.08);
+}
+
+.video-card:hover .video-thumb-placeholder .play-circle,
+.feed-hero-card:hover .video-thumb-placeholder .play-circle,
+.feed-list-row:hover .video-thumb-placeholder .play-circle {
+  transform: scale(1.12);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.38);
+}
+
+.video-card {
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.feed-list-thumb .video-thumb-placeholder .play-circle {
+  width: 40px;
+  height: 40px;
+}
+
+/* Fast, crisp hover feedback for OneDrive/GDrive/YT list thumbnails */
+.feed-list-thumb img {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.feed-list-row:hover .feed-list-thumb img {
+  transform: scale(1.05);
+}
+
 .btn-provider-youtube {
   background: #dc2626;
   border-color: #dc2626;
