@@ -13,15 +13,15 @@
   to { --eezy-angle: 360deg; }
 }
 
-/* 1. Inline Product Top Intelligence Strip (Crisp 3px Eezylife gradient border — ZERO CPU lag!) */
+/* 1. Inline Product Top Intelligence Strip (Clean Executive Slate + Navy/Blue Accent) */
 #eezy-top-strip {
   margin: 10px 0 14px;
-  border: 3px solid transparent;
+  border: 1.5px solid transparent;
   border-radius: 14px;
   background:
     linear-gradient(#ffffff, #ffffff) padding-box,
-    linear-gradient(135deg, #0b1c2c 0%, #1f6fa8 35%, #38bdf8 65%, #10b981 100%) border-box;
-  box-shadow: 0 5px 18px rgba(31, 111, 168, 0.14);
+    linear-gradient(135deg, #cbd5e1 0%, #1f6fa8 45%, #0b1c2c 100%) border-box;
+  box-shadow: 0 4px 18px rgba(11, 28, 44, 0.08);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   color: #0f172a;
   overflow: visible;
@@ -31,8 +31,8 @@
 }
 
 #eezy-top-strip:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 30px rgba(31, 111, 168, 0.26), 0 0 16px rgba(56, 189, 248, 0.22);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 28px rgba(31, 111, 168, 0.16);
 }
 
 .eezy-strip-head {
@@ -41,10 +41,10 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 9px 14px;
-  border-bottom: 1px solid #d4dfec;
-  background: linear-gradient(180deg, #eef4fa 0%, #e6eef7 100%);
-  border-radius: 11px 11px 0 0;
+  padding: 10px 15px;
+  border-bottom: 1px solid #e2e8f0;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border-radius: 12px 12px 0 0;
 }
 
 .eezy-strip-brand {
@@ -170,43 +170,35 @@
 .eezy-strip-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  background-color: #f3f6fa;
-  background-image:
-    linear-gradient(to right, rgba(11, 28, 44, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 28, 44, 0.04) 1px, transparent 1px);
-  background-size: 20px 20px;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f1f5f9;
 }
 
 .eezy-kpi-cell {
-  padding: 12px 14px;
-  border-right: 1px solid #dce6f1;
-  border-top: 2.5px solid #cbd9e8;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
   display: grid;
   gap: 3px;
   align-content: start;
   cursor: default;
   font-variant-numeric: tabular-nums;
-  transition: background 0.16s ease, box-shadow 0.16s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
-.eezy-kpi-cell:nth-child(1) { border-top-color: #0b1c2c; }
-.eezy-kpi-cell:nth-child(2) { border-top-color: #1f6fa8; }
-.eezy-kpi-cell:nth-child(3) { border-top-color: #f59e0b; }
-.eezy-kpi-cell:nth-child(4) { border-top-color: #059669; }
-.eezy-kpi-cell:nth-child(5) { border-top-color: #2563eb; }
-.eezy-kpi-cell:nth-child(6) { border-top-color: #475569; }
-
-.eezy-kpi-cell:last-child { border-right: 0; }
-
 .eezy-kpi-cell:hover {
-  background-color: rgba(255, 255, 255, 0.88);
-  box-shadow: inset 0 -2px 0 rgba(31, 111, 168, 0.25);
+  border-color: #93c5fd;
+  box-shadow: 0 4px 12px rgba(31, 111, 168, 0.1);
 }
 
 .eezy-kpi-cell.is-click { cursor: pointer; }
 .eezy-kpi-cell.is-click:hover {
-  background-color: rgba(255, 255, 255, 0.96);
-  box-shadow: inset 0 -2px 0 #2563eb;
+  border-color: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.12);
 }
 
 .eezy-kpi-lbl {
@@ -268,7 +260,7 @@
 }
 
 .eezy-strip-foot:last-child {
-  border-radius: 0 0 11px 11px;
+  border-radius: 0 0 12px 12px;
 }
 
 /* Branded Navy Hover Tooltip (replaces ugly native browser title box!) */
@@ -462,10 +454,10 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   font-size: 12px;
-  border-radius: 0 0 11px 11px;
+  border-radius: 0 0 12px 12px;
 }
 
-/* 2. Inline White Card on Search Results (Crisp 3px gradient border — zero-lag 60fps hover!) */
+/* 2. Inline White Card on Search Results (Clean Elevated Tiles) */
 .eezy-serp-card {
   display: block;
   box-sizing: border-box;
@@ -473,22 +465,22 @@
   max-width: 100%;
   min-width: 0;
   margin: 10px 8px 8px;
-  border: 3px solid transparent;
+  border: 1.5px solid transparent;
   border-radius: 12px;
   background:
     linear-gradient(#ffffff, #ffffff) padding-box,
-    linear-gradient(135deg, #0b1c2c 0%, #1f6fa8 35%, #38bdf8 70%, #10b981 100%) border-box;
+    linear-gradient(135deg, #cbd5e1 0%, #1f6fa8 50%, #0b1c2c 100%) border-box;
   overflow: hidden;
   clear: both;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   color: #0f172a;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
-  transition: transform 0.18s ease, box-shadow 0.2s ease;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+  transition: transform 0.16s ease, box-shadow 0.18s ease;
 }
 
 .eezy-serp-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 26px rgba(31, 111, 168, 0.28), 0 0 14px rgba(56, 189, 248, 0.22);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(31, 111, 168, 0.18);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -791,10 +783,10 @@
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 7px 12px;
-  background: linear-gradient(180deg, #eef4fa 0%, #e7eff7 100%);
-  border-bottom: 1px solid #d4dfec;
-  border-radius: 9px 9px 0 0;
+  padding: 8px 12px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  border-radius: 10px 10px 0 0;
 }
 
 .eezy-spon-tag {
@@ -810,12 +802,12 @@
 /* Search Page Summary Strip */
 #eezy-serp-bar {
   margin: 8px 0 12px;
-  border: 3px solid transparent;
+  border: 1.5px solid transparent;
   border-radius: 13px;
   background:
     linear-gradient(#ffffff, #ffffff) padding-box,
-    linear-gradient(135deg, #0b1c2c 0%, #1f6fa8 35%, #38bdf8 65%, #10b981 100%) border-box;
-  box-shadow: 0 4px 14px rgba(31, 111, 168, 0.12);
+    linear-gradient(135deg, #cbd5e1 0%, #1f6fa8 45%, #0b1c2c 100%) border-box;
+  box-shadow: 0 4px 14px rgba(11, 28, 44, 0.08);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   color: #0f172a;
   overflow: hidden;
@@ -824,34 +816,29 @@
 .eezy-serp-summary-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  background-color: #f3f6fa;
-  background-image:
-    linear-gradient(to right, rgba(11, 28, 44, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 28, 44, 0.04) 1px, transparent 1px);
-  background-size: 20px 20px;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f1f5f9;
 }
 
 /* Search Card Grid KPIs */
 .eezy-sc-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  background-color: #f4f7fb;
-  background-image:
-    linear-gradient(to right, rgba(11, 28, 44, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 28, 44, 0.04) 1px, transparent 1px);
-  background-size: 18px 18px;
+  gap: 7px;
+  padding: 9px 10px;
+  background: #f1f5f9;
 }
 
 .eezy-sc-kpi {
-  padding: 8px 11px;
-  border-right: 1px solid #dce6f1;
-  border-bottom: 1px solid #e6edf5;
+  padding: 7px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
   display: grid;
   gap: 2px;
   font-variant-numeric: tabular-nums;
 }
-
-.eezy-sc-kpi:last-child { border-right: 0; }
 
 .eezy-sc-kpi small {
   font-size: 9.5px;
@@ -933,16 +920,16 @@
 }
 
 .eezy-sc-foot {
-  background: #eaf1f8;
-  border-top: 1px solid #d4dfec;
-  padding: 7px 12px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  padding: 8px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   font-size: 11.5px;
   color: #334155;
-  border-radius: 0 0 9px 9px;
+  border-radius: 0 0 10px 10px;
 }
 
 .eezy-sc-foot strong {
@@ -992,9 +979,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 18px;
-  border-bottom: 1px solid #d4dfec;
-  background: linear-gradient(180deg, #eef4fa 0%, #e7eff7 100%);
+  padding: 13px 18px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
   flex-shrink: 0;
 }
 
@@ -1171,11 +1158,7 @@
   align-content: start;
   box-sizing: border-box;
   min-width: 0;
-  background-color: #f3f6fa;
-  background-image:
-    linear-gradient(to right, rgba(11, 28, 44, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 28, 44, 0.035) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background: radial-gradient(circle at 95% 0%, rgba(31, 111, 168, 0.05) 0%, transparent 45%), #f4f7fb;
 }
 
 .eezy-tab-anim,
