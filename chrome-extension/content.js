@@ -10,11 +10,13 @@
     return `<img class="${cls}" src="${LOGO_URL}" alt="Eezylife Systems" />`;
   }
   const STOP_WORDS = new Set([
+    'for', 'and', 'the', 'are', 'but', 'not', 'all', 'can', 'use', 'used',
+    'ideal', 'perfect', 'new', 'our', 'its', 'per', 'any', 'get', 'one', 'two',
     'with', 'from', 'that', 'this', 'your', 'have', 'will', 'more', 'very',
     'also', 'into', 'than', 'then', 'them', 'they', 'when', 'where', 'what',
     'which', 'their', 'about', 'after', 'before', 'make', 'made', 'gives',
     'india', 'amazon', 'only', 'pack', 'piece', 'pieces', 'brand', 'year',
-    'years', 'free', 'best', 'good', 'high', 'great', 'easy', 'super',
+    'years', 'free', 'best', 'good', 'high', 'great', 'easy', 'super', 'home',
   ]);
 
   function parseNumber(text = '') {
@@ -1137,7 +1139,7 @@
         ${p.imageUrl ? `<img class="eezy-m-thumb" src="${esc(p.imageUrl)}" alt="" />` : logoImg('eezy-logo-img')}
         <div style="min-width:0;">
           <h2>${tabTitle}</h2>
-          <div class="eezy-m-prod-title" title="${esc(p.title)}">${esc(p.title || p.brandName)}</div>
+          <div class="eezy-m-prod-title">${esc(p.title || p.brandName)}</div>
           <div style="font-size:11px;color:#64748b;">${esc(p.brandName)} · ASIN: <strong>${p.asin}</strong> · Live scan (${p.scannedAt})</div>
         </div>
       `;
@@ -1268,7 +1270,7 @@
                           class="eezy-st-tile ${cls}${st.code === activeState.code ? ' is-selected' : ''}"
                           data-st="${st.code}"
                           style="grid-row:${st.r};grid-column:${st.c};"
-                          title="${st.name} (${st.pin})${isLive ? ' · LIVE' : ''}${units > 0 ? ` · ${units} sold` : ''}"
+                          data-tip="${st.name} (${st.pin})${isLive ? ' · LIVE' : ''}${units > 0 ? ` · ${units} sold` : ''}"
                         >
                           <span class="eezy-st-code">${st.code}</span>
                           ${isLive ? '<span class="eezy-st-live">LIVE</span>' : ''}
@@ -1365,9 +1367,9 @@
                       <td><span class="eezy-rel-pill ${k.relevancy === 'Medium' ? 'med' : ''}">${k.relevancy}</span></td>
                       <td>${k.count}×</td>
                       <td>
-                        ${k.inT ? '<span class="eezy-avail-pill" title="Title">T</span>' : ''}
-                        ${k.inB ? '<span class="eezy-avail-pill b" title="Bullets">B</span>' : ''}
-                        ${k.inD ? '<span class="eezy-avail-pill d" title="Description">D</span>' : ''}
+                        ${k.inT ? '<span class="eezy-avail-pill" data-tip="In Title">T</span>' : ''}
+                        ${k.inB ? '<span class="eezy-avail-pill b" data-tip="In Bullets">B</span>' : ''}
+                        ${k.inD ? '<span class="eezy-avail-pill d" data-tip="In Description">D</span>' : ''}
                         ${!k.inT && !k.inB && !k.inD ? '<span style="color:#94a3b8;">Custom</span>' : ''}
                       </td>
                       <td><strong>${k.weight}</strong></td>
@@ -1854,7 +1856,7 @@
         <div class="eezy-strip-head">
           <div class="eezy-strip-brand">
             ${logoImg('eezy-logo-img')}
-            <button type="button" class="eezy-asin-tag" id="eezy-s-copy-asin" title="Click to copy ASIN">ASIN: ${p.asin}</button>
+            <button type="button" class="eezy-asin-tag" id="eezy-s-copy-asin" data-tip="Click to copy ASIN">ASIN: ${p.asin}</button>
             <span class="eezy-live-tag">● Live</span>
           </div>
           <div class="eezy-strip-actions">
@@ -1868,7 +1870,7 @@
           <div class="eezy-prod-banner">
             ${p.imageUrl ? `<img class="eezy-prod-thumb" src="${esc(p.imageUrl)}" alt="${esc(p.brandName)}" />` : ''}
             <div class="eezy-prod-info">
-              <strong title="${esc(p.title)}">${esc(p.title || p.brandName)}</strong>
+              <strong>${esc(p.title || p.brandName)}</strong>
               <span>${esc(p.brandName)} · ${p.fulfillment}${p.sellingPrice > 0 ? ` · ₹${p.sellingPrice.toLocaleString('en-IN')}` : ''}</span>
             </div>
           </div>
@@ -1889,7 +1891,7 @@
           <div class="eezy-kpi-cell eezy-rating-cell" id="eezy-cell-rating">
             <span class="eezy-kpi-lbl">
               Current Rating
-              <button type="button" class="eezy-info-btn${activeInfoKey === 'rating' ? ' active' : ''}" data-info="rating" title="View Amazon rating stars & meaning">i</button>
+              <button type="button" class="eezy-info-btn${activeInfoKey === 'rating' ? ' active' : ''}" data-info="rating" aria-label="Rating breakdown">i</button>
             </span>
             <div class="eezy-rating-inline">
               <strong class="eezy-kpi-val">${p.rating || '—'}</strong>
@@ -1913,7 +1915,7 @@
           <div class="eezy-kpi-cell eezy-rating-cell">
             <span class="eezy-kpi-lbl">Sellers / Sold By <button type="button" class="eezy-info-btn${activeInfoKey === 'sellers' ? ' active' : ''}" data-info="sellers">i</button></span>
             <strong class="eezy-kpi-val">${p.sellerCount}</strong>
-            <span class="eezy-kpi-sub" title="${esc(p.soldBy)}">${esc(p.soldBy)}</span>
+            <span class="eezy-kpi-sub">${esc(p.soldBy)}</span>
             ${renderInfoPopover('sellers')}
           </div>
         </div>
