@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.18';
+    '2.0.19';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1373,7 +1373,10 @@
                   <label>Client Brand Tag (before syncing to Hub)</label>
                   <input id="eezy-m-brand" value="${esc(profitState.brandTag || p.brandName)}" />
                 </div>
-                <button type="button" class="eezy-sbtn primary" id="eezy-m-track-btn" style="justify-content:center;padding:10px;">+ Track Product in Eezylife Hub</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="eezy-sbtn" id="eezy-m-copy-report" style="flex:1;justify-content:center;padding:9px;">Copy Client Report</button>
+                  <button type="button" class="eezy-sbtn primary" id="eezy-m-track-btn" style="flex:1.4;justify-content:center;padding:9px;">+ Track in Eezylife Hub</button>
+                </div>
               </div>
             </div>
           ` : activeModalTab === 'delivery' ? (() => {
@@ -1763,6 +1766,26 @@
     const trackBtn = document.getElementById('eezy-m-track-btn');
     if (trackBtn) trackBtn.onclick = () => saveToEezylifeHub(p, profitState, setStatus);
 
+    const copyRepBtn = document.getElementById('eezy-m-copy-report');
+    if (copyRepBtn) {
+      copyRepBtn.onclick = () => {
+        const missing = lqi.checks.filter(c => c.status !== 'Great').map(c => `${c.label} (${c.detail})`);
+        const rep = [
+          `Eezylife Amazon.in Audit — ${p.brandName} (${p.asin})`,
+          `Title: ${p.title}`,
+          `Price: ₹${p.sellingPrice.toLocaleString('en-IN')}${p.mrp > p.sellingPrice ? ` (MRP ₹${p.mrp.toLocaleString('en-IN')}, -${p.discountPct}%)` : ''} | ${p.fulfillment} | Sold By: ${p.soldBy}`,
+          `BSR: ${p.bsr ? `#${p.bsr.toLocaleString('en-IN')}` : 'Not listed'} | Rating: ${p.rating}★ (${p.reviewCount}) | Variations: ${p.variations || 1}`,
+          `LQI Score: ${lqi.score}/10 (${lqi.tier.label})`,
+          `Media: ${p.imageCount} Images | Video: ${p.hasVideo ? 'Yes' : 'No'} | A+: ${p.hasAPlus ? `Yes (${p.aPlusImageCount} imgs)` : 'No'} | Brand Store: ${p.hasBrandStore ? 'Yes' : 'No'} | Brand Story: ${p.hasBrandStory ? 'Yes' : 'No'}`,
+          missing.length ? `Needs Improvement: ${missing.join(', ')}` : 'All LQI checks Great!',
+          `Top Keywords: ${p.keywords.slice(0, 8).join(', ')}`,
+          `Link: https://www.amazon.in/dp/${p.asin}`,
+        ].join('\n');
+        navigator.clipboard?.writeText(rep);
+        setStatus('✓ Copied formatted Client Audit Report to clipboard!', false);
+      };
+    }
+
     const dlDeliv = document.getElementById('eezy-dl-delivery');
     if (dlDeliv) {
       dlDeliv.onclick = () => {
@@ -2105,7 +2128,9 @@
             ${p.imageUrl ? `<img class="eezy-prod-thumb" src="${esc(p.imageUrl)}" alt="${esc(p.brandName)}" />` : ''}
             <div class="eezy-prod-info">
               <strong>${esc(p.title || p.brandName)}</strong>
-              <span>${esc(p.brandName)} · ${p.fulfillment}${p.sellingPrice > 0 ? ` · ₹${p.sellingPrice.toLocaleString('en-IN')}` : ''}</span>
+              <span>
+                ${esc(p.brandName)} · ${p.fulfillment}${p.sellingPrice > 0 ? ` · ₹${p.sellingPrice.toLocaleString('en-IN')}` : ''}${p.discountPct ? ` <span style="color:#047857;font-weight:700;">(-${p.discountPct}% off ₹${p.mrp.toLocaleString('en-IN')})</span>` : ''} · Title: <strong style="color:${p.title.length >= 100 && p.title.length <= 210 ? '#047857' : '#d97706'};">${p.title.length} chars</strong>
+              </span>
             </div>
           </div>
         ` : ''}
@@ -2218,6 +2243,57 @@
     anchor.parentNode.insertBefore(strip, anchor);
   }
 
+  const serpRows = [];
+
+  function renderSerpSummaryBar() {
+    const valid = serpRows;
+    if (valid.length === 0) return;
+    let bar = document.getElementById('eezy-serp-bar');
+    const anchor = document.querySelector('span[data-component-type="s-result-info-bar"], .s-desktop-width-max .sg-col-inner, #search .s-main-slot');
+    if (!anchor || !anchor.parentNode) return;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'eezy-serp-bar';
+      anchor.parentNode.insertBefore(bar, anchor);
+    }
+
+    const priced = valid.filter(r => r.price > 0);
+    const avgPrice = priced.length ? Math.round(priced.reduce((s, r) => s + r.price, 0) / priced.length) : 0;
+    const rated = valid.filter(r => r.ratingNum > 0);
+    const avgRating = rated.length ? (rated.reduce((s, r) => s + r.ratingNum, 0) / rated.length).toFixed(1) : '—';
+    const primeCount = valid.filter(r => r.isPrime).length;
+    const primePct = Math.round((primeCount / valid.length) * 100);
+    const sponsoredCount = valid.filter(r => r.isSponsored).length;
+    const searchQuery = new URLSearchParams(window.location.search).get('k') || 'Search Results';
+
+    bar.innerHTML = `
+      <div class="eezy-strip-head">
+        <div class="eezy-strip-brand">
+          ${logoImg('eezy-logo-img')}
+          <span class="eezy-asin-tag">Search: <strong>${esc(searchQuery)}</strong></span>
+          <span class="eezy-live-tag">● ${valid.length} Scanned</span>
+        </div>
+        <div class="eezy-strip-actions">
+          <button type="button" class="eezy-sbtn primary" id="eezy-serp-export">↓ Export ${valid.length} Listings (CSV)</button>
+        </div>
+      </div>
+      <div class="eezy-serp-summary-grid">
+        <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Listings Found</span><strong class="eezy-kpi-val">${valid.length}</strong><span class="eezy-kpi-sub">${sponsoredCount} Sponsored</span></div>
+        <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Avg Price</span><strong class="eezy-kpi-val">${avgPrice ? `₹${avgPrice.toLocaleString('en-IN')}` : '—'}</strong><span class="eezy-kpi-sub">Across ${priced.length} priced</span></div>
+        <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Avg Rating</span><div class="eezy-rating-inline"><strong class="eezy-kpi-val">${avgRating}</strong>${avgRating !== '—' ? renderAmazonStars(Number(avgRating), 13) : ''}</div><span class="eezy-kpi-sub">${rated.length} rated</span></div>
+        <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Prime / FBA</span><strong class="eezy-kpi-val">${primePct}%</strong><span class="eezy-kpi-sub">${primeCount} of ${valid.length} Prime</span></div>
+      </div>
+    `;
+
+    bar.querySelector('#eezy-serp-export').onclick = () => {
+      downloadCsv(
+        `amazon-search-${searchQuery.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv`,
+        ['ASIN', 'Title', 'Price (INR)', 'Rating', 'Reviews', 'Bought/Month', 'Delivery', 'Prime/FBA', 'Sponsored', 'URL'],
+        valid.map(r => [r.asin, r.title, r.price || '', r.rating, r.reviewCount || '', r.boughtText, r.delivText, r.isPrime ? 'Yes' : 'No', r.isSponsored ? 'Yes' : 'No', `https://www.amazon.in/dp/${r.asin}`])
+      );
+    };
+  }
+
   function injectSearchCards() {
     // Only inject on true top-level Amazon search result cards (never carousels / swatches / duplicates)
     const cards = Array.from(document.querySelectorAll('div[data-component-type="s-search-result"][data-asin]')).filter(c => {
@@ -2231,6 +2307,9 @@
     for (const card of cards) {
       const asin = card.getAttribute('data-asin').trim().toUpperCase();
       const cardText = cleanNodeText(card);
+      const title = cleanNodeText(card.querySelector('h2 a span, h2 span')) || `Amazon Product ${asin}`;
+      const imgEl = card.querySelector('img.s-image');
+      const imageUrl = (imgEl?.getAttribute('src') || '').trim();
 
       // Amazon Business & standard price extraction
       let price = 0;
@@ -2247,33 +2326,53 @@
 
       const rText = card.querySelector('.a-icon-alt')?.textContent || '';
       const rMatch = rText.match(/([\d.]+)\s+out/i);
-      const rating = rMatch ? rMatch[1] : '—';
+      const ratingNum = rMatch ? Number(rMatch[1]) : 0;
+      const rating = ratingNum ? String(ratingNum) : '—';
+      const revEl = card.querySelector('a[href*="#customerReviews"] span, span[aria-label*="ratings"]');
+      const reviewCount = Math.round(parseNumber(revEl?.textContent || '0'));
+
       const isPrime = !!card.querySelector('.a-icon-prime');
       const isSponsored = /^Sponsored\b|\bSponsored\b/.test(cleanNodeText(card.querySelector('.puis-sponsored-label-text, .s-sponsored-label-info-icon')));
       const boughtText = (cardText.match(/\b(\d+[K+]?\+?\s*bought in past month)/i) || [])[1] || '';
       const delivMatch = cardText.match(/((?:FREE\s+)?delivery\s+(?:Today|Tomorrow|[A-Z][a-z]{2,8},\s*\d{1,2}\s+[A-Z][a-z]{2,8}))\b/i);
-      const delivText = delivMatch ? delivMatch[1].trim() : '';
+      const delivText = delivMatch ? delivMatch[1].replace(/^(?:FREE\s+)?delivery\s+/i, '').trim() : '';
+
+      if (!serpRows.some(r => r.asin === asin)) {
+        serpRows.push({ asin, title, imageUrl, price, ratingNum, rating, reviewCount, boughtText, delivText, isPrime, isSponsored });
+      }
 
       const box = document.createElement('div');
       box.className = 'eezy-serp-card';
       box.innerHTML = `
         <div class="eezy-sc-head">
-          <span style="display:inline-flex;align-items:center;gap:8px;min-width:0;">
+          <span style="display:inline-flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;">
             ${logoImg('eezy-logo-sm')}
             <span class="eezy-sc-asin">ASIN: <strong>${asin}</strong> <span class="eezy-sc-copy" data-copy="${asin}">Copy</span></span>
+            ${isSponsored ? '<span class="eezy-spon-tag">Sponsored</span>' : ''}
           </span>
           <span class="eezy-fba-tag ${isPrime ? '' : 'is-fbm'}">${isPrime ? 'FBA / Prime' : 'Standard'}</span>
         </div>
-        <div class="eezy-sc-top">
-          <div class="eezy-sc-row"><span>Price</span><strong>${price ? `₹${price.toLocaleString('en-IN')}` : '—'}${isSponsored ? ' · Sponsored' : ''}</strong></div>
-          <div class="eezy-sc-row"><span>Rating</span><strong>★ ${rating}</strong></div>
-          ${boughtText ? `<div class="eezy-sc-row"><span>Activity</span><strong>${esc(boughtText)}</strong></div>` : ''}
-          ${delivText ? `<div class="eezy-sc-row"><span>Delivery</span><strong>${esc(delivText)}</strong></div>` : ''}
+        <div class="eezy-sc-kpis">
+          <div class="eezy-sc-kpi">
+            <small>Price</small>
+            <strong>${price ? `₹${price.toLocaleString('en-IN')}` : '—'}</strong>
+          </div>
+          <div class="eezy-sc-kpi">
+            <small>Rating</small>
+            <div class="eezy-rating-inline">${ratingNum ? `<strong>${rating}</strong>${renderAmazonStars(ratingNum, 11)}` : '<strong>—</strong>'}</div>
+          </div>
+          <div class="eezy-sc-kpi">
+            <small>Demand</small>
+            <strong>${boughtText ? esc(boughtText.replace(/bought.*/i, '').trim()) : '—'}</strong>
+          </div>
+          <div class="eezy-sc-kpi">
+            <small>Delivery</small>
+            <strong>${delivText ? esc(delivText) : '—'}</strong>
+          </div>
         </div>
         <div class="eezy-sc-foot">
-          <div><strong>Live</strong><span>Amazon.in</span></div>
-          <div><strong class="${isPrime ? 'ok' : 'no'}">${isPrime ? '✓' : '—'}</strong><span>Prime</span></div>
-          <div><a href="https://www.amazon.in/dp/${asin}" target="_blank" style="color:#2563eb;font-weight:800;text-decoration:none;">Audit ↗</a></div>
+          <button type="button" class="eezy-sc-save-btn" data-save="${asin}">+ Save to Hub</button>
+          <a href="https://www.amazon.in/dp/${asin}" target="_blank" style="color:#1f6fa8;font-weight:800;text-decoration:none;">Full Audit ↗</a>
         </div>
       `;
 
@@ -2286,6 +2385,34 @@
         setTimeout(() => { el.textContent = 'Copy'; }, 1200);
       });
 
+      box.querySelector('[data-save]')?.addEventListener('click', async e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = 'Saving…';
+        await saveToEezylifeHub({
+          asin,
+          title,
+          imageUrl,
+          brandName: title.split(/\s+/)[0] || 'Client Brand',
+          fulfillment: isPrime ? 'FBA' : 'Easy Ship',
+          sellingPrice: price,
+          bsr: 0,
+          rating: ratingNum,
+          reviewCount,
+          imageCount: 1,
+          hasAPlus: false,
+          bullets: [],
+          description: '',
+          keywords: [],
+        }, { brandTag: title.split(/\s+/)[0] || 'Client Brand' }, (msg, isErr) => {
+          btn.textContent = isErr ? 'Sign in first' : '✓ Saved!';
+          btn.style.color = isErr ? '#b91c1c' : '#047857';
+          if (isErr) setTimeout(() => { btn.disabled = false; btn.textContent = '+ Save to Hub'; btn.style.color = ''; }, 2000);
+        });
+      });
+
       // Always append at the bottom of the main product card container (never inside narrow swatch/link columns)
       const target =
         card.querySelector('.puis-card-container') ||
@@ -2294,6 +2421,8 @@
         card;
       target.appendChild(box);
     }
+
+    renderSerpSummaryBar();
   }
 
   function mountFab() {
@@ -2351,6 +2480,7 @@
     }
     document.getElementById('eezy-fab')?.remove();
     document.getElementById('eezy-top-strip')?.remove();
+    document.getElementById('eezy-serp-bar')?.remove();
     document.getElementById('eezy-modal-backdrop')?.remove();
     document.querySelectorAll('.eezy-serp-card').forEach(el => el.remove());
   }
