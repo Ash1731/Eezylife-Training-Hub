@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.22';
+    '2.0.23';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1455,15 +1455,25 @@
                   </div>
 
                   <div class="eezy-india-svg-box">
+                    <span class="eezy-compass" aria-hidden="true">N ↑</span>
+                    <span class="eezy-sea-lbl sea-w" aria-hidden="true">Arabian Sea</span>
+                    <span class="eezy-sea-lbl sea-e" aria-hidden="true">Bay of Bengal</span>
                     ${mapData ? `
-                      <svg viewBox="${mapData.viewBox}" class="eezy-india-svg" role="img" aria-label="Interactive India Delivery and Sales Map">
+                      <svg viewBox="${mapData.viewBox}" class="eezy-india-svg" id="eezy-india-svg" role="img" aria-label="Interactive India Delivery and Sales Map">
+                        <defs>
+                          <linearGradient id="ezTierFast" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22c55e"/><stop offset="100%" stop-color="#15803d"/></linearGradient>
+                          <linearGradient id="ezTierMod" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#d97706"/></linearGradient>
+                          <linearGradient id="ezTierSlow" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fb923c"/><stop offset="100%" stop-color="#ea580c"/></linearGradient>
+                          <linearGradient id="ezTierRisk" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f87171"/><stop offset="100%" stop-color="#dc2626"/></linearGradient>
+                        </defs>
                         ${mapData.states.map(st => {
                           const sc = mergedScans[st.code];
                           const tier = tierForScan(sc);
                           const hasSales = Number(asinOrders[st.code]) > 0;
                           const isSel = st.code === activeCode;
-                          return `<path d="${st.d}" data-st="${st.code}" class="eezy-st-path tier-${tier}${hasSales ? ' has-sales' : ''}${isSel ? ' is-selected' : ''}"><title>${st.name}${sc ? ` · ${sc.etaLabel} (${sc.pin})` : ' · Click to check'}</title></path>`;
+                          return `<path d="${st.d}" data-st="${st.code}" data-live="${sc ? '1' : '0'}" class="eezy-st-path tier-${tier}${hasSales ? ' has-sales' : ''}${isSel ? ' is-selected' : ''}"><title>${st.name}${sc ? ` · ${sc.etaLabel} (${sc.pin})` : ' · Click to check'}</title></path>`;
                         }).join('')}
+                        <g id="eezy-map-pins"></g>
                       </svg>
                     ` : `<div style="padding:20px;color:#64748b;text-align:center;">Map data loading… refresh Amazon.in.</div>`}
                   </div>
@@ -1830,6 +1840,31 @@
         renderModal();
       };
     });
+
+    // Place crisp live radar beacon & state label on scanned / selected states using real SVG path bounding boxes
+    const svgEl = document.getElementById('eezy-india-svg');
+    const pinsLayer = document.getElementById('eezy-map-pins');
+    if (svgEl && pinsLayer) {
+      let pinsHtml = '';
+      svgEl.querySelectorAll('.eezy-st-path[data-st]').forEach(pathEl => {
+        const isLive = pathEl.dataset.live === '1';
+        const isSel = pathEl.classList.contains('is-selected');
+        if (!isLive && !isSel) return;
+        try {
+          const b = pathEl.getBBox();
+          const cx = Math.round(b.x + b.width / 2);
+          const cy = Math.round(b.y + b.height / 2);
+          if (isLive) {
+            pinsHtml += `<circle cx="${cx}" cy="${cy}" r="14" class="eezy-pin-pulse" />`;
+            pinsHtml += `<circle cx="${cx}" cy="${cy}" r="5.5" class="eezy-pin-core" />`;
+          } else if (isSel) {
+            pinsHtml += `<circle cx="${cx}" cy="${cy}" r="5" class="eezy-pin-sel" />`;
+          }
+          pinsHtml += `<text x="${cx}" y="${cy - 10}" text-anchor="middle" class="eezy-pin-lbl">${pathEl.dataset.st}</text>`;
+        } catch (_) {}
+      });
+      pinsLayer.innerHTML = pinsHtml;
+    }
 
     const unitsInp = document.getElementById('eezy-st-units-inp');
     if (unitsInp) {
