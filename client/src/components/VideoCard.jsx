@@ -25,12 +25,12 @@ export default function VideoCard({ item }) {
   });
 
   return (
-    <Link to={href} className="video-card">
+    <Link to={href} className={`video-card is-provider-${item.provider || 'onedrive'}`}>
       <div className="video-thumb">
         {item.thumbnailUrl ? (
           <img src={item.thumbnailUrl} alt={item.title} loading="lazy" />
         ) : (
-          <div className="video-thumb-placeholder">
+          <div className={`video-thumb-placeholder is-provider-${item.provider || 'onedrive'}`}>
             <div className="play-circle">
               <IconPlay size={18} />
             </div>
@@ -42,7 +42,7 @@ export default function VideoCard({ item }) {
             <IconPlay size={18} />
           </span>
         </div>
-        <span className="thumb-badge-tl">
+        <span className={`thumb-badge-tl is-provider-${item.provider || 'onedrive'}`}>
           {item.provider === 'youtube' ? 'YouTube' : item.provider === 'gdrive' ? 'Google Drive' : 'OneDrive'}
         </span>
         <span className="thumb-badge-br">{item.points} pts</span>

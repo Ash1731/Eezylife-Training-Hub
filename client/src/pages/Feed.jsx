@@ -145,20 +145,26 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
 
       {/* Featured Spotlight Video */}
       {featured && (
-        <Link to={videoHref(featured)} className="feed-hero-card">
+        <Link to={videoHref(featured)} className={`feed-hero-card is-provider-${featured.provider || 'onedrive'}`}>
           <div className="feed-hero-thumb">
             {featured.thumbnailUrl ? (
-              <img src={featured.thumbnailUrl} alt={featured.title} />
+              <>
+                <img src={featured.thumbnailUrl} alt={featured.title} />
+                <div className="feed-hero-play" aria-hidden="true">
+                  <span className={`play-circle is-provider-${featured.provider || 'onedrive'}`}>
+                    <IconPlay size={22} />
+                  </span>
+                </div>
+              </>
             ) : (
-              <div className="video-thumb-placeholder">
-                <span className="play-circle"><IconPlay size={22} /></span>
+              <div className={`video-thumb-placeholder is-provider-${featured.provider || 'onedrive'}`}>
+                <span className={`play-circle is-provider-${featured.provider || 'onedrive'}`}>
+                  <IconPlay size={22} />
+                </span>
                 <span className="thumb-topic">{featured.topic}</span>
               </div>
             )}
             <span className="feed-hero-badge">Latest Video</span>
-            <div className="feed-hero-play" aria-hidden="true">
-              <span className="play-circle"><IconPlay size={22} /></span>
-            </div>
           </div>
 
           <div className="feed-hero-body">
@@ -185,7 +191,7 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
                   </div>
                 </div>
               </div>
-              <span className="btn btn-sm btn-primary">
+              <span className={`btn btn-sm btn-provider-${featured.provider || 'onedrive'}`}>
                 <IconPlay size={13} />
                 Watch now
               </span>
@@ -316,7 +322,7 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
                   <span className="feed-mini-stat"><IconMessage size={12} /> {item.commentsCount || 0}</span>
                 </div>
               </div>
-              <span className="btn btn-sm btn-primary feed-list-cta">
+              <span className={`btn btn-sm btn-provider-${item.provider || 'onedrive'} feed-list-cta`}>
                 <IconPlay size={12} />
                 Watch
               </span>

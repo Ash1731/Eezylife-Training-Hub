@@ -6344,12 +6344,96 @@ table tbody tr:hover {
   background: rgba(11, 28, 44, 0.4);
 }
 
-.feed-hero-play .play-circle {
+.feed-hero-play .play-circle,
+.feed-hero-thumb .video-thumb-placeholder .play-circle,
+.video-hover-play .play-circle {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 3px;
   background: #ffffff;
   color: var(--navy);
-  width: 52px;
-  height: 52px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+  flex-shrink: 0;
+}
+
+.video-thumb-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* Provider Brand Colors (YouTube Red · OneDrive Blue · Google Drive Green) */
+.video-thumb-placeholder.is-provider-youtube {
+  background: linear-gradient(145deg, #2b0f12 0%, #4b141a 55%, #1f0c0e 100%);
+}
+.video-thumb-placeholder.is-provider-onedrive {
+  background: linear-gradient(145deg, #0b2540 0%, #0f4c81 58%, #0a1f36 100%);
+}
+.video-thumb-placeholder.is-provider-gdrive {
+  background: linear-gradient(145deg, #0b2e22 0%, #0d5c3f 58%, #08241b 100%);
+}
+
+.play-circle.is-provider-youtube { background: #dc2626 !important; color: #ffffff !important; }
+.play-circle.is-provider-onedrive { background: #0078d4 !important; color: #ffffff !important; }
+.play-circle.is-provider-gdrive { background: #059669 !important; color: #ffffff !important; }
+
+.thumb-badge-tl.is-provider-youtube {
+  background: #dc2626;
+  color: #ffffff;
+}
+.thumb-badge-tl.is-provider-onedrive {
+  background: #0078d4;
+  color: #ffffff;
+}
+.thumb-badge-tl.is-provider-gdrive {
+  background: #059669;
+  color: #ffffff;
+}
+
+.feed-hero-card.is-provider-youtube { border-top: 3px solid #dc2626; }
+.feed-hero-card.is-provider-onedrive { border-top: 3px solid #0078d4; }
+.feed-hero-card.is-provider-gdrive { border-top: 3px solid #059669; }
+
+.video-card.is-provider-youtube:hover { border-color: #f87171; }
+.video-card.is-provider-onedrive:hover { border-color: #60a5fa; }
+.video-card.is-provider-gdrive:hover { border-color: #34d399; }
+
+.btn-provider-youtube {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+.btn-provider-youtube:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.btn-provider-onedrive {
+  background: #0078d4;
+  border-color: #0078d4;
+  color: #ffffff;
+}
+.btn-provider-onedrive:hover:not(:disabled) {
+  background: #005fa8;
+  border-color: #005fa8;
+}
+
+.btn-provider-gdrive {
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff;
+}
+.btn-provider-gdrive:hover:not(:disabled) {
+  background: #047857;
+  border-color: #047857;
 }
 
 .feed-hero-body {
