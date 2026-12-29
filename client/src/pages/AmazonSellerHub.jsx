@@ -196,7 +196,10 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
       const { data } = await api.get('/amazon/ext-status');
       setExtStatus(Array.isArray(data) ? data : []);
     } catch (err) {
-      toast?.error(err.response?.data?.message || 'Could not load employee extension status.');
+      const msg = err.response?.status === 404
+        ? 'Backend update pending: in Render click Manual Deploy → Deploy latest commit.'
+        : (err.response?.data?.message || 'Could not load employee extension status.');
+      toast?.error(msg);
     } finally {
       setExtStatusLoading(false);
     }
@@ -217,7 +220,10 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         setLqsData(normalizeProduct(list[0]));
       }
     } catch (err) {
-      toast?.error(err.response?.data?.message || 'Could not load Amazon ASINs.');
+      const msg = err.response?.status === 404
+        ? 'Backend update pending: in Render click Manual Deploy → Deploy latest commit.'
+        : (err.response?.data?.message || 'Could not load Amazon ASINs.');
+      toast?.error(msg);
     } finally {
       setLoading(false);
     }

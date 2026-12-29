@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.14';
+    '2.0.16';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1514,10 +1514,7 @@
             `;
           })() : activeModalTab === 'keywords' ? `
             <div class="eezy-kw-toolbar">
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <button type="button" class="eezy-sbtn" id="eezy-kw-back">← Back</button>
-                <input id="eezy-kw-search" type="search" value="${esc(kwSearch)}" placeholder="Filter real listing keywords…" style="padding:7px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:12.5px;min-width:210px;" />
-              </div>
+              <input id="eezy-kw-search" type="search" value="${esc(kwSearch)}" placeholder="Filter real listing keywords…" style="padding:7px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:12.5px;min-width:220px;" />
               <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
                 <span style="font-size:11.5px;font-weight:700;color:${bytes <= 250 ? '#047857' : '#b91c1c'};">${bytes}/250 bytes</span>
                 <input id="eezy-kw-add-inp" placeholder="Add keyword…" style="padding:6px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:12px;width:140px;" />
@@ -1823,14 +1820,6 @@
         const code = selectedStateCode || pincodeToStateCode(p.pincode) || 'UP';
         saveStateOrder(p.asin, code, val);
         setStatus(`✓ Saved state sales for ${code}.`, false);
-        renderModal();
-      };
-    }
-
-    const kwBackBtn = document.getElementById('eezy-kw-back');
-    if (kwBackBtn) {
-      kwBackBtn.onclick = () => {
-        activeModalTab = 'lqi';
         renderModal();
       };
     }
