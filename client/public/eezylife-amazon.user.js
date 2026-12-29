@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.2
+// @version      2.0.3
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Training Hub.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -24,7 +24,7 @@
   const API_BASE = API_ORIGIN + '/api';
 
   // Inject styles (bypasses page CSP)
-  const FULL_CSS = "/* ==========================================================================\n   EEZYLIFE AMAZON.IN SELLER SUITE v2.0 — SellerApp-Inspired Clean Light UI\n   ========================================================================== */\n\n/* 1. Inline Product Top Intelligence Strip (Screenshot 3) */\n#eezy-top-strip {\n  margin: 10px 0 14px;\n  background: #ffffff;\n  border: 1px solid #d9e2ec;\n  border-radius: 12px;\n  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  color: #0f172a;\n  overflow: hidden;\n  position: relative;\n  z-index: 20;\n}\n\n.eezy-strip-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  padding: 9px 14px;\n  border-bottom: 1px solid #eef2f6;\n  background: #f8fafc;\n}\n\n.eezy-strip-brand {\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  font-size: 12px;\n  font-weight: 700;\n}\n\n.eezy-mark {\n  width: 22px;\n  height: 22px;\n  border-radius: 6px;\n  background: linear-gradient(135deg, #0b1c2c, #2563eb);\n  color: #fff;\n  font-size: 11.5px;\n  font-weight: 900;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n\n.eezy-asin-tag {\n  padding: 3px 9px;\n  border-radius: 6px;\n  border: 1px solid #cbd5e1;\n  background: #ffffff;\n  font-size: 11.5px;\n  font-weight: 700;\n  color: #334155;\n  cursor: pointer;\n}\n\n.eezy-asin-tag:hover { border-color: #2563eb; color: #2563eb; }\n\n.eezy-live-tag {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 10.5px;\n  font-weight: 700;\n  color: #047857;\n  background: #ecfdf5;\n  border: 1px solid #a7f3d0;\n  padding: 2px 8px;\n  border-radius: 999px;\n}\n\n.eezy-strip-actions {\n  display: flex;\n  gap: 7px;\n  flex-wrap: wrap;\n}\n\n.eezy-sbtn {\n  padding: 6px 11px;\n  border-radius: 7px;\n  border: 1px solid #cbd5e1;\n  background: #ffffff;\n  color: #0f172a;\n  font-size: 11.5px;\n  font-weight: 700;\n  cursor: pointer;\n  text-decoration: none;\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n}\n\n.eezy-sbtn:hover { background: #f1f5f9; border-color: #94a3b8; }\n\n.eezy-sbtn.primary {\n  background: #2563eb;\n  border-color: #2563eb;\n  color: #ffffff;\n}\n\n.eezy-sbtn.primary:hover { background: #1d4ed8; }\n\n.eezy-strip-grid {\n  display: grid;\n  grid-template-columns: repeat(6, minmax(0, 1fr));\n}\n\n.eezy-kpi-cell {\n  padding: 12px 14px;\n  border-right: 1px solid #eef2f6;\n  display: grid;\n  gap: 3px;\n  align-content: start;\n  cursor: default;\n}\n\n.eezy-kpi-cell:last-child { border-right: 0; }\n\n.eezy-kpi-cell.is-click { cursor: pointer; transition: background 0.14s ease; }\n.eezy-kpi-cell.is-click:hover { background: #f8fbff; }\n\n.eezy-kpi-lbl {\n  font-size: 10px;\n  font-weight: 700;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  color: #64748b;\n}\n\n.eezy-kpi-val {\n  font-size: 18px;\n  font-weight: 800;\n  color: #0f172a;\n  letter-spacing: -0.02em;\n  line-height: 1.2;\n}\n\n.eezy-kpi-sub {\n  font-size: 11.5px;\n  color: #475569;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.eezy-kpi-link {\n  font-size: 11px;\n  font-weight: 700;\n  color: #2563eb;\n  cursor: pointer;\n}\n\n.eezy-lqi-pill {\n  display: inline-block;\n  width: fit-content;\n  padding: 1px 8px;\n  border-radius: 999px;\n  font-size: 10.5px;\n  font-weight: 700;\n}\n\n.eezy-lqi-pill.high { background: #dcfce7; color: #166534; }\n.eezy-lqi-pill.med { background: #fef3c7; color: #92400e; }\n.eezy-lqi-pill.low { background: #fee2e2; color: #991b1b; }\n\n.eezy-strip-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 7px 14px;\n  border-top: 1px solid #eef2f6;\n  background: #fafcfe;\n  font-size: 11.5px;\n  color: #475569;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n\n.eezy-details-drawer {\n  padding: 12px 14px;\n  border-top: 1px solid #eef2f6;\n  background: #f8fafc;\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 10px;\n  font-size: 12px;\n}\n\n/* 2. Inline White Card on Search Results (Clean non-overlapping layout) */\n.eezy-serp-card {\n  display: block;\n  box-sizing: border-box;\n  width: calc(100% - 16px);\n  max-width: 100%;\n  min-width: 0;\n  margin: 10px 8px 8px;\n  border: 1px solid #d7e2ed;\n  border-radius: 10px;\n  background: #ffffff;\n  overflow: hidden;\n  clear: both;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  color: #0f172a;\n  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);\n}\n\n.eezy-sc-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex-wrap: wrap;\n  padding: 7px 12px;\n  background: #f8fafc;\n  border-bottom: 1px solid #e6edf5;\n}\n\n.eezy-sc-asin {\n  font-size: 11.5px;\n  color: #475569;\n  white-space: nowrap;\n}\n\n.eezy-sc-asin strong {\n  color: #0f172a;\n}\n\n.eezy-sc-top {\n  padding: 9px 12px;\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));\n  gap: 5px 14px;\n}\n\n.eezy-fba-tag {\n  padding: 2px 8px;\n  border-radius: 5px;\n  font-size: 10.5px;\n  font-weight: 800;\n  background: #059669;\n  color: #ffffff;\n  white-space: nowrap;\n  flex-shrink: 0;\n}\n\n.eezy-fba-tag.is-fbm { background: #1f6fa8; }\n\n.eezy-sc-row {\n  display: flex;\n  align-items: baseline;\n  gap: 6px;\n  font-size: 11.5px;\n  color: #64748b;\n  min-width: 0;\n}\n\n.eezy-sc-row strong {\n  color: #0f172a;\n  overflow-wrap: anywhere;\n}\n\n.eezy-sc-copy {\n  cursor: pointer;\n  color: #2563eb;\n  font-weight: 700;\n}\n\n.eezy-sc-foot {\n  background: #eef5fc;\n  border-top: 1px solid #dbe7f3;\n  padding: 7px 12px;\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  text-align: center;\n  font-size: 11px;\n  color: #334155;\n}\n\n.eezy-sc-foot strong {\n  display: block;\n  font-size: 13px;\n  color: #0f172a;\n}\n\n.eezy-sc-foot .ok { color: #059669; font-weight: 900; }\n.eezy-sc-foot .no { color: #94a3b8; font-weight: 900; }\n\n/* 3. Floating Suite Modal (LQI Ring, Keyword T/B/D Table, Delivery Timelines, Profit, Reviews) */\n#eezy-modal-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483645;\n  background: rgba(15, 23, 42, 0.45);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 20px;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n}\n\n#eezy-modal {\n  width: min(980px, 96vw);\n  max-height: 90vh;\n  background: #ffffff;\n  border-radius: 14px;\n  border: 1px solid #d7e2ed;\n  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.32);\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  color: #0f172a;\n}\n\n.eezy-m-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 12px 18px;\n  border-bottom: 1px solid #e2e8f0;\n  background: #ffffff;\n}\n\n/* Product Thumbnail & Title Banner inside strip & modal */\n.eezy-prod-banner {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  padding: 9px 14px;\n  border-bottom: 1px solid #eef2f6;\n  background: #ffffff;\n}\n\n.eezy-prod-thumb,\n.eezy-m-thumb,\n.eezy-snap-thumb {\n  border-radius: 7px;\n  border: 1px solid #e2e8f0;\n  background: #ffffff;\n  object-fit: contain;\n  flex-shrink: 0;\n}\n\n.eezy-prod-thumb { width: 42px; height: 42px; padding: 2px; }\n.eezy-m-thumb { width: 40px; height: 40px; padding: 2px; }\n.eezy-snap-thumb { width: 48px; height: 48px; padding: 2px; }\n\n.eezy-prod-info {\n  min-width: 0;\n  display: grid;\n  gap: 2px;\n}\n\n.eezy-prod-info strong {\n  font-size: 13px;\n  color: #0f172a;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.eezy-prod-info span {\n  font-size: 11.5px;\n  color: #64748b;\n}\n\n.eezy-m-prod-title {\n  font-size: 12px;\n  font-weight: 600;\n  color: #334155;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  max-width: 580px;\n}\n\n.eezy-snap-head {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  padding-bottom: 8px;\n  border-bottom: 1px solid #e2e8f0;\n}\n\n.eezy-hist-box {\n  border: 1px solid #e2e8f0;\n  border-radius: 10px;\n  padding: 12px 14px;\n  background: #f8fafc;\n  display: grid;\n  gap: 6px;\n}\n\n.eezy-hist-row {\n  display: grid;\n  grid-template-columns: 30px minmax(0, 1fr) 38px;\n  align-items: center;\n  gap: 8px;\n  font-size: 12px;\n  color: #334155;\n}\n\n.eezy-hist-track {\n  height: 8px;\n  border-radius: 999px;\n  background: #e2e8f0;\n  overflow: hidden;\n}\n\n.eezy-hist-fill {\n  height: 100%;\n  border-radius: 999px;\n  background: #f59e0b;\n}\n\n.eezy-m-head-left {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n\n.eezy-m-head h2 {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 800;\n  color: #0f172a;\n}\n\n.eezy-m-tabs {\n  display: flex;\n  gap: 2px;\n  padding: 0 18px;\n  border-bottom: 1px solid #e2e8f0;\n  background: #f8fafc;\n  overflow-x: auto;\n}\n\n.eezy-m-tab {\n  padding: 10px 13px;\n  border: 0;\n  border-bottom: 2.5px solid transparent;\n  background: transparent;\n  font-size: 12.5px;\n  font-weight: 700;\n  color: #475569;\n  cursor: pointer;\n  white-space: nowrap;\n}\n\n.eezy-m-tab.active {\n  color: #2563eb;\n  border-bottom-color: #2563eb;\n  background: #ffffff;\n}\n\n.eezy-m-body {\n  padding: 16px 18px;\n  overflow-y: auto;\n  flex: 1;\n  display: grid;\n  gap: 14px;\n  align-content: start;\n}\n\n.eezy-m-close {\n  width: 30px;\n  height: 30px;\n  border-radius: 7px;\n  border: 1px solid #cbd5e1;\n  background: #fff;\n  color: #334155;\n  font-size: 15px;\n  cursor: pointer;\n}\n\n.eezy-m-close:hover { background: #f1f5f9; }\n\n/* LQI Ring Breakdown (Screenshot 4) */\n.eezy-lqi-layout {\n  display: grid;\n  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);\n  gap: 16px;\n}\n\n.eezy-lqi-hero {\n  display: flex;\n  align-items: center;\n  gap: 16px;\n  padding: 14px;\n  border-radius: 12px;\n  background: #f0fdf4;\n  border: 1px solid #bbf7d0;\n}\n\n.eezy-ring {\n  width: 68px;\n  height: 68px;\n  border-radius: 50%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-shrink: 0;\n}\n\n.eezy-ring-inner {\n  width: 52px;\n  height: 52px;\n  border-radius: 50%;\n  background: #ffffff;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  font-size: 17px;\n  font-weight: 900;\n  color: #0f172a;\n}\n\n.eezy-lqi-list {\n  display: grid;\n  gap: 7px;\n}\n\n.eezy-lqi-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 8px 11px;\n  border-radius: 8px;\n  border: 1px solid #eef2f6;\n  background: #f8fafc;\n  font-size: 12.5px;\n}\n\n/* Keyword Table (Screenshot 5) */\n.eezy-kw-toolbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n\n.eezy-kw-table-wrap {\n  border: 1px solid #e2e8f0;\n  border-radius: 10px;\n  overflow-x: auto;\n}\n\n.eezy-kw-table {\n  width: 100%;\n  border-collapse: collapse;\n  font-size: 12.5px;\n}\n\n.eezy-kw-table th {\n  background: #f8fafc;\n  color: #475569;\n  font-size: 11px;\n  font-weight: 700;\n  text-transform: uppercase;\n  padding: 10px 12px;\n  text-align: left;\n  border-bottom: 1px solid #e2e8f0;\n  white-space: nowrap;\n}\n\n.eezy-kw-table td {\n  padding: 9px 12px;\n  border-bottom: 1px solid #f1f5f9;\n}\n\n.eezy-kw-table tr:hover td { background: #f8fbff; }\n\n.eezy-rel-pill {\n  padding: 2px 9px;\n  border-radius: 999px;\n  font-size: 11px;\n  font-weight: 700;\n  background: #ecfdf5;\n  color: #047857;\n  border: 1px solid #a7f3d0;\n}\n\n.eezy-rel-pill.med {\n  background: #eff6ff;\n  color: #1d4ed8;\n  border-color: #bfdbfe;\n}\n\n.eezy-avail-pill {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  border-radius: 5px;\n  background: #dbeafe;\n  color: #1d4ed8;\n  font-size: 11px;\n  font-weight: 800;\n  margin-right: 4px;\n}\n\n.eezy-avail-pill.b { background: #e0e7ff; color: #4338ca; }\n.eezy-avail-pill.d { background: #dcfce7; color: #166534; }\n\n/* Delivery Timelines Table & Detail (Screenshot 2) */\n.eezy-deliv-kpis {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.eezy-dkpi {\n  padding: 11px 13px;\n  border-radius: 10px;\n  border: 1px solid #e2e8f0;\n  background: #f8fafc;\n}\n\n.eezy-dkpi small {\n  display: block;\n  font-size: 10px;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: #64748b;\n  margin-bottom: 3px;\n}\n\n.eezy-dkpi strong {\n  font-size: 15px;\n  color: #0f172a;\n}\n\n.eezy-city-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));\n  gap: 10px;\n}\n\n.eezy-city-card {\n  padding: 11px 12px;\n  border-radius: 10px;\n  border: 1px solid #e2e8f0;\n  background: #ffffff;\n  display: grid;\n  gap: 4px;\n  font-size: 12px;\n}\n\n.eezy-city-card.is-live {\n  border-color: #16a34a;\n  background: #f0fdf4;\n}\n\n/* Profit Calculator */\n.eezy-prof-grid {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 16px;\n}\n\n.eezy-form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.eezy-fld label {\n  display: block;\n  font-size: 11px;\n  font-weight: 700;\n  color: #475569;\n  margin-bottom: 4px;\n}\n\n.eezy-fld input,\n.eezy-fld select {\n  width: 100%;\n  box-sizing: border-box;\n  padding: 7px 10px;\n  border: 1px solid #cbd5e1;\n  border-radius: 7px;\n  font-size: 13px;\n  background: #fff;\n}\n\n.eezy-m-foot {\n  padding: 11px 18px;\n  border-top: 1px solid #e2e8f0;\n  background: #f8fafc;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n\n/* Floating launcher pill (minimized) */\n#eezy-fab {\n  position: fixed;\n  right: 18px;\n  bottom: 18px;\n  z-index: 2147483640;\n  display: inline-flex;\n  align-items: center;\n  gap: 9px;\n  padding: 10px 15px;\n  border-radius: 999px;\n  background: #0b1c2c;\n  color: #ffffff;\n  border: 2px solid #2563eb;\n  box-shadow: 0 12px 30px rgba(11, 28, 44, 0.36);\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  font-size: 12.5px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n#eezy-fab:hover { transform: translateY(-2px); }\n\n@media (max-width: 900px) {\n  .eezy-strip-grid { grid-template-columns: repeat(3, 1fr); }\n  .eezy-lqi-layout, .eezy-prof-grid { grid-template-columns: 1fr; }\n  .eezy-deliv-kpis { grid-template-columns: repeat(2, 1fr); }\n  .eezy-details-drawer { grid-template-columns: repeat(2, 1fr); }\n}\n\n\n#eezy-login-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483647;\n  background: rgba(11, 28, 44, 0.56);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 16px;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n}\n#eezy-login-card {\n  width: 100%;\n  max-width: 390px;\n  background: #ffffff;\n  border-radius: 14px;\n  overflow: hidden;\n  box-shadow: 0 24px 60px rgba(11, 28, 44, 0.35);\n  border: 1px solid #d7e2ed;\n  color: #0b1c2c;\n}\n#eezy-login-card .ezl-head {\n  background: linear-gradient(135deg, #0b1c2c, #163d61);\n  color: #ffffff;\n  padding: 16px 18px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n}\n#eezy-login-card .ezl-brand {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n#eezy-login-card .ezl-logo {\n  width: 32px;\n  height: 32px;\n  border-radius: 8px;\n  background: #2563eb;\n  color: #ffffff;\n  font-weight: 900;\n  font-size: 16px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n#eezy-login-card .ezl-brand strong {\n  display: block;\n  font-size: 15px;\n  line-height: 1.2;\n}\n#eezy-login-card .ezl-brand small {\n  display: block;\n  font-size: 11px;\n  color: #cbd5e1;\n}\n#eezy-login-card .ezl-close {\n  background: rgba(255, 255, 255, 0.14);\n  border: 0;\n  color: #ffffff;\n  width: 28px;\n  height: 28px;\n  border-radius: 7px;\n  font-size: 18px;\n  line-height: 1;\n  cursor: pointer;\n}\n#eezy-login-card .ezl-close:hover {\n  background: rgba(255, 255, 255, 0.24);\n}\n#eezy-login-card .ezl-body {\n  padding: 18px;\n  display: grid;\n  gap: 11px;\n}\n#eezy-login-card label {\n  display: block;\n  font-size: 12px;\n  font-weight: 700;\n  color: #334155;\n  margin-bottom: 4px;\n}\n#eezy-login-card input {\n  width: 100%;\n  box-sizing: border-box;\n  padding: 9px 11px;\n  border: 1px solid #cbd5e1;\n  border-radius: 8px;\n  font-size: 13px;\n  color: #0b1c2c;\n  background: #ffffff;\n}\n#eezy-login-card input:focus {\n  outline: none;\n  border-color: #1f6fa8;\n  box-shadow: 0 0 0 3px rgba(31, 111, 168, 0.16);\n}\n#eezy-login-card .ezl-submit {\n  width: 100%;\n  padding: 10px 14px;\n  border: 0;\n  border-radius: 9px;\n  background: #1f6fa8;\n  color: #ffffff;\n  font-weight: 700;\n  font-size: 13px;\n  cursor: pointer;\n  margin-top: 2px;\n}\n#eezy-login-card .ezl-submit:hover:not(:disabled) {\n  background: #175987;\n}\n#eezy-login-card .ezl-submit:disabled {\n  opacity: 0.7;\n  cursor: wait;\n}\n#eezy-login-card .ezl-msg {\n  font-size: 12px;\n  padding: 8px 10px;\n  border-radius: 8px;\n  display: none;\n}\n#eezy-login-card .ezl-msg.err {\n  display: block;\n  background: #fef2f2;\n  color: #991b1b;\n  border: 1px solid #fecaca;\n}\n#eezy-login-card .ezl-msg.ok {\n  display: block;\n  background: #ecfdf5;\n  color: #065f46;\n  border: 1px solid #a7f3d0;\n}\n#eezy-login-card .ezl-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  font-size: 11px;\n  color: #64748b;\n  padding-top: 6px;\n  border-top: 1px solid #e2e8f0;\n}\n#eezy-login-card .ezl-foot a {\n  color: #1f6fa8;\n  font-weight: 700;\n  text-decoration: none;\n}\n#eezy-login-card .ezl-logout {\n  width: 100%;\n  padding: 8px 12px;\n  border: 1px solid #fecaca;\n  background: #fef2f2;\n  color: #b91c1c;\n  border-radius: 8px;\n  font-weight: 700;\n  font-size: 12.5px;\n  cursor: pointer;\n}\n";
+  const FULL_CSS = "/* ==========================================================================\n   EEZYLIFE AMAZON.IN SELLER SUITE v2.0 — SellerApp-Inspired Clean Light UI\n   ========================================================================== */\n\n/* 1. Inline Product Top Intelligence Strip (Screenshot 3) */\n#eezy-top-strip {\n  margin: 10px 0 14px;\n  background: #ffffff;\n  border: 1px solid #d9e2ec;\n  border-radius: 12px;\n  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  color: #0f172a;\n  overflow: hidden;\n  position: relative;\n  z-index: 20;\n}\n\n.eezy-strip-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  padding: 9px 14px;\n  border-bottom: 1px solid #eef2f6;\n  background: #f8fafc;\n}\n\n.eezy-strip-brand {\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  font-size: 12px;\n  font-weight: 700;\n}\n\n.eezy-mark {\n  width: 22px;\n  height: 22px;\n  border-radius: 6px;\n  background: linear-gradient(135deg, #0b1c2c, #2563eb);\n  color: #fff;\n  font-size: 11.5px;\n  font-weight: 900;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n\n.eezy-asin-tag {\n  padding: 3px 9px;\n  border-radius: 6px;\n  border: 1px solid #cbd5e1;\n  background: #ffffff;\n  font-size: 11.5px;\n  font-weight: 700;\n  color: #334155;\n  cursor: pointer;\n}\n\n.eezy-asin-tag:hover { border-color: #2563eb; color: #2563eb; }\n\n.eezy-live-tag {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  font-size: 10.5px;\n  font-weight: 700;\n  color: #047857;\n  background: #ecfdf5;\n  border: 1px solid #a7f3d0;\n  padding: 2px 8px;\n  border-radius: 999px;\n}\n\n.eezy-strip-actions {\n  display: flex;\n  gap: 7px;\n  flex-wrap: wrap;\n}\n\n.eezy-sbtn {\n  padding: 6px 11px;\n  border-radius: 7px;\n  border: 1px solid #cbd5e1;\n  background: #ffffff;\n  color: #0f172a;\n  font-size: 11.5px;\n  font-weight: 700;\n  cursor: pointer;\n  text-decoration: none;\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n}\n\n.eezy-sbtn:hover { background: #f1f5f9; border-color: #94a3b8; }\n\n.eezy-sbtn.primary {\n  background: #2563eb;\n  border-color: #2563eb;\n  color: #ffffff;\n}\n\n.eezy-sbtn.primary:hover { background: #1d4ed8; }\n\n.eezy-strip-grid {\n  display: grid;\n  grid-template-columns: repeat(6, minmax(0, 1fr));\n}\n\n.eezy-kpi-cell {\n  padding: 12px 14px;\n  border-right: 1px solid #eef2f6;\n  display: grid;\n  gap: 3px;\n  align-content: start;\n  cursor: default;\n}\n\n.eezy-kpi-cell:last-child { border-right: 0; }\n\n.eezy-kpi-cell.is-click { cursor: pointer; transition: background 0.14s ease; }\n.eezy-kpi-cell.is-click:hover { background: #f8fbff; }\n\n.eezy-kpi-lbl {\n  font-size: 10px;\n  font-weight: 700;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n  color: #64748b;\n}\n\n.eezy-kpi-val {\n  font-size: 18px;\n  font-weight: 800;\n  color: #0f172a;\n  letter-spacing: -0.02em;\n  line-height: 1.2;\n}\n\n.eezy-kpi-sub {\n  font-size: 11.5px;\n  color: #475569;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.eezy-kpi-link {\n  font-size: 11px;\n  font-weight: 700;\n  color: #2563eb;\n  cursor: pointer;\n}\n\n.eezy-lqi-pill {\n  display: inline-block;\n  width: fit-content;\n  padding: 1px 8px;\n  border-radius: 999px;\n  font-size: 10.5px;\n  font-weight: 700;\n}\n\n.eezy-lqi-pill.high { background: #dcfce7; color: #166534; }\n.eezy-lqi-pill.med { background: #fef3c7; color: #92400e; }\n.eezy-lqi-pill.low { background: #fee2e2; color: #991b1b; }\n\n.eezy-strip-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 7px 14px;\n  border-top: 1px solid #eef2f6;\n  background: #fafcfe;\n  font-size: 11.5px;\n  color: #475569;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n\n.eezy-details-drawer {\n  padding: 12px 14px;\n  border-top: 1px solid #eef2f6;\n  background: #f8fafc;\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 10px;\n  font-size: 12px;\n}\n\n/* 2. Inline White Card on Search Results (Clean non-overlapping layout) */\n.eezy-serp-card {\n  display: block;\n  box-sizing: border-box;\n  width: calc(100% - 16px);\n  max-width: 100%;\n  min-width: 0;\n  margin: 10px 8px 8px;\n  border: 1px solid #d7e2ed;\n  border-radius: 10px;\n  background: #ffffff;\n  overflow: hidden;\n  clear: both;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  color: #0f172a;\n  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);\n}\n\n.eezy-sc-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  flex-wrap: wrap;\n  padding: 7px 12px;\n  background: #f8fafc;\n  border-bottom: 1px solid #e6edf5;\n}\n\n.eezy-sc-asin {\n  font-size: 11.5px;\n  color: #475569;\n  white-space: nowrap;\n}\n\n.eezy-sc-asin strong {\n  color: #0f172a;\n}\n\n.eezy-sc-top {\n  padding: 9px 12px;\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));\n  gap: 5px 14px;\n}\n\n.eezy-fba-tag {\n  padding: 2px 8px;\n  border-radius: 5px;\n  font-size: 10.5px;\n  font-weight: 800;\n  background: #059669;\n  color: #ffffff;\n  white-space: nowrap;\n  flex-shrink: 0;\n}\n\n.eezy-fba-tag.is-fbm { background: #1f6fa8; }\n\n.eezy-sc-row {\n  display: flex;\n  align-items: baseline;\n  gap: 6px;\n  font-size: 11.5px;\n  color: #64748b;\n  min-width: 0;\n}\n\n.eezy-sc-row strong {\n  color: #0f172a;\n  overflow-wrap: anywhere;\n}\n\n.eezy-sc-copy {\n  cursor: pointer;\n  color: #2563eb;\n  font-weight: 700;\n}\n\n.eezy-sc-foot {\n  background: #eef5fc;\n  border-top: 1px solid #dbe7f3;\n  padding: 7px 12px;\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  text-align: center;\n  font-size: 11px;\n  color: #334155;\n}\n\n.eezy-sc-foot strong {\n  display: block;\n  font-size: 13px;\n  color: #0f172a;\n}\n\n.eezy-sc-foot .ok { color: #059669; font-weight: 900; }\n.eezy-sc-foot .no { color: #94a3b8; font-weight: 900; }\n\n/* 3. Floating Suite Modal (LQI Ring, Keyword T/B/D Table, Delivery Timelines, Profit, Reviews) */\n#eezy-modal-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483645;\n  background: rgba(15, 23, 42, 0.45);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 20px;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n}\n\n#eezy-modal {\n  width: min(980px, 96vw);\n  max-height: 90vh;\n  background: #ffffff;\n  border-radius: 14px;\n  border: 1px solid #d7e2ed;\n  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.32);\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  color: #0f172a;\n}\n\n.eezy-m-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  padding: 12px 18px;\n  border-bottom: 1px solid #e2e8f0;\n  background: #ffffff;\n}\n\n/* Product Thumbnail & Title Banner inside strip & modal */\n.eezy-prod-banner {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  padding: 9px 14px;\n  border-bottom: 1px solid #eef2f6;\n  background: #ffffff;\n}\n\n.eezy-prod-thumb,\n.eezy-m-thumb,\n.eezy-snap-thumb {\n  border-radius: 7px;\n  border: 1px solid #e2e8f0;\n  background: #ffffff;\n  object-fit: contain;\n  flex-shrink: 0;\n}\n\n.eezy-prod-thumb { width: 42px; height: 42px; padding: 2px; }\n.eezy-m-thumb { width: 40px; height: 40px; padding: 2px; }\n.eezy-snap-thumb { width: 48px; height: 48px; padding: 2px; }\n\n.eezy-prod-info {\n  min-width: 0;\n  display: grid;\n  gap: 2px;\n}\n\n.eezy-prod-info strong {\n  font-size: 13px;\n  color: #0f172a;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.eezy-prod-info span {\n  font-size: 11.5px;\n  color: #64748b;\n}\n\n.eezy-m-prod-title {\n  font-size: 12px;\n  font-weight: 600;\n  color: #334155;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  max-width: 580px;\n}\n\n.eezy-snap-head {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  padding-bottom: 8px;\n  border-bottom: 1px solid #e2e8f0;\n}\n\n.eezy-hist-box {\n  border: 1px solid #e2e8f0;\n  border-radius: 10px;\n  padding: 12px 14px;\n  background: #f8fafc;\n  display: grid;\n  gap: 6px;\n}\n\n.eezy-hist-row {\n  display: grid;\n  grid-template-columns: 30px minmax(0, 1fr) 38px;\n  align-items: center;\n  gap: 8px;\n  font-size: 12px;\n  color: #334155;\n}\n\n.eezy-hist-track {\n  height: 8px;\n  border-radius: 999px;\n  background: #e2e8f0;\n  overflow: hidden;\n}\n\n.eezy-hist-fill {\n  height: 100%;\n  border-radius: 999px;\n  background: #f59e0b;\n}\n\n.eezy-topic-row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 9px;\n}\n\n.eezy-topic-pill {\n  padding: 2px 9px;\n  border-radius: 999px;\n  font-size: 11px;\n  font-weight: 700;\n  background: #e2e8f0;\n  color: #334155;\n}\n\n.eezy-topic-pill.pos { background: #dcfce7; color: #166534; }\n.eezy-topic-pill.neg { background: #fee2e2; color: #991b1b; }\n.eezy-topic-pill.mix { background: #fef3c7; color: #92400e; }\n\n.eezy-m-head-left {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n\n.eezy-m-head h2 {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 800;\n  color: #0f172a;\n}\n\n.eezy-m-tabs {\n  display: flex;\n  gap: 2px;\n  padding: 0 18px;\n  border-bottom: 1px solid #e2e8f0;\n  background: #f8fafc;\n  overflow-x: auto;\n}\n\n.eezy-m-tab {\n  padding: 10px 13px;\n  border: 0;\n  border-bottom: 2.5px solid transparent;\n  background: transparent;\n  font-size: 12.5px;\n  font-weight: 700;\n  color: #475569;\n  cursor: pointer;\n  white-space: nowrap;\n}\n\n.eezy-m-tab.active {\n  color: #2563eb;\n  border-bottom-color: #2563eb;\n  background: #ffffff;\n}\n\n.eezy-m-body {\n  padding: 16px 18px;\n  overflow-y: auto;\n  flex: 1;\n  display: grid;\n  gap: 14px;\n  align-content: start;\n}\n\n.eezy-m-close {\n  width: 30px;\n  height: 30px;\n  border-radius: 7px;\n  border: 1px solid #cbd5e1;\n  background: #fff;\n  color: #334155;\n  font-size: 15px;\n  cursor: pointer;\n}\n\n.eezy-m-close:hover { background: #f1f5f9; }\n\n/* LQI Ring Breakdown (Screenshot 4) */\n.eezy-lqi-layout {\n  display: grid;\n  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);\n  gap: 16px;\n}\n\n.eezy-lqi-hero {\n  display: flex;\n  align-items: center;\n  gap: 16px;\n  padding: 14px;\n  border-radius: 12px;\n  background: #f0fdf4;\n  border: 1px solid #bbf7d0;\n}\n\n.eezy-ring {\n  width: 68px;\n  height: 68px;\n  border-radius: 50%;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-shrink: 0;\n}\n\n.eezy-ring-inner {\n  width: 52px;\n  height: 52px;\n  border-radius: 50%;\n  background: #ffffff;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  font-size: 17px;\n  font-weight: 900;\n  color: #0f172a;\n}\n\n.eezy-lqi-list {\n  display: grid;\n  gap: 7px;\n}\n\n.eezy-lqi-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 8px 11px;\n  border-radius: 8px;\n  border: 1px solid #eef2f6;\n  background: #f8fafc;\n  font-size: 12.5px;\n}\n\n/* Keyword Table (Screenshot 5) */\n.eezy-kw-toolbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n\n.eezy-kw-table-wrap {\n  border: 1px solid #e2e8f0;\n  border-radius: 10px;\n  overflow-x: auto;\n}\n\n.eezy-kw-table {\n  width: 100%;\n  border-collapse: collapse;\n  font-size: 12.5px;\n}\n\n.eezy-kw-table th {\n  background: #f8fafc;\n  color: #475569;\n  font-size: 11px;\n  font-weight: 700;\n  text-transform: uppercase;\n  padding: 10px 12px;\n  text-align: left;\n  border-bottom: 1px solid #e2e8f0;\n  white-space: nowrap;\n}\n\n.eezy-kw-table td {\n  padding: 9px 12px;\n  border-bottom: 1px solid #f1f5f9;\n}\n\n.eezy-kw-table tr:hover td { background: #f8fbff; }\n\n.eezy-rel-pill {\n  padding: 2px 9px;\n  border-radius: 999px;\n  font-size: 11px;\n  font-weight: 700;\n  background: #ecfdf5;\n  color: #047857;\n  border: 1px solid #a7f3d0;\n}\n\n.eezy-rel-pill.med {\n  background: #eff6ff;\n  color: #1d4ed8;\n  border-color: #bfdbfe;\n}\n\n.eezy-avail-pill {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 22px;\n  height: 22px;\n  border-radius: 5px;\n  background: #dbeafe;\n  color: #1d4ed8;\n  font-size: 11px;\n  font-weight: 800;\n  margin-right: 4px;\n}\n\n.eezy-avail-pill.b { background: #e0e7ff; color: #4338ca; }\n.eezy-avail-pill.d { background: #dcfce7; color: #166534; }\n\n/* Delivery Timelines Table & Detail (Screenshot 2) */\n.eezy-deliv-kpis {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 10px;\n}\n\n.eezy-dkpi {\n  padding: 11px 13px;\n  border-radius: 10px;\n  border: 1px solid #e2e8f0;\n  background: #f8fafc;\n}\n\n.eezy-dkpi small {\n  display: block;\n  font-size: 10px;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: #64748b;\n  margin-bottom: 3px;\n}\n\n.eezy-dkpi strong {\n  font-size: 15px;\n  color: #0f172a;\n}\n\n.eezy-city-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));\n  gap: 10px;\n}\n\n.eezy-city-card {\n  padding: 11px 12px;\n  border-radius: 10px;\n  border: 1px solid #e2e8f0;\n  background: #ffffff;\n  display: grid;\n  gap: 4px;\n  font-size: 12px;\n}\n\n.eezy-city-card.is-live {\n  border-color: #16a34a;\n  background: #f0fdf4;\n}\n\n/* Profit Calculator */\n.eezy-prof-grid {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 16px;\n}\n\n.eezy-form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.eezy-fld label {\n  display: block;\n  font-size: 11px;\n  font-weight: 700;\n  color: #475569;\n  margin-bottom: 4px;\n}\n\n.eezy-fld input,\n.eezy-fld select {\n  width: 100%;\n  box-sizing: border-box;\n  padding: 7px 10px;\n  border: 1px solid #cbd5e1;\n  border-radius: 7px;\n  font-size: 13px;\n  background: #fff;\n}\n\n.eezy-m-foot {\n  padding: 11px 18px;\n  border-top: 1px solid #e2e8f0;\n  background: #f8fafc;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n\n/* Floating launcher pill (minimized) */\n#eezy-fab {\n  position: fixed;\n  right: 18px;\n  bottom: 18px;\n  z-index: 2147483640;\n  display: inline-flex;\n  align-items: center;\n  gap: 9px;\n  padding: 10px 15px;\n  border-radius: 999px;\n  background: #0b1c2c;\n  color: #ffffff;\n  border: 2px solid #2563eb;\n  box-shadow: 0 12px 30px rgba(11, 28, 44, 0.36);\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n  font-size: 12.5px;\n  font-weight: 700;\n  cursor: pointer;\n}\n\n#eezy-fab:hover { transform: translateY(-2px); }\n\n@media (max-width: 900px) {\n  .eezy-strip-grid { grid-template-columns: repeat(3, 1fr); }\n  .eezy-lqi-layout, .eezy-prof-grid { grid-template-columns: 1fr; }\n  .eezy-deliv-kpis { grid-template-columns: repeat(2, 1fr); }\n  .eezy-details-drawer { grid-template-columns: repeat(2, 1fr); }\n}\n\n\n#eezy-login-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483647;\n  background: rgba(11, 28, 44, 0.56);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 16px;\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif;\n}\n#eezy-login-card {\n  width: 100%;\n  max-width: 390px;\n  background: #ffffff;\n  border-radius: 14px;\n  overflow: hidden;\n  box-shadow: 0 24px 60px rgba(11, 28, 44, 0.35);\n  border: 1px solid #d7e2ed;\n  color: #0b1c2c;\n}\n#eezy-login-card .ezl-head {\n  background: linear-gradient(135deg, #0b1c2c, #163d61);\n  color: #ffffff;\n  padding: 16px 18px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n}\n#eezy-login-card .ezl-brand {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n#eezy-login-card .ezl-logo {\n  width: 32px;\n  height: 32px;\n  border-radius: 8px;\n  background: #2563eb;\n  color: #ffffff;\n  font-weight: 900;\n  font-size: 16px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n}\n#eezy-login-card .ezl-brand strong {\n  display: block;\n  font-size: 15px;\n  line-height: 1.2;\n}\n#eezy-login-card .ezl-brand small {\n  display: block;\n  font-size: 11px;\n  color: #cbd5e1;\n}\n#eezy-login-card .ezl-close {\n  background: rgba(255, 255, 255, 0.14);\n  border: 0;\n  color: #ffffff;\n  width: 28px;\n  height: 28px;\n  border-radius: 7px;\n  font-size: 18px;\n  line-height: 1;\n  cursor: pointer;\n}\n#eezy-login-card .ezl-close:hover {\n  background: rgba(255, 255, 255, 0.24);\n}\n#eezy-login-card .ezl-body {\n  padding: 18px;\n  display: grid;\n  gap: 11px;\n}\n#eezy-login-card label {\n  display: block;\n  font-size: 12px;\n  font-weight: 700;\n  color: #334155;\n  margin-bottom: 4px;\n}\n#eezy-login-card input {\n  width: 100%;\n  box-sizing: border-box;\n  padding: 9px 11px;\n  border: 1px solid #cbd5e1;\n  border-radius: 8px;\n  font-size: 13px;\n  color: #0b1c2c;\n  background: #ffffff;\n}\n#eezy-login-card input:focus {\n  outline: none;\n  border-color: #1f6fa8;\n  box-shadow: 0 0 0 3px rgba(31, 111, 168, 0.16);\n}\n#eezy-login-card .ezl-submit {\n  width: 100%;\n  padding: 10px 14px;\n  border: 0;\n  border-radius: 9px;\n  background: #1f6fa8;\n  color: #ffffff;\n  font-weight: 700;\n  font-size: 13px;\n  cursor: pointer;\n  margin-top: 2px;\n}\n#eezy-login-card .ezl-submit:hover:not(:disabled) {\n  background: #175987;\n}\n#eezy-login-card .ezl-submit:disabled {\n  opacity: 0.7;\n  cursor: wait;\n}\n#eezy-login-card .ezl-msg {\n  font-size: 12px;\n  padding: 8px 10px;\n  border-radius: 8px;\n  display: none;\n}\n#eezy-login-card .ezl-msg.err {\n  display: block;\n  background: #fef2f2;\n  color: #991b1b;\n  border: 1px solid #fecaca;\n}\n#eezy-login-card .ezl-msg.ok {\n  display: block;\n  background: #ecfdf5;\n  color: #065f46;\n  border: 1px solid #a7f3d0;\n}\n#eezy-login-card .ezl-foot {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  font-size: 11px;\n  color: #64748b;\n  padding-top: 6px;\n  border-top: 1px solid #e2e8f0;\n}\n#eezy-login-card .ezl-foot a {\n  color: #1f6fa8;\n  font-weight: 700;\n  text-decoration: none;\n}\n#eezy-login-card .ezl-logout {\n  width: 100%;\n  padding: 8px 12px;\n  border: 1px solid #fecaca;\n  background: #fef2f2;\n  color: #b91c1c;\n  border-radius: 8px;\n  font-weight: 700;\n  font-size: 12.5px;\n  cursor: pointer;\n}\n";
   if (typeof GM_addStyle === 'function') {
     GM_addStyle(FULL_CSS);
   } else {
@@ -649,60 +649,159 @@
     return '';
   }
 
-  function scrapeReviews() {
+  function parseReviewsFromDoc(doc = document) {
     const selectors = [
+      'li[data-hook="review"]',
+      'div[data-hook="review"]',
       '[data-hook="review"]',
       '#cm-cr-dp-review-list .review',
+      '#cm_cr-review_list .review',
       '#reviewsMedley .review',
       '.cr-widget-FocalReviews [data-hook="review"]',
       '[id^="customer_review-"]',
+      '.a-section.review.aok-relative',
     ];
     const seenIds = new Set();
     const nodes = [];
     for (const sel of selectors) {
-      for (const el of document.querySelectorAll(sel)) {
-        const key = el.id || cleanNodeText(el).slice(0, 80);
+      for (const el of doc.querySelectorAll(sel)) {
+        const key = el.id || cleanNodeText(el).slice(0, 90);
         if (!key || seenIds.has(key)) continue;
         seenIds.add(key);
         nodes.push(el);
-        if (nodes.length >= 16) break;
+        if (nodes.length >= 20) break;
       }
-      if (nodes.length >= 16) break;
+      if (nodes.length >= 20) break;
     }
 
     const items = nodes.map(el => {
-      const rStr = el.querySelector('[data-hook="review-star-rating"], [data-hook="cmps-review-star-rating"], .a-icon-star .a-icon-alt, .review-rating')?.textContent || '';
+      const rNode = el.querySelector(
+        '[data-hook="review-star-rating"], [data-hook="cmps-review-star-rating"], .a-icon-star .a-icon-alt, .review-rating, i[data-hook="review-star-rating"]'
+      );
+      const rStr = (rNode?.textContent || rNode?.getAttribute('aria-label') || '');
       const rMatch = rStr.match(/([\d.]+)/);
       const stars = rMatch ? Number(rMatch[1]) : 0;
-      const titleEl = el.querySelector('[data-hook="review-title"] span:not(.a-letter-space):last-child, [data-hook="review-title"] a, .review-title');
+
+      const titleEl = el.querySelector(
+        '[data-hook="review-title"] span:not(.a-letter-space):last-child, [data-hook="review-title"] a, [data-hook="review-title"], .review-title'
+      );
       const title = cleanNodeText(titleEl).replace(/^[\d.]+\s*out of\s*5\s*stars\s*/i, '').trim();
-      const bodyEl = el.querySelector('[data-hook="review-body"] span, [data-hook="review-body"], .review-text-content');
-      const body = cleanNodeText(bodyEl).slice(0, 280);
-      return { stars, title: title || 'Customer Review', body };
+
+      const bodyEl = el.querySelector(
+        '[data-hook="review-body"] span, [data-hook="review-body"], [data-hook="review-collapsed"], .review-text-content'
+      );
+      const body = cleanNodeText(bodyEl).replace(/\s*Read more\s*$/i, '').slice(0, 420);
+
+      const dateText = cleanNodeText(el.querySelector('[data-hook="review-date"]'));
+      const verified = !!el.querySelector('[data-hook="avp-badge"]');
+      return { stars, title: title || 'Customer Review', body, dateText, verified };
     }).filter(r => r.body && r.body.length > 4);
 
-    // Star distribution histogram (5★..1★ %) — visible even before review bodies load
-    const histogram = [];
-    const histRows = document.querySelectorAll('#histogramTable tr, ul.a-unordered-list.histogram li, [data-hook="rating-histogram"] li');
-    for (const row of histRows) {
-      const txt = cleanNodeText(row);
-      const sm = txt.match(/([1-5])\s*star/i);
-      const pm = txt.match(/(\d{1,3})\s*%/);
-      if (sm && pm) {
-        const star = Number(sm[1]);
-        const pct = Math.min(100, Number(pm[1]));
-        if (!histogram.some(h => h.star === star)) histogram.push({ star, pct });
-      }
-    }
-    histogram.sort((a, b) => b.star - a.star);
+    // Star distribution histogram (supports visible text AND Amazon aria-label!)
+    const histMap = new Map();
+    const putHist = (star, pct) => {
+      const s = Number(star);
+      const p = Math.min(100, Math.max(0, Number(pct)));
+      if (s >= 1 && s <= 5 && !histMap.has(s)) histMap.set(s, p);
+    };
 
-    // Amazon AI / Customer summary snippet when available
-    const summaryEl = document.querySelector('#product-summary p, [data-testid="overall-summary"], #cr-dp-summarization-attributes');
-    const summary = cleanNodeText(summaryEl).slice(0, 320);
+    const histNodes = doc.querySelectorAll(
+      '#histogramTable a, #histogramTable tr, #histogramTable li, ul.histogram li, [data-hook="rating-histogram"] li, a[aria-label*="percent of reviews have"], a[aria-label*="% of reviews have"]'
+    );
+    for (const row of histNodes) {
+      const aria = row.getAttribute('aria-label') || '';
+      const txt = aria || cleanNodeText(row);
+      let m = txt.match(/(\d{1,3})\s*(?:%|percent).*?([1-5])\s*star/i);
+      if (m) { putHist(m[2], m[1]); continue; }
+      m = txt.match(/([1-5])\s*star.*?(\d{1,3})\s*(?:%|percent)/i);
+      if (m) { putHist(m[1], m[2]); continue; }
+    }
+    const histogram = Array.from(histMap.entries())
+      .map(([star, pct]) => ({ star, pct }))
+      .sort((a, b) => b.star - a.star);
+
+    // Full Customer Summary (no harsh 320-char cutoff)
+    const summaryEl = doc.querySelector(
+      '#product-summary p, [data-testid="overall-summary"] p, [data-testid="overall-summary"], [data-hook="cr-insights-widget-summary"]'
+    );
+    const summary = cleanNodeText(summaryEl).slice(0, 1200);
+
+    // "Customers say" topic sentiment chips (Positive / Mixed / Negative)
+    const topics = [];
+    const seenTopics = new Set();
+    const topicNodes = doc.querySelectorAll(
+      '[data-hook="cr-insights-widget-aspects"] a, [data-hook="cr-insights-widget-aspects"] button, #cr-dp-summarization-attributes .cr-lighthouse-term, [data-testid^="aspect-"]'
+    );
+    for (const t of topicNodes) {
+      const label = cleanNodeText(t).replace(/\s*\d+\s*$/,'').trim();
+      const cls = `${t.className || ''} ${t.getAttribute('data-sentiment') || ''}`;
+      if (!label || label.length < 2 || label.length > 32 || seenTopics.has(label.toLowerCase())) continue;
+      seenTopics.add(label.toLowerCase());
+      let sentiment = 'neutral';
+      if (/positive|good|great/i.test(cls)) sentiment = 'pos';
+      else if (/negative|bad|poor/i.test(cls)) sentiment = 'neg';
+      else if (/mixed/i.test(cls)) sentiment = 'mix';
+      topics.push({ label, sentiment });
+      if (topics.length >= 12) break;
+    }
 
     const positive = items.filter(r => r.stars >= 4).length;
     const critical = items.filter(r => r.stars > 0 && r.stars <= 3).length;
-    return { items, positive, critical, histogram, summary };
+    return { items, positive, critical, histogram, summary, topics };
+  }
+
+  function scrapeReviews() {
+    return parseReviewsFromDoc(document);
+  }
+
+  const fetchedReviewCache = new Map();
+  let reviewsLoading = false;
+  let reviewsNote = '';
+
+  async function fetchLiveReviewsForAsin(asin, force = false) {
+    if (!asin) return;
+    if (!force && fetchedReviewCache.has(asin)) {
+      const cached = fetchedReviewCache.get(asin);
+      if (currentProduct && cached) {
+        currentProduct.reviews = cached;
+        if (modalOpen && activeModalTab === 'reviews') renderModal();
+      }
+      return;
+    }
+    reviewsLoading = true;
+    reviewsNote = 'Fetching live customer reviews from Amazon.in…';
+    if (modalOpen && activeModalTab === 'reviews') renderModal();
+
+    try {
+      const url = `${window.location.origin}/product-reviews/${asin}/?ie=UTF8&reviewerType=all_reviews&pageNumber=1`;
+      const res = await window.fetch(url, { credentials: 'include' });
+      const html = await res.text();
+      if (/ap\/signin|validateCaptcha/i.test(res.url || '') || /Type the characters you see/i.test(html)) {
+        reviewsNote = 'Amazon asked for sign-in/captcha to open the reviews page. Click "Open All Reviews ↗" to view directly.';
+        return;
+      }
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const parsed = parseReviewsFromDoc(doc);
+      const base = currentProduct?.reviews || { items: [], positive: 0, critical: 0, histogram: [], summary: '', topics: [] };
+      const merged = {
+        items: parsed.items.length > 0 ? parsed.items : base.items,
+        positive: parsed.items.length > 0 ? parsed.positive : base.positive,
+        critical: parsed.items.length > 0 ? parsed.critical : base.critical,
+        histogram: parsed.histogram.length > 0 ? parsed.histogram : base.histogram,
+        summary: base.summary || parsed.summary,
+        topics: base.topics?.length ? base.topics : parsed.topics,
+      };
+      fetchedReviewCache.set(asin, merged);
+      if (currentProduct) currentProduct.reviews = merged;
+      reviewsNote = merged.items.length > 0
+        ? `Loaded ${merged.items.length} real customer reviews directly from Amazon.in.`
+        : 'Amazon.in did not return review cards on this session. Click "Open All Reviews ↗" to inspect directly.';
+    } catch (_) {
+      reviewsNote = 'Could not fetch /product-reviews/ in background. Click "Open All Reviews ↗" to inspect directly.';
+    } finally {
+      reviewsLoading = false;
+      if (modalOpen && activeModalTab === 'reviews') renderModal();
+    }
   }
 
   function scrapeProduct() {
@@ -915,6 +1014,9 @@
     activeModalTab = tab;
     modalOpen = true;
     renderModal();
+    if (tab === 'reviews' && currentProduct.reviews.items.length === 0) {
+      fetchLiveReviewsForAsin(currentProduct.asin, false);
+    }
   }
 
   function renderModal() {
@@ -1140,8 +1242,8 @@
           ` : `
             <div class="eezy-deliv-kpis" style="grid-template-columns:repeat(3,1fr);">
               <div class="eezy-dkpi"><small>Overall Rating</small><strong>★ ${p.rating} (${p.reviewCount.toLocaleString('en-IN')})</strong></div>
-              <div class="eezy-dkpi"><small>Visible Positive (4–5★)</small><strong style="color:#047857;">${p.reviews.positive}</strong></div>
-              <div class="eezy-dkpi"><small>Visible Critical (1–3★)</small><strong style="color:#b91c1c;">${p.reviews.critical}</strong></div>
+              <div class="eezy-dkpi"><small>Positive (4–5★)</small><strong style="color:#047857;">${p.reviews.positive}</strong></div>
+              <div class="eezy-dkpi"><small>Critical (1–3★)</small><strong style="color:#b91c1c;">${p.reviews.critical}</strong></div>
             </div>
             ${p.reviews.histogram?.length > 0 ? `
               <div class="eezy-hist-box">
@@ -1156,29 +1258,47 @@
               </div>
             ` : ''}
             ${p.reviews.summary ? `
-              <div style="border:1px solid #dbe4ee;border-radius:10px;padding:11px 13px;background:#f8fbff;font-size:12px;color:#334155;line-height:1.5;">
-                <strong style="color:#0f172a;">Customer Summary:</strong> ${esc(p.reviews.summary)}
+              <div style="border:1px solid #dbe4ee;border-radius:10px;padding:12px 14px;background:#f8fbff;font-size:12.5px;color:#334155;line-height:1.55;">
+                <strong style="color:#0f172a;display:block;margin-bottom:4px;">Customers Say (Full Summary)</strong>
+                ${esc(p.reviews.summary)}
+                ${p.reviews.topics?.length ? `
+                  <div class="eezy-topic-row">
+                    ${p.reviews.topics.map(t => `<span class="eezy-topic-pill ${t.sentiment}">${esc(t.label)}</span>`).join('')}
+                  </div>
+                ` : ''}
               </div>
             ` : ''}
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-              <span style="font-size:12px;font-weight:700;color:#0f172a;">Loaded Customer Reviews (${p.reviews.items.length})</span>
-              <div style="display:flex;gap:7px;">
-                <button type="button" class="eezy-sbtn" id="eezy-rev-scroll">↓ Load Reviews Section</button>
-                <button type="button" class="eezy-sbtn primary" id="eezy-rev-refresh">↻ Refresh Reviews</button>
+              <div>
+                <span style="font-size:12.5px;font-weight:700;color:#0f172a;">Customer Reviews (${p.reviews.items.length})</span>
+                ${reviewsNote ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${esc(reviewsNote)}</div>` : ''}
+              </div>
+              <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                <a class="eezy-sbtn" href="https://www.amazon.in/product-reviews/${p.asin}/" target="_blank" rel="noreferrer">Open All Reviews ↗</a>
+                <button type="button" class="eezy-sbtn primary" id="eezy-rev-refresh" ${reviewsLoading ? 'disabled' : ''}>${reviewsLoading ? 'Loading…' : '↻ Fetch Live Reviews'}</button>
               </div>
             </div>
-            ${p.reviews.items.length === 0 ? `
-              <div style="padding:18px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;">
-                Amazon.in loads review text lazily when you scroll down. Click <strong>Load Reviews Section</strong>, wait 1 second, then click <strong>Refresh Reviews</strong>.
+            ${reviewsLoading ? `
+              <div style="padding:18px;text-align:center;color:#2563eb;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;font-weight:600;font-size:12.5px;">
+                Fetching live customer reviews from Amazon.in…
+              </div>
+            ` : p.reviews.items.length === 0 ? `
+              <div style="padding:18px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;font-size:12.5px;">
+                Click <strong>↻ Fetch Live Reviews</strong> to pull customer reviews from Amazon.in, or click <strong>Open All Reviews ↗</strong>.
               </div>
             ` : `
               <div style="display:grid;gap:8px;">
                 ${p.reviews.items.map(r => `
-                  <div style="border:1px solid #e2e8f0;border-radius:9px;padding:10px 12px;background:#f8fafc;">
-                    <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:3px;">
-                      <span style="color:#d97706;">★ ${r.stars || '—'}</span> · ${esc(r.title)}
+                  <div style="border:1px solid #e2e8f0;border-radius:9px;padding:11px 13px;background:#f8fafc;display:grid;gap:4px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                      <div style="font-size:12.5px;font-weight:700;color:#0f172a;">
+                        <span style="color:${r.stars >= 4 ? '#059669' : r.stars > 0 && r.stars <= 3 ? '#dc2626' : '#d97706'};">★ ${r.stars || '—'}</span> · ${esc(r.title)}
+                      </div>
+                      <div style="font-size:11px;color:#64748b;">
+                        ${r.verified ? '<span style="color:#b45309;font-weight:700;">Verified</span> · ' : ''}${esc(r.dateText || '')}
+                      </div>
                     </div>
-                    <div style="font-size:12px;color:#475569;line-height:1.45;">${esc(r.body)}</div>
+                    <div style="font-size:12px;color:#475569;line-height:1.5;">${esc(r.body)}</div>
                   </div>
                 `).join('')}
               </div>
@@ -1206,7 +1326,15 @@
       btn.onclick = () => {
         activeModalTab = btn.dataset.mtab;
         if (activeModalTab === 'reviews' && currentProduct) {
-          currentProduct.reviews = scrapeReviews();
+          const domRev = scrapeReviews();
+          if (domRev.items.length > 0 || !fetchedReviewCache.has(currentProduct.asin)) {
+            currentProduct.reviews = domRev;
+          }
+          renderModal();
+          if (currentProduct.reviews.items.length === 0 && !reviewsLoading) {
+            fetchLiveReviewsForAsin(currentProduct.asin, false);
+          }
+          return;
         }
         renderModal();
       };
@@ -1215,23 +1343,14 @@
     const revRefresh = document.getElementById('eezy-rev-refresh');
     if (revRefresh) {
       revRefresh.onclick = () => {
-        currentProduct.reviews = scrapeReviews();
-        renderModal();
-      };
-    }
-
-    const revScroll = document.getElementById('eezy-rev-scroll');
-    if (revScroll) {
-      revScroll.onclick = () => {
-        const el = document.querySelector('#reviewsMedley, #cm-cr-dp-review-list, #customerReviews');
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        else window.scrollTo({ top: document.body.scrollHeight * 0.72, behavior: 'smooth' });
-        setTimeout(() => {
-          if (currentProduct) {
-            currentProduct.reviews = scrapeReviews();
-            if (modalOpen && activeModalTab === 'reviews') renderModal();
-          }
-        }, 1200);
+        const domRev = scrapeReviews();
+        if (domRev.items.length > 0) {
+          currentProduct.reviews = domRev;
+          reviewsNote = `Refreshed ${domRev.items.length} reviews from this page.`;
+          renderModal();
+        } else {
+          fetchLiveReviewsForAsin(currentProduct.asin, true);
+        }
       };
     }
 

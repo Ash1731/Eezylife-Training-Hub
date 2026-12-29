@@ -384,60 +384,159 @@
     return '';
   }
 
-  function scrapeReviews() {
+  function parseReviewsFromDoc(doc = document) {
     const selectors = [
+      'li[data-hook="review"]',
+      'div[data-hook="review"]',
       '[data-hook="review"]',
       '#cm-cr-dp-review-list .review',
+      '#cm_cr-review_list .review',
       '#reviewsMedley .review',
       '.cr-widget-FocalReviews [data-hook="review"]',
       '[id^="customer_review-"]',
+      '.a-section.review.aok-relative',
     ];
     const seenIds = new Set();
     const nodes = [];
     for (const sel of selectors) {
-      for (const el of document.querySelectorAll(sel)) {
-        const key = el.id || cleanNodeText(el).slice(0, 80);
+      for (const el of doc.querySelectorAll(sel)) {
+        const key = el.id || cleanNodeText(el).slice(0, 90);
         if (!key || seenIds.has(key)) continue;
         seenIds.add(key);
         nodes.push(el);
-        if (nodes.length >= 16) break;
+        if (nodes.length >= 20) break;
       }
-      if (nodes.length >= 16) break;
+      if (nodes.length >= 20) break;
     }
 
     const items = nodes.map(el => {
-      const rStr = el.querySelector('[data-hook="review-star-rating"], [data-hook="cmps-review-star-rating"], .a-icon-star .a-icon-alt, .review-rating')?.textContent || '';
+      const rNode = el.querySelector(
+        '[data-hook="review-star-rating"], [data-hook="cmps-review-star-rating"], .a-icon-star .a-icon-alt, .review-rating, i[data-hook="review-star-rating"]'
+      );
+      const rStr = (rNode?.textContent || rNode?.getAttribute('aria-label') || '');
       const rMatch = rStr.match(/([\d.]+)/);
       const stars = rMatch ? Number(rMatch[1]) : 0;
-      const titleEl = el.querySelector('[data-hook="review-title"] span:not(.a-letter-space):last-child, [data-hook="review-title"] a, .review-title');
+
+      const titleEl = el.querySelector(
+        '[data-hook="review-title"] span:not(.a-letter-space):last-child, [data-hook="review-title"] a, [data-hook="review-title"], .review-title'
+      );
       const title = cleanNodeText(titleEl).replace(/^[\d.]+\s*out of\s*5\s*stars\s*/i, '').trim();
-      const bodyEl = el.querySelector('[data-hook="review-body"] span, [data-hook="review-body"], .review-text-content');
-      const body = cleanNodeText(bodyEl).slice(0, 280);
-      return { stars, title: title || 'Customer Review', body };
+
+      const bodyEl = el.querySelector(
+        '[data-hook="review-body"] span, [data-hook="review-body"], [data-hook="review-collapsed"], .review-text-content'
+      );
+      const body = cleanNodeText(bodyEl).replace(/\s*Read more\s*$/i, '').slice(0, 420);
+
+      const dateText = cleanNodeText(el.querySelector('[data-hook="review-date"]'));
+      const verified = !!el.querySelector('[data-hook="avp-badge"]');
+      return { stars, title: title || 'Customer Review', body, dateText, verified };
     }).filter(r => r.body && r.body.length > 4);
 
-    // Star distribution histogram (5★..1★ %) — visible even before review bodies load
-    const histogram = [];
-    const histRows = document.querySelectorAll('#histogramTable tr, ul.a-unordered-list.histogram li, [data-hook="rating-histogram"] li');
-    for (const row of histRows) {
-      const txt = cleanNodeText(row);
-      const sm = txt.match(/([1-5])\s*star/i);
-      const pm = txt.match(/(\d{1,3})\s*%/);
-      if (sm && pm) {
-        const star = Number(sm[1]);
-        const pct = Math.min(100, Number(pm[1]));
-        if (!histogram.some(h => h.star === star)) histogram.push({ star, pct });
-      }
-    }
-    histogram.sort((a, b) => b.star - a.star);
+    // Star distribution histogram (supports visible text AND Amazon aria-label!)
+    const histMap = new Map();
+    const putHist = (star, pct) => {
+      const s = Number(star);
+      const p = Math.min(100, Math.max(0, Number(pct)));
+      if (s >= 1 && s <= 5 && !histMap.has(s)) histMap.set(s, p);
+    };
 
-    // Amazon AI / Customer summary snippet when available
-    const summaryEl = document.querySelector('#product-summary p, [data-testid="overall-summary"], #cr-dp-summarization-attributes');
-    const summary = cleanNodeText(summaryEl).slice(0, 320);
+    const histNodes = doc.querySelectorAll(
+      '#histogramTable a, #histogramTable tr, #histogramTable li, ul.histogram li, [data-hook="rating-histogram"] li, a[aria-label*="percent of reviews have"], a[aria-label*="% of reviews have"]'
+    );
+    for (const row of histNodes) {
+      const aria = row.getAttribute('aria-label') || '';
+      const txt = aria || cleanNodeText(row);
+      let m = txt.match(/(\d{1,3})\s*(?:%|percent).*?([1-5])\s*star/i);
+      if (m) { putHist(m[2], m[1]); continue; }
+      m = txt.match(/([1-5])\s*star.*?(\d{1,3})\s*(?:%|percent)/i);
+      if (m) { putHist(m[1], m[2]); continue; }
+    }
+    const histogram = Array.from(histMap.entries())
+      .map(([star, pct]) => ({ star, pct }))
+      .sort((a, b) => b.star - a.star);
+
+    // Full Customer Summary (no harsh 320-char cutoff)
+    const summaryEl = doc.querySelector(
+      '#product-summary p, [data-testid="overall-summary"] p, [data-testid="overall-summary"], [data-hook="cr-insights-widget-summary"]'
+    );
+    const summary = cleanNodeText(summaryEl).slice(0, 1200);
+
+    // "Customers say" topic sentiment chips (Positive / Mixed / Negative)
+    const topics = [];
+    const seenTopics = new Set();
+    const topicNodes = doc.querySelectorAll(
+      '[data-hook="cr-insights-widget-aspects"] a, [data-hook="cr-insights-widget-aspects"] button, #cr-dp-summarization-attributes .cr-lighthouse-term, [data-testid^="aspect-"]'
+    );
+    for (const t of topicNodes) {
+      const label = cleanNodeText(t).replace(/\s*\d+\s*$/,'').trim();
+      const cls = `${t.className || ''} ${t.getAttribute('data-sentiment') || ''}`;
+      if (!label || label.length < 2 || label.length > 32 || seenTopics.has(label.toLowerCase())) continue;
+      seenTopics.add(label.toLowerCase());
+      let sentiment = 'neutral';
+      if (/positive|good|great/i.test(cls)) sentiment = 'pos';
+      else if (/negative|bad|poor/i.test(cls)) sentiment = 'neg';
+      else if (/mixed/i.test(cls)) sentiment = 'mix';
+      topics.push({ label, sentiment });
+      if (topics.length >= 12) break;
+    }
 
     const positive = items.filter(r => r.stars >= 4).length;
     const critical = items.filter(r => r.stars > 0 && r.stars <= 3).length;
-    return { items, positive, critical, histogram, summary };
+    return { items, positive, critical, histogram, summary, topics };
+  }
+
+  function scrapeReviews() {
+    return parseReviewsFromDoc(document);
+  }
+
+  const fetchedReviewCache = new Map();
+  let reviewsLoading = false;
+  let reviewsNote = '';
+
+  async function fetchLiveReviewsForAsin(asin, force = false) {
+    if (!asin) return;
+    if (!force && fetchedReviewCache.has(asin)) {
+      const cached = fetchedReviewCache.get(asin);
+      if (currentProduct && cached) {
+        currentProduct.reviews = cached;
+        if (modalOpen && activeModalTab === 'reviews') renderModal();
+      }
+      return;
+    }
+    reviewsLoading = true;
+    reviewsNote = 'Fetching live customer reviews from Amazon.in…';
+    if (modalOpen && activeModalTab === 'reviews') renderModal();
+
+    try {
+      const url = `${window.location.origin}/product-reviews/${asin}/?ie=UTF8&reviewerType=all_reviews&pageNumber=1`;
+      const res = await window.fetch(url, { credentials: 'include' });
+      const html = await res.text();
+      if (/ap\/signin|validateCaptcha/i.test(res.url || '') || /Type the characters you see/i.test(html)) {
+        reviewsNote = 'Amazon asked for sign-in/captcha to open the reviews page. Click "Open All Reviews ↗" to view directly.';
+        return;
+      }
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const parsed = parseReviewsFromDoc(doc);
+      const base = currentProduct?.reviews || { items: [], positive: 0, critical: 0, histogram: [], summary: '', topics: [] };
+      const merged = {
+        items: parsed.items.length > 0 ? parsed.items : base.items,
+        positive: parsed.items.length > 0 ? parsed.positive : base.positive,
+        critical: parsed.items.length > 0 ? parsed.critical : base.critical,
+        histogram: parsed.histogram.length > 0 ? parsed.histogram : base.histogram,
+        summary: base.summary || parsed.summary,
+        topics: base.topics?.length ? base.topics : parsed.topics,
+      };
+      fetchedReviewCache.set(asin, merged);
+      if (currentProduct) currentProduct.reviews = merged;
+      reviewsNote = merged.items.length > 0
+        ? `Loaded ${merged.items.length} real customer reviews directly from Amazon.in.`
+        : 'Amazon.in did not return review cards on this session. Click "Open All Reviews ↗" to inspect directly.';
+    } catch (_) {
+      reviewsNote = 'Could not fetch /product-reviews/ in background. Click "Open All Reviews ↗" to inspect directly.';
+    } finally {
+      reviewsLoading = false;
+      if (modalOpen && activeModalTab === 'reviews') renderModal();
+    }
   }
 
   function scrapeProduct() {
@@ -650,6 +749,9 @@
     activeModalTab = tab;
     modalOpen = true;
     renderModal();
+    if (tab === 'reviews' && currentProduct.reviews.items.length === 0) {
+      fetchLiveReviewsForAsin(currentProduct.asin, false);
+    }
   }
 
   function renderModal() {
@@ -875,8 +977,8 @@
           ` : `
             <div class="eezy-deliv-kpis" style="grid-template-columns:repeat(3,1fr);">
               <div class="eezy-dkpi"><small>Overall Rating</small><strong>★ ${p.rating} (${p.reviewCount.toLocaleString('en-IN')})</strong></div>
-              <div class="eezy-dkpi"><small>Visible Positive (4–5★)</small><strong style="color:#047857;">${p.reviews.positive}</strong></div>
-              <div class="eezy-dkpi"><small>Visible Critical (1–3★)</small><strong style="color:#b91c1c;">${p.reviews.critical}</strong></div>
+              <div class="eezy-dkpi"><small>Positive (4–5★)</small><strong style="color:#047857;">${p.reviews.positive}</strong></div>
+              <div class="eezy-dkpi"><small>Critical (1–3★)</small><strong style="color:#b91c1c;">${p.reviews.critical}</strong></div>
             </div>
             ${p.reviews.histogram?.length > 0 ? `
               <div class="eezy-hist-box">
@@ -891,29 +993,47 @@
               </div>
             ` : ''}
             ${p.reviews.summary ? `
-              <div style="border:1px solid #dbe4ee;border-radius:10px;padding:11px 13px;background:#f8fbff;font-size:12px;color:#334155;line-height:1.5;">
-                <strong style="color:#0f172a;">Customer Summary:</strong> ${esc(p.reviews.summary)}
+              <div style="border:1px solid #dbe4ee;border-radius:10px;padding:12px 14px;background:#f8fbff;font-size:12.5px;color:#334155;line-height:1.55;">
+                <strong style="color:#0f172a;display:block;margin-bottom:4px;">Customers Say (Full Summary)</strong>
+                ${esc(p.reviews.summary)}
+                ${p.reviews.topics?.length ? `
+                  <div class="eezy-topic-row">
+                    ${p.reviews.topics.map(t => `<span class="eezy-topic-pill ${t.sentiment}">${esc(t.label)}</span>`).join('')}
+                  </div>
+                ` : ''}
               </div>
             ` : ''}
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-              <span style="font-size:12px;font-weight:700;color:#0f172a;">Loaded Customer Reviews (${p.reviews.items.length})</span>
-              <div style="display:flex;gap:7px;">
-                <button type="button" class="eezy-sbtn" id="eezy-rev-scroll">↓ Load Reviews Section</button>
-                <button type="button" class="eezy-sbtn primary" id="eezy-rev-refresh">↻ Refresh Reviews</button>
+              <div>
+                <span style="font-size:12.5px;font-weight:700;color:#0f172a;">Customer Reviews (${p.reviews.items.length})</span>
+                ${reviewsNote ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${esc(reviewsNote)}</div>` : ''}
+              </div>
+              <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                <a class="eezy-sbtn" href="https://www.amazon.in/product-reviews/${p.asin}/" target="_blank" rel="noreferrer">Open All Reviews ↗</a>
+                <button type="button" class="eezy-sbtn primary" id="eezy-rev-refresh" ${reviewsLoading ? 'disabled' : ''}>${reviewsLoading ? 'Loading…' : '↻ Fetch Live Reviews'}</button>
               </div>
             </div>
-            ${p.reviews.items.length === 0 ? `
-              <div style="padding:18px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;">
-                Amazon.in loads review text lazily when you scroll down. Click <strong>Load Reviews Section</strong>, wait 1 second, then click <strong>Refresh Reviews</strong>.
+            ${reviewsLoading ? `
+              <div style="padding:18px;text-align:center;color:#2563eb;border:1px dashed #93c5fd;border-radius:10px;background:#eff6ff;font-weight:600;font-size:12.5px;">
+                Fetching live customer reviews from Amazon.in…
+              </div>
+            ` : p.reviews.items.length === 0 ? `
+              <div style="padding:18px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;font-size:12.5px;">
+                Click <strong>↻ Fetch Live Reviews</strong> to pull customer reviews from Amazon.in, or click <strong>Open All Reviews ↗</strong>.
               </div>
             ` : `
               <div style="display:grid;gap:8px;">
                 ${p.reviews.items.map(r => `
-                  <div style="border:1px solid #e2e8f0;border-radius:9px;padding:10px 12px;background:#f8fafc;">
-                    <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:3px;">
-                      <span style="color:#d97706;">★ ${r.stars || '—'}</span> · ${esc(r.title)}
+                  <div style="border:1px solid #e2e8f0;border-radius:9px;padding:11px 13px;background:#f8fafc;display:grid;gap:4px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                      <div style="font-size:12.5px;font-weight:700;color:#0f172a;">
+                        <span style="color:${r.stars >= 4 ? '#059669' : r.stars > 0 && r.stars <= 3 ? '#dc2626' : '#d97706'};">★ ${r.stars || '—'}</span> · ${esc(r.title)}
+                      </div>
+                      <div style="font-size:11px;color:#64748b;">
+                        ${r.verified ? '<span style="color:#b45309;font-weight:700;">Verified</span> · ' : ''}${esc(r.dateText || '')}
+                      </div>
                     </div>
-                    <div style="font-size:12px;color:#475569;line-height:1.45;">${esc(r.body)}</div>
+                    <div style="font-size:12px;color:#475569;line-height:1.5;">${esc(r.body)}</div>
                   </div>
                 `).join('')}
               </div>
@@ -941,7 +1061,15 @@
       btn.onclick = () => {
         activeModalTab = btn.dataset.mtab;
         if (activeModalTab === 'reviews' && currentProduct) {
-          currentProduct.reviews = scrapeReviews();
+          const domRev = scrapeReviews();
+          if (domRev.items.length > 0 || !fetchedReviewCache.has(currentProduct.asin)) {
+            currentProduct.reviews = domRev;
+          }
+          renderModal();
+          if (currentProduct.reviews.items.length === 0 && !reviewsLoading) {
+            fetchLiveReviewsForAsin(currentProduct.asin, false);
+          }
+          return;
         }
         renderModal();
       };
@@ -950,23 +1078,14 @@
     const revRefresh = document.getElementById('eezy-rev-refresh');
     if (revRefresh) {
       revRefresh.onclick = () => {
-        currentProduct.reviews = scrapeReviews();
-        renderModal();
-      };
-    }
-
-    const revScroll = document.getElementById('eezy-rev-scroll');
-    if (revScroll) {
-      revScroll.onclick = () => {
-        const el = document.querySelector('#reviewsMedley, #cm-cr-dp-review-list, #customerReviews');
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        else window.scrollTo({ top: document.body.scrollHeight * 0.72, behavior: 'smooth' });
-        setTimeout(() => {
-          if (currentProduct) {
-            currentProduct.reviews = scrapeReviews();
-            if (modalOpen && activeModalTab === 'reviews') renderModal();
-          }
-        }, 1200);
+        const domRev = scrapeReviews();
+        if (domRev.items.length > 0) {
+          currentProduct.reviews = domRev;
+          reviewsNote = `Refreshed ${domRev.items.length} reviews from this page.`;
+          renderModal();
+        } else {
+          fetchLiveReviewsForAsin(currentProduct.asin, true);
+        }
       };
     }
 
