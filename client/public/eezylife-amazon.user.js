@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.4
+// @version      2.0.5
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Training Hub.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -848,13 +848,162 @@
       .filter(t => t && !/Make sure this fits/i.test(t))
       .slice(0, 8);
 
-    const imageCount = document.querySelectorAll('#altImages li.imageThumbnail, #altImages li.item:not(.videoThumbnail)').length || 0;
-    const hasVideo = !!document.querySelector('#altImages li.videoThumbnail, #altImages .videoCount, [data-action="main-image-video"]');
-    const hasAPlus = !!document.querySelector('#aplus, #aplus3p_feature_div, #aplusBrandStory_feature_div');
-    const description = (document.querySelector('#productDescription')?.textContent || '').trim();
+  function extractImageCountAndVideo() {
+    let scriptCount = 0;
+    let scriptHasVideo = false;
+    const scripts = document.querySelectorAll('script');
+    for (const s of scripts) {
+      const txt = s.textContent || '';
+      if (!txt.includes('colorImages') && !txt.includes('ImageBlockATF')) continue;
+
+      if (/"videos"\s*:\s*\[\s*\{/.test(txt) || /'videos'\s*:\s*\[\s*\{/.test(txt) || /"videoCount"\s*:\s*[1-9]/.test(txt)) {
+        scriptHasVideo = true;
+      }
+
+      // Extract exact "initial": [...] image objects from ImageBlockATF / colorImages
+      const idx = txt.search(/['"]initial['"]\s*:\s*\[/);
+      if (idx >= 0) {
+        const slice = txt.slice(idx);
+        const hiMatches = slice.match(/"hiRes"\s*:\s*(?:"https?:\/\/[^"]+"|null)/g) || [];
+        const largeMatches = slice.match(/"large"\s*:\s*"https?:\/\/[^"]+"/g) || [];
+        const found = Math.max(hiMatches.length, largeMatches.length);
+        if (found > scriptCount) scriptCount = found;
+      }
+    }
+
+    // DOM fallback / visible gallery thumbnail check (excluding videos & 360 badges)
+    const thumbs = Array.from(document.querySelectorAll('#altImages li.imageThumbnail img'));
+    const uniq = new Set();
+    for (const img of thumbs) {
+      if (img.closest('.videoThumbnail, .videoCount, .a-hidden')) continue;
+      const src = (img.getAttribute('src') || '').trim();
+      if (!src || /transparent-pixel|grey-pixel|play-button|video/i.test(src)) continue;
+      // Normalize Amazon image ID (e.g. 71abcXYZ._SX38_SY50_.jpg -> 71abcXYZ)
+      const id = (src.match(/\/I\/([A-Za-z0-9+_-]+)\./) || [])[1] || src;
+      uniq.add(id);
+    }
+
+    // Check "+2" overlay badge on last thumbnail if Amazon hid extra images behind it
+    let plusExtra = 0;
+    const overlayTxt = cleanNodeText(document.querySelector('#altImages .textMoreImages, #altImages .a-overlay-text'));
+    const pm = overlayTxt.match(/\+\s*(\d+)/);
+    if (pm) plusExtra = Number(pm[1]) || 0;
+
+    const domCount = uniq.size + (plusExtra > 0 ? plusExtra : 0);
+    const imageCount = Math.max(scriptCount, domCount);
+
+    const hasVideo =
+      scriptHasVideo ||
+      !!document.querySelector('#altImages li.videoThumbnail, #altImages .videoCount, [data-action="main-image-video"], #ivVideosTabHeading');
+
+    return { imageCount, hasVideo };
+  }
+
+  function extractAPlusAndBrandInfo() {
+    // Exclude Brand Story container when counting A+ content images/modules
+    const aplusRoots = Array.from(
+      document.querySelectorAll('#aplus, #aplus3p_feature_div, #dpx-aplus-product-description_feature_div, #aplus_feature_div')
+    ).filter(el => !el.closest('#aplusBrandStory_feature_div'));
+
+    const aplusImgSet = new Set();
+    const aplusModules = new Set();
+    for (const root of aplusRoots) {
+      root.querySelectorAll('.aplus-module, .aplus-v2 .celwidget').forEach(m => {
+        if (!m.closest('#aplusBrandStory_feature_div')) aplusModules.add(m);
+      });
+      root.querySelectorAll('img').forEach(img => {
+        if (img.closest('#aplusBrandStory_feature_div')) return;
+        const src = (img.getAttribute('data-src') || img.getAttribute('src') || '').trim();
+        if (!/^https?:\/\//i.test(src)) return;
+        if (/transparent-pixel|grey-pixel|spinner|sprite|badge|icon|1x1/i.test(src)) return;
+        const wAttr = Number(img.getAttribute('width') || 0);
+        const hAttr = Number(img.getAttribute('height') || 0);
+        if ((wAttr > 0 && wAttr < 60) || (hAttr > 0 && hAttr < 60)) return;
+        const id = (src.match(/\/I\/([A-Za-z0-9+_-]+)\./) || [])[1] || src;
+        aplusImgSet.add(id);
+      });
+    }
+
+    const aPlusImageCount = aplusImgSet.size;
+    const aPlusModuleCount = aplusModules.size;
+    const hasAPlus = aPlusImageCount > 0 || aPlusModuleCount > 0 || !!document.querySelector('#aplus .aplus-v2, #aplus3p_feature_div .aplus-v2');
+
+    // Brand Story (separate #aplusBrandStory_feature_div section)
+    const bsRoot = document.querySelector('#aplusBrandStory_feature_div');
+    let hasBrandStory = false;
+    let brandStoryCardCount = 0;
+    if (bsRoot) {
+      const bsImgs = new Set();
+      bsRoot.querySelectorAll('img').forEach(img => {
+        const src = (img.getAttribute('data-src') || img.getAttribute('src') || '').trim();
+        if (/^https?:\/\//i.test(src) && !/transparent-pixel|grey-pixel|spinner/i.test(src)) {
+          const id = (src.match(/\/I\/([A-Za-z0-9+_-]+)\./) || [])[1] || src;
+          bsImgs.add(id);
+        }
+      });
+      const bsCards = bsRoot.querySelectorAll('.apm-brand-story-card, .aplus-brand-story-card, .brand-story-card, li.a-carousel-card').length;
+      brandStoryCardCount = bsCards;
+      hasBrandStory = bsImgs.size > 0 || bsCards > 0 || cleanNodeText(bsRoot).length > 25;
+    }
+
+    // Brand Store (byline link points to /stores/...)
+    const bylineLink = document.querySelector('#bylineInfo');
+    const bylineHref = bylineLink?.getAttribute('href') || '';
+    const hasBrandStore = /\/stores\//i.test(bylineHref);
+    const brandStoreUrl = hasBrandStore
+      ? (bylineHref.startsWith('http') ? bylineHref : `${window.location.origin}${bylineHref}`)
+      : '';
+
+    return { hasAPlus, aPlusImageCount, aPlusModuleCount, hasBrandStory, brandStoryCardCount, hasBrandStore, brandStoreUrl };
+  }
+
+  function extractVariationCount() {
+    // Only inspect visible twister swatch groups inside the main product form (no hidden/buffer duplicates)
+    const twister = document.querySelector('#twister_feature_div, #twister-plus-inline-twister, #twister');
+    if (!twister) return 1;
+
+    const isVisibleLi = li => {
+      if (!li || li.classList.contains('a-hidden') || li.classList.contains('swatchArrow') || li.classList.contains('dimension-value-hidden')) return false;
+      if (li.getAttribute('aria-hidden') === 'true') return false;
+      const st = window.getComputedStyle(li);
+      if (st.display === 'none' || st.visibility === 'hidden') return false;
+      return true;
+    };
+
+    // 1. Best accuracy: unique valid 10-char ASINs on visible swatch items
+    const asinSet = new Set();
+    const candidates = twister.querySelectorAll('li[data-asin], li[data-csa-c-item-id], li[data-defaultasin]');
+    for (const li of candidates) {
+      if (!isVisibleLi(li)) continue;
+      const val = (li.getAttribute('data-asin') || li.getAttribute('data-csa-c-item-id') || li.getAttribute('data-defaultasin') || '').trim().toUpperCase();
+      if (/^[A-Z0-9]{10}$/.test(val)) asinSet.add(val);
+    }
+    if (asinSet.size >= 1) return asinSet.size;
+
+    // 2. Fallback: count visible swatch buttons inside the largest single variation row (size/color/style)
+    const rowSelectors = [
+      '#inline-twister-row-size_name ul > li',
+      '#inline-twister-row-color_name ul > li',
+      '#inline-twister-row-style_name ul > li',
+      '#variation_size_name ul > li',
+      '#variation_color_name ul > li',
+      '#variation_style_name ul > li',
+    ];
+    let best = 0;
+    for (const sel of rowSelectors) {
+      const vis = Array.from(twister.querySelectorAll(sel)).filter(isVisibleLi);
+      if (vis.length > best) best = vis.length;
+    }
+    return best > 0 ? best : 1;
+  }
+
+    const { imageCount, hasVideo } = extractImageCountAndVideo();
+    const aplusInfo = extractAPlusAndBrandInfo();
+    const { hasAPlus, aPlusImageCount, aPlusModuleCount, hasBrandStory, brandStoryCardCount, hasBrandStore, brandStoreUrl } = aplusInfo;
+    const description = cleanNodeText(document.querySelector('#productDescription'));
 
     const bsrEntries = extractBsrEntries();
-    const variations = document.querySelectorAll('#twister li[data-defaultasin], #variation_color_name li, #variation_style_name li, [id^="inline-twister-row-"] li').length;
+    const variations = extractVariationCount();
 
     const soldBy = extractSoldBy();
 
@@ -899,6 +1048,12 @@
       imageCount,
       hasVideo,
       hasAPlus,
+      aPlusImageCount,
+      aPlusModuleCount,
+      hasBrandStory,
+      brandStoryCardCount,
+      hasBrandStore,
+      brandStoreUrl,
       description,
       bsrEntries,
       bsr: bsrEntries[0]?.rank || 0,
@@ -920,16 +1075,16 @@
 
   function computeLqi(p) {
     const titleLen = p.title.length;
-    const descLen = p.description.length || (p.hasAPlus ? 300 : 0);
     const checks = [
-      { label: 'Title', ok: titleLen >= 100 && titleLen <= 220, status: titleLen >= 100 ? 'Great' : titleLen >= 50 ? 'Average' : 'Poor', detail: `${titleLen} chars`, pts: 1.5 },
-      { label: 'Images', ok: p.imageCount >= 6, status: p.imageCount >= 6 ? 'Great' : p.imageCount >= 4 ? 'Average' : 'Poor', detail: `${p.imageCount} images`, pts: 1.5 },
-      { label: 'Description / A+', ok: descLen >= 250 || p.hasAPlus, status: p.hasAPlus ? 'Great' : descLen >= 250 ? 'Great' : 'Poor', detail: p.hasAPlus ? 'A+ Active' : `${descLen} chars`, pts: 1.5 },
-      { label: 'Bullet Points', ok: p.bullets.length >= 5, status: p.bullets.length >= 5 ? 'Great' : p.bullets.length >= 3 ? 'Average' : 'Poor', detail: `${p.bullets.length} bullets`, pts: 1.5 },
+      { label: 'Title', ok: titleLen >= 100 && titleLen <= 220, status: titleLen >= 100 ? 'Great' : titleLen >= 50 ? 'Average' : 'Poor', detail: `${titleLen} chars`, pts: 1.2 },
+      { label: 'Images (7+)', ok: p.imageCount >= 7, status: p.imageCount >= 7 ? 'Great' : p.imageCount >= 5 ? 'Average' : 'Poor', detail: `${p.imageCount} uploaded`, pts: 1.3 },
+      { label: 'A+ Content', ok: p.hasAPlus, status: p.hasAPlus ? 'Great' : 'Missing', detail: p.hasAPlus ? `${p.aPlusImageCount || 0} A+ imgs` : 'Not uploaded', pts: 1.3 },
+      { label: 'Bullet Points', ok: p.bullets.length >= 5, status: p.bullets.length >= 5 ? 'Great' : p.bullets.length >= 3 ? 'Average' : 'Poor', detail: `${p.bullets.length} bullets`, pts: 1.2 },
       { label: 'Ratings', ok: p.rating >= 4.0, status: p.rating >= 4.0 ? 'Great' : p.rating >= 3.5 ? 'Average' : 'Poor', detail: `${p.rating || 0} ★`, pts: 1.0 },
-      { label: 'Reviews', ok: p.reviewCount >= 200, status: p.reviewCount >= 200 ? 'Great' : p.reviewCount >= 25 ? 'Average' : 'Poor', detail: `${p.reviewCount} reviews`, pts: 1.0 },
+      { label: 'Reviews', ok: p.reviewCount >= 200, status: p.reviewCount >= 200 ? 'Great' : p.reviewCount >= 25 ? 'Average' : 'Poor', detail: `${p.reviewCount.toLocaleString('en-IN')} reviews`, pts: 1.0 },
       { label: 'Videos', ok: p.hasVideo, status: p.hasVideo ? 'Great' : 'Missing', detail: p.hasVideo ? 'Present' : 'No video', pts: 1.0 },
-      { label: 'A+ Content', ok: p.hasAPlus, status: p.hasAPlus ? 'Great' : 'Missing', detail: p.hasAPlus ? 'Enabled' : 'Not detected', pts: 1.0 },
+      { label: 'Brand Store', ok: p.hasBrandStore, status: p.hasBrandStore ? 'Great' : 'Missing', detail: p.hasBrandStore ? 'Active' : 'Not linked', pts: 1.0 },
+      { label: 'Brand Story', ok: p.hasBrandStory, status: p.hasBrandStory ? 'Great' : 'Missing', detail: p.hasBrandStory ? `Uploaded (${p.brandStoryCardCount || 1} cards)` : 'Not uploaded', pts: 1.0 },
     ];
     const score = +(checks.reduce((s, c) => {
       if (c.status === 'Great') return s + c.pts;
@@ -1117,6 +1272,10 @@
                   <div class="eezy-sc-row"><span>Price</span><strong>₹${p.sellingPrice.toLocaleString('en-IN')}${p.discountPct ? ` (-${p.discountPct}%)` : ''}</strong></div>
                   <div class="eezy-sc-row"><span>Fulfillment</span><strong>${p.fulfillment}</strong></div>
                   <div class="eezy-sc-row"><span>Variations</span><strong>${p.variations || 1}</strong></div>
+                  <div class="eezy-sc-row"><span>Images</span><strong>${p.imageCount} uploaded</strong></div>
+                  <div class="eezy-sc-row"><span>A+ Images</span><strong>${p.hasAPlus ? `✓ ${p.aPlusImageCount} uploaded` : 'Not uploaded'}</strong></div>
+                  <div class="eezy-sc-row"><span>Brand Store</span><strong>${p.hasBrandStore ? `<a href="${esc(p.brandStoreUrl)}" target="_blank" rel="noreferrer" style="color:#2563eb;text-decoration:none;">✓ Active ↗</a>` : 'Not linked'}</strong></div>
+                  <div class="eezy-sc-row"><span>Brand Story</span><strong>${p.hasBrandStory ? `✓ Uploaded` : 'Not uploaded'}</strong></div>
                   <div class="eezy-sc-row"><span>Bought / Mo</span><strong>${esc(p.boughtText || 'Not listed')}</strong></div>
                   <div class="eezy-sc-row"><span>BSR Rank</span><strong>${p.bsr ? `#${p.bsr.toLocaleString('en-IN')}` : 'Not listed'}</strong></div>
                 </div>
@@ -1178,7 +1337,10 @@
             </div>
           ` : activeModalTab === 'keywords' ? `
             <div class="eezy-kw-toolbar">
-              <input id="eezy-kw-search" type="search" value="${esc(kwSearch)}" placeholder="Filter real listing keywords…" style="padding:7px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:12.5px;min-width:220px;" />
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button type="button" class="eezy-sbtn" id="eezy-kw-back">← Back</button>
+                <input id="eezy-kw-search" type="search" value="${esc(kwSearch)}" placeholder="Filter real listing keywords…" style="padding:7px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:12.5px;min-width:210px;" />
+              </div>
               <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
                 <span style="font-size:11.5px;font-weight:700;color:${bytes <= 250 ? '#047857' : '#b91c1c'};">${bytes}/250 bytes</span>
                 <input id="eezy-kw-add-inp" placeholder="Add keyword…" style="padding:6px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:12px;width:140px;" />
@@ -1396,6 +1558,14 @@
       };
     }
 
+    const kwBackBtn = document.getElementById('eezy-kw-back');
+    if (kwBackBtn) {
+      kwBackBtn.onclick = () => {
+        activeModalTab = 'lqi';
+        renderModal();
+      };
+    }
+
     const kwSearchEl = document.getElementById('eezy-kw-search');
     if (kwSearchEl) {
       kwSearchEl.oninput = () => {
@@ -1524,7 +1694,7 @@
         </div>
         <div class="eezy-strip-foot">
           <span>
-            <strong>Sold By:</strong> ${esc(p.soldBy)} · <strong>${p.fulfillment}</strong> · <strong>ETA:</strong> ${esc(p.delivery.label)} (${esc(p.locationLabel)}) · <strong>Images:</strong> ${p.imageCount} · <strong>Video:</strong> ${p.hasVideo ? '✓' : '✗'} · <strong>A+:</strong> ${p.hasAPlus ? '✓' : '✗'}
+            <strong>Sold By:</strong> ${esc(p.soldBy)} · <strong>${p.fulfillment}</strong> · <strong>ETA:</strong> ${esc(p.delivery.label)} (${esc(p.locationLabel)}) · <strong>Images:</strong> ${p.imageCount} · <strong>Video:</strong> ${p.hasVideo ? '✓' : '✗'} · <strong>A+:</strong> ${p.hasAPlus ? `✓ (${p.aPlusImageCount})` : '✗'} · <strong>Brand Store:</strong> ${p.hasBrandStore ? `<a href="${esc(p.brandStoreUrl)}" target="_blank" rel="noreferrer" style="color:#2563eb;font-weight:700;text-decoration:none;">✓</a>` : '✗'} · <strong>Brand Story:</strong> ${p.hasBrandStory ? '✓' : '✗'}
           </span>
           <button type="button" class="eezy-kpi-link" id="eezy-s-toggle-details" style="border:0;background:none;">${detailsOpen ? 'Hide Details ▲' : 'More Details ▼'}</button>
         </div>
@@ -1705,8 +1875,8 @@
       injectProductTopStrip(currentProduct, currentLqi);
       mountFab();
 
-      // Re-scrape once after 1.6s in case Amazon Business lazy-loaded BSR / Sold By / Price
-      if (!currentProduct.bsr || !currentProduct.sellingPrice || currentProduct.soldBy === 'Not shown') {
+      // Re-scrape once after 1.6s in case Amazon Business lazy-loaded BSR / Sold By / Price / A+ / Brand Story
+      if (!currentProduct.bsr || !currentProduct.sellingPrice || currentProduct.soldBy === 'Not shown' || !currentProduct.hasAPlus || !currentProduct.hasBrandStory) {
         setTimeout(() => {
           if (!suiteMounted) return;
           const fresh = scrapeProduct();
@@ -1714,7 +1884,10 @@
           const improved =
             (fresh.bsr && !currentProduct.bsr) ||
             (fresh.sellingPrice > 0 && !currentProduct.sellingPrice) ||
-            (fresh.soldBy !== 'Not shown' && currentProduct.soldBy === 'Not shown');
+            (fresh.soldBy !== 'Not shown' && currentProduct.soldBy === 'Not shown') ||
+            (fresh.aPlusImageCount > (currentProduct.aPlusImageCount || 0)) ||
+            (fresh.hasBrandStory && !currentProduct.hasBrandStory) ||
+            (fresh.imageCount > (currentProduct.imageCount || 0));
           if (improved) {
             currentProduct = fresh;
             currentLqi = computeLqi(fresh);
