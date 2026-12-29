@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.9
+// @version      2.0.10
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Training Hub.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -936,8 +936,10 @@
       const txt = s.textContent || '';
       if (!txt.includes('colorImages') && !txt.includes('ImageBlockATF') && !txt.includes('mediaAsin')) continue;
 
-      if (/['"]videos['"]\s*:\s*\[\s*\{/.test(txt) || /['"]videoCount['"]\s*:\s*[1-9]/.test(txt)) {
-        scriptHasVideo = true;
+      // Strict video check: only count when ImageBlockATF belongs to THIS ASIN and explicitly declares >0 product videos
+      if (txt.includes('ImageBlockATF') && (!asin || txt.includes(asin))) {
+        const vcMatch = txt.match(/['"]videoCount['"]\s*:\s*(\d+)/);
+        if (vcMatch && Number(vcMatch[1]) > 0) scriptHasVideo = true;
       }
 
       // Parse strictly within the matching 'initial': [...] array (supports single & double quotes)
@@ -993,9 +995,25 @@
     const domCount = uniq.size + (plusExtra > 0 ? plusExtra : 0);
     const imageCount = Math.max(scriptCount, ivCount, domCount);
 
-    const hasVideo =
-      scriptHasVideo ||
-      !!document.querySelector('#altImages li.videoThumbnail, #altImages .videoCount, [data-action="main-image-video"], #ivVideosTabHeading');
+    // Strict visible video detection (ignores hidden Amazon templates & "0 VIDEOS" placeholders)
+    const visibleVideoThumbs = Array.from(document.querySelectorAll('#altImages li.videoThumbnail')).filter(li => {
+      if (li.classList.contains('a-hidden')) return false;
+      const st = window.getComputedStyle(li);
+      if (st.display === 'none' || st.visibility === 'hidden') return false;
+      return !!li.querySelector('img');
+    });
+
+    const videoCountEl = document.querySelector('#altImages .videoCount');
+    let parsedVideoBadge = 0;
+    if (videoCountEl && !videoCountEl.closest('.a-hidden')) {
+      const vcSt = window.getComputedStyle(videoCountEl);
+      if (vcSt.display !== 'none' && vcSt.visibility !== 'hidden') {
+        const vm = cleanNodeText(videoCountEl).match(/(\d+)/);
+        if (vm) parsedVideoBadge = Number(vm[1]) || 0;
+      }
+    }
+
+    const hasVideo = visibleVideoThumbs.length > 0 || parsedVideoBadge > 0 || scriptHasVideo;
 
     return { imageCount, hasVideo };
   }
