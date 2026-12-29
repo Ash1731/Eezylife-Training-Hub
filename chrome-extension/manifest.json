@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Eezylife Amazon.in Seller Audit",
+  "version": "1.0.0",
+  "description": "Floating Listing Quality Score (LQS), FBA/Easy Ship Profit & GST calculator, and 1-click sync to Eezylife Seller Hub on Amazon.in.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.amazon.in/*",
+    "https://eezylife-training-hub.onrender.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Eezylife Amazon.in Seller Audit"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.amazon.in/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

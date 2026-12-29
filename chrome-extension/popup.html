@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Eezylife Seller Audit</title>
+    <style>
+      body {
+        margin: 0;
+        width: 310px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+        background: #f4f6f9;
+        color: #0b1c2c;
+      }
+      .head {
+        background: #0b1c2c;
+        color: #fff;
+        padding: 14px 16px;
+        border-bottom: 3px solid #1f6fa8;
+      }
+      .head strong { display: block; font-size: 14px; }
+      .head span { font-size: 11px; color: #93c5fd; }
+      .body { padding: 14px 16px; display: grid; gap: 12px; }
+      label { display: block; font-size: 11.5px; font-weight: 700; margin-bottom: 4px; color: #334155; }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        font-size: 13px;
+      }
+      .btn {
+        width: 100%;
+        padding: 9px 12px;
+        border: 0;
+        border-radius: 8px;
+        background: #0b1c2c;
+        color: #fff;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .btn.brand { background: #1f6fa8; }
+      .btn.ghost { background: #fff; color: #0b1c2c; border: 1px solid #cbd5e1; }
+      .msg { font-size: 12px; padding: 8px 10px; border-radius: 7px; display: none; }
+      .msg.ok { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+      .msg.err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+      .row { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; }
+      a.link { color: #1f6fa8; text-decoration: none; font-size: 12px; font-weight: 600; text-align: center; display: block; }
+    </style>
+  </head>
+  <body>
+    <div class="head">
+      <strong>Eezylife Amazon.in Audit</strong>
+      <span>Floating SellerApp-style LQS &amp; Profit Widget</span>
+    </div>
+    <div class="body">
+      <div class="row">
+        <span>Auto-show on Amazon.in</span>
+        <input id="toggle-enabled" type="checkbox" style="width:auto;" checked />
+      </div>
+
+      <div id="logged-out-box" style="display:grid;gap:10px;">
+        <div>
+          <label for="email">Eezylife Work Email</label>
+          <input id="email" type="email" placeholder="name@eezylife.in" />
+        </div>
+        <div>
+          <label for="password">Password</label>
+          <input id="password" type="password" placeholder="••••••••" />
+        </div>
+        <button id="login-btn" class="btn brand" type="button">Connect Eezylife Account</button>
+      </div>
+
+      <div id="logged-in-box" style="display:none;gap:10px;">
+        <div style="background:#fff;border:1px solid #dbe4ee;border-radius:8px;padding:10px;">
+          <div style="font-size:11px;color:#64748b;">Connected as</div>
+          <strong id="user-name" style="font-size:13.5px;">—</strong>
+          <div id="user-email" style="font-size:11.5px;color:#475569;">—</div>
+        </div>
+        <button id="logout-btn" class="btn ghost" type="button">Disconnect</button>
+      </div>
+
+      <div id="status-msg" class="msg"></div>
+      <a class="link" href="https://eezylife-training-hub.vercel.app" target="_blank">Open Eezylife Seller Hub &rarr;</a>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>
