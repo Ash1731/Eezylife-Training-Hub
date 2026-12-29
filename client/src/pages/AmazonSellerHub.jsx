@@ -1013,12 +1013,12 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                   </a>
                 )}
                 <a
-                  href="https://www.tampermonkey.net/"
+                  href="https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo"
                   target="_blank"
                   rel="noreferrer"
                   className="btn amz-ext-ghost-btn"
                 >
-                  Get Free Tampermonkey
+                  Step 1: Add Tampermonkey (Free)
                   <IconExternalLink size={13} />
                 </a>
                 <a
@@ -1053,7 +1053,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                   <div>
                     <strong>Add Free Tampermonkey (One Time)</strong>
                     <p>
-                      Click <strong>Get Free Tampermonkey</strong> above and add it from the Chrome Web Store.
+                      Click <strong>Step 1: Add Tampermonkey (Free)</strong> above to open the official Chrome Web Store and click <strong>Add to Chrome</strong>.
                       On Chrome 138+, open <code>chrome://extensions</code> → Tampermonkey → <strong>Details</strong> → turn ON <strong>Allow User Scripts</strong>.
                     </p>
                   </div>
