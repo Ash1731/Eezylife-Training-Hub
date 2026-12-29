@@ -60,24 +60,243 @@
     return { days: null, shortDate: '', label: 'Standard' };
   }
 
+  function cleanNodeText(el) {
+    if (!el) return '';
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('script, style, noscript, template').forEach(n => n.remove());
+    return (clone.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
   function extractBsrEntries() {
-    const src =
-      (document.querySelector('#detailBulletsWrapper_feature_div')?.textContent || '') +
-      '\n' +
-      (document.querySelector('#productDetails_detailBullets_sections1')?.textContent || '') +
-      '\n' +
-      (document.querySelector('#productDetails_db_sections')?.textContent || '');
     const entries = [];
-    const rx = /#([\d,]+)\s+in\s+([A-Za-z0-9 &,'()-]+?)(?:\s*\(|$|\n)/g;
-    let match;
-    while ((match = rx.exec(src)) !== null && entries.length < 3) {
-      const rank = Math.round(parseNumber(match[1]));
-      const cat = match[2].trim();
-      if (rank > 0 && cat && !entries.some(e => e.rank === rank)) {
+    const seen = new Set();
+    const pushMatch = (rankRaw, catRaw) => {
+      const rank = Math.round(parseNumber(rankRaw));
+      const cat = String(catRaw || '')
+        .replace(/\(\s*See Top.*$/i, '')
+        .replace(/\s+/g, ' ')
+        .replace(/[:.,;-]+$/, '')
+        .trim();
+      if (rank <= 0 || !cat || cat.length < 2 || cat.length > 60) return;
+      const key = `${rank}|${cat.toLowerCase()}`;
+      if (!seen.has(key) && entries.length < 4) {
+        seen.add(key);
         entries.push({ rank, category: cat });
       }
+    };
+
+    const parseChunk = text => {
+      const clean = String(text || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+      const rx = /#?\s*([\d,]+)\s+in\s+([A-Za-z][A-Za-z0-9 &,'()/-]{1,55}?)(?=\s*(?:\(|#|\d+\s+in\s+|$|\||;|\n))/g;
+      let m;
+      while ((m = rx.exec(clean)) !== null && entries.length < 4) {
+        if (/^See Top/i.test(m[2])) continue;
+        pushMatch(m[1], m[2]);
+      }
+    };
+
+    // 1. Structured table rows explicitly labeled "Best Sellers Rank" / "Bestseller"
+    const rows = document.querySelectorAll(
+      '#prodDetails tr, #productDetails_detailBullets_sections1 tr, #productDetails_db_sections tr, table.prodDetTable tr'
+    );
+    for (const tr of rows) {
+      const label = cleanNodeText(tr.querySelector('th, td:first-child'));
+      if (/best\s*sellers?\s*rank|bestseller/i.test(label)) {
+        const valCell = tr.querySelector('td') || tr;
+        parseChunk(cleanNodeText(valCell));
+      }
     }
+
+    // 2. Bullet-style detail sections
+    if (entries.length === 0) {
+      const containers = [
+        '#detailBulletsWrapper_feature_div',
+        '#detailBullets_feature_div',
+        '#productDetails_detailBullets_sections1',
+        '#productDetails_db_sections',
+        '#prodDetails',
+      ];
+      for (const sel of containers) {
+        const el = document.querySelector(sel);
+        if (!el) continue;
+        const txt = cleanNodeText(el);
+        const idx = txt.search(/best\s*sellers?\s*rank/i);
+        if (idx >= 0) {
+          parseChunk(txt.slice(idx, idx + 320));
+        }
+      }
+    }
+
+    // 3. Fallback: any visible element containing "Best Sellers Rank"
+    if (entries.length === 0) {
+      const fullTxt = cleanNodeText(document.querySelector('#dp-container') || document.body);
+      const idx = fullTxt.search(/best\s*sellers?\s*rank/i);
+      if (idx >= 0) {
+        parseChunk(fullTxt.slice(idx, idx + 320));
+      }
+    }
+
     return entries;
+  }
+
+  function extractPriceAndMrp() {
+    const parseInr = str => {
+      const s = String(str || '').replace(/\u00a0/g, ' ').replace(/,/g, '');
+      const m = s.match(/(\d+(?:\.\d{1,2})?)/);
+      const n = m ? Number(m[1]) : 0;
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+
+    const priceContainers = [
+      '#corePriceDisplay_desktop_feature_div',
+      '#corePrice_feature_div',
+      '#apex_desktop_newAccordionRow',
+      '#apex_desktop',
+      '#desktop_buybox',
+      '#buybox',
+      '#tp_price_block_total_price_ww',
+      '#centerCol',
+    ];
+
+    let sellingPrice = 0;
+
+    // 1. Prefer Amazon Business "incl. GST" price when present (matches real buyer payout price)
+    for (const sel of priceContainers) {
+      const root = document.querySelector(sel);
+      if (!root) continue;
+      const txt = cleanNodeText(root);
+      const inclMatch = txt.match(/(?:₹|Rs\.?|\()\s*([\d,]+(?:\.\d{1,2})?)\s*incl\.?\s*GST/i);
+      if (inclMatch) {
+        const val = parseInr(inclMatch[1]);
+        if (val > 0) { sellingPrice = val; break; }
+      }
+    }
+
+    // 2. Standard .priceToPay / .a-price (ignoring strikethrough MRP)
+    if (!sellingPrice) {
+      const priceSelectors = [
+        '.priceToPay .a-offscreen',
+        '#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen',
+        '#corePrice_feature_div .a-price:not(.a-text-price) .a-offscreen',
+        '#apex_desktop .priceToPay .a-offscreen',
+        '#tp_price_block_total_price_ww .a-offscreen',
+        '#desktop_buybox .a-price:not(.a-text-price) .a-offscreen',
+        '.a-price:not(.a-text-price):not([data-a-strike="true"]) .a-offscreen',
+      ];
+      for (const sel of priceSelectors) {
+        for (const el of document.querySelectorAll(sel)) {
+          const val = parseInr(el.textContent);
+          if (val > 0) { sellingPrice = val; break; }
+        }
+        if (sellingPrice) break;
+      }
+    }
+
+    // 3. Fallback whole + fraction (Amazon Business splits price into whole + sup fraction)
+    if (!sellingPrice) {
+      const blocks = document.querySelectorAll(
+        '#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price), #corePrice_feature_div .a-price:not(.a-text-price), .priceToPay, #desktop_buybox .a-price:not(.a-text-price)'
+      );
+      for (const blk of blocks) {
+        const whole = blk.querySelector('.a-price-whole')?.textContent || '';
+        const frac = blk.querySelector('.a-price-fraction')?.textContent || '0';
+        const val = parseInr(`${whole.replace(/\.$/, '')}.${frac}`);
+        if (val > 0) { sellingPrice = val; break; }
+      }
+    }
+
+    // 4. Last fallback: excl. GST or raw ₹ price inside price display
+    if (!sellingPrice) {
+      for (const sel of priceContainers) {
+        const root = document.querySelector(sel);
+        if (!root) continue;
+        const txt = cleanNodeText(root);
+        const m = txt.match(/₹\s*([\d,]+(?:\.\d{1,2})?)/);
+        if (m) {
+          const val = parseInr(m[1]);
+          if (val > 0) { sellingPrice = val; break; }
+        }
+      }
+    }
+
+    // MRP extraction (strikethrough / basisPrice / "M.R.P.: ₹X")
+    let mrp = 0;
+    const mrpSelectors = [
+      '.basisPrice .a-offscreen',
+      '#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen',
+      '#corePrice_feature_div span[data-a-strike="true"] .a-offscreen',
+      'span[data-a-strike="true"] .a-offscreen',
+    ];
+    for (const sel of mrpSelectors) {
+      for (const el of document.querySelectorAll(sel)) {
+        const val = parseInr(el.textContent);
+        if (val > 0 && val >= sellingPrice) { mrp = val; break; }
+      }
+      if (mrp) break;
+    }
+    if (!mrp) {
+      const centerTxt = cleanNodeText(document.querySelector('#corePriceDisplay_desktop_feature_div') || document.querySelector('#centerCol'));
+      const mrpM = centerTxt.match(/M\.?R\.?P\.?:?\s*₹?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      if (mrpM) {
+        const val = parseInr(mrpM[1]);
+        if (val > 0 && val >= sellingPrice) mrp = val;
+      }
+    }
+
+    const discountPct = sellingPrice > 0 && mrp > sellingPrice
+      ? Math.round(((mrp - sellingPrice) / mrp) * 100)
+      : 0;
+
+    return { sellingPrice, mrp, discountPct };
+  }
+
+  function extractSoldBy() {
+    const cleanSeller = raw => {
+      const s = String(raw || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!s || s.length < 2) return '';
+      if (/^(details|learn more|see details|not shown|amazon\.in|sold by)$/i.test(s)) return '';
+      return s.replace(/^Sold by\s*/i, '').replace(/\s+and Fulfilled.*$/i, '').replace(/\.$/, '').trim();
+    };
+
+    const directSelectors = [
+      '#sellerProfileTriggerId',
+      '#merchantInfoFeature_feature_div .offer-display-feature-text-message',
+      '#merchantInfoFeature_feature_div a[href*="seller="]',
+      '.tabular-buybox-text[tabular-attribute-name="Sold by"] a',
+      '.tabular-buybox-text[tabular-attribute-name="Sold by"] span',
+      '#merchant-info a',
+      '#fulfilledByThirdParty_feature_div a',
+    ];
+    for (const sel of directSelectors) {
+      for (const el of document.querySelectorAll(sel)) {
+        const val = cleanSeller(cleanNodeText(el));
+        if (val) return val;
+      }
+    }
+
+    // Buybox row pairs where label is "Sold by"
+    const containers = document.querySelectorAll('#merchantInfoFeature_feature_div, #tabular-buybox, #buybox, #desktop_buybox, #rightCol');
+    for (const c of containers) {
+      const txt = cleanNodeText(c);
+      const m = txt.match(/Sold by\s+([A-Za-z0-9][A-Za-z0-9 &.,'()/-]{1,50}?)(?=\s+(?:and\s+Fulfilled|Ships from|Delivered|Details|Returns|Payment|Gift|Fulfilled)|[.;|\n]|$)/i);
+      if (m) {
+        const val = cleanSeller(m[1]);
+        if (val) return val;
+      }
+    }
+
+    return 'Not shown';
+  }
+
+  function extractStockText() {
+    const availEl = document.querySelector('#availability');
+    if (!availEl) return 'Not shown';
+    const preferred = availEl.querySelector('span.a-size-medium, span.a-color-success, span.a-color-price, span.a-color-state');
+    const raw = cleanNodeText(preferred || availEl)
+      .replace(/\{.*$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return raw ? raw.slice(0, 48) : 'Not shown';
   }
 
   function extractKeywordRows(title = '', bullets = [], description = '') {
@@ -175,20 +394,7 @@
       .replace(/^Brand:\s*/i, '')
       .trim() || 'Unknown Brand';
 
-    const priceWhole =
-      document.querySelector('.priceToPay .a-price-whole')?.textContent ||
-      document.querySelector('#corePriceDisplay_desktop_feature_div .a-price-whole')?.textContent ||
-      document.querySelector('.a-price .a-price-whole')?.textContent ||
-      '';
-    const priceFrac =
-      document.querySelector('.priceToPay .a-price-fraction')?.textContent ||
-      document.querySelector('#corePriceDisplay_desktop_feature_div .a-price-fraction')?.textContent ||
-      '';
-    const sellingPrice = priceWhole ? parseNumber(`${priceWhole}.${priceFrac || '0'}`) : 0;
-
-    const mrpText = document.querySelector('.basisPrice .a-offscreen, .a-text-price .a-offscreen')?.textContent || '0';
-    const mrp = parseNumber(mrpText);
-    const discountPct = mrp > sellingPrice && mrp > 0 ? Math.round(((mrp - sellingPrice) / mrp) * 100) : 0;
+    const { sellingPrice, mrp, discountPct } = extractPriceAndMrp();
 
     const ratingTitle = document.querySelector('#acrPopover')?.getAttribute('title') || '';
     const rMatch = ratingTitle.match(/([\d.]+)\s*out of\s*5/i);
@@ -211,33 +417,29 @@
     const description = (document.querySelector('#productDescription')?.textContent || '').trim();
 
     const bsrEntries = extractBsrEntries();
-    const variations = document.querySelectorAll('#twister li[data-defaultasin], #variation_color_name li, #variation_style_name li').length;
+    const variations = document.querySelectorAll('#twister li[data-defaultasin], #variation_color_name li, #variation_style_name li, [id^="inline-twister-row-"] li').length;
 
-    const soldByEl =
-      document.querySelector('#sellerProfileTriggerId') ||
-      document.querySelector('.tabular-buybox-text[tabular-attribute-name="Sold by"] a') ||
-      document.querySelector('.tabular-buybox-text[tabular-attribute-name="Sold by"] span');
-    const soldBy = (soldByEl?.textContent || 'Not shown').replace(/\s+/g, ' ').trim();
+    const soldBy = extractSoldBy();
 
-    const otherOffersText = (document.querySelector('#olpLinkWidget_feature_div, .olp-text-box, #mbc')?.textContent || '').trim();
-    const offersMatch = otherOffersText.match(/(\d+)\s+offer|\((\d+)\)\s+from/i);
-    const sellerCount = offersMatch ? Number(offersMatch[1] || offersMatch[2]) : 1;
+    const otherOffersText = cleanNodeText(document.querySelector('#olpLinkWidget_feature_div, .olp-text-box, #mbc, #all-offers-display-scroller'));
+    const offersMatch = otherOffersText.match(/(\d+)\s+offer|\((\d+)\)\s+from|(\d+)\s+sellers?/i);
+    const sellerCount = offersMatch ? Number(offersMatch[1] || offersMatch[2] || offersMatch[3]) : 1;
 
-    const buyboxText = document.querySelector('#tabular-buybox, #merchant-info, #fulfillerInfoFeature_feature_div')?.textContent || '';
-    const isFba = /Fulfilled by Amazon|Amazon\s*Fulfilled|Amazon Delivered/i.test(buyboxText) || !!document.querySelector('.a-icon-prime');
-    const stockText = (document.querySelector('#availability')?.textContent || 'Not shown').replace(/\s+/g, ' ').trim();
+    const buyboxText = cleanNodeText(document.querySelector('#tabular-buybox, #merchant-info, #fulfillerInfoFeature_feature_div, #desktop_buybox, #buybox'));
+    const isFba =
+      /Fulfilled by Amazon|Amazon\s*Fulfilled|Amazon Delivered|Ships from\s*Amazon/i.test(buyboxText) ||
+      !!document.querySelector('.a-icon-prime, #fbaIcon');
+    const stockText = extractStockText();
 
-    const deliveryRaw = (
-      document.querySelector('#mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE')?.textContent ||
-      document.querySelector('#deliveryBlockMessage')?.textContent ||
-      ''
-    ).replace(/\s+/g, ' ').trim();
+    const deliveryRaw = cleanNodeText(
+      document.querySelector('#mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE') ||
+      document.querySelector('#deliveryBlockMessage')
+    ).replace(/\bDetails\b.*$/i, '').trim();
     const delivery = parseDeliveryDate(deliveryRaw);
 
-    const locationLabel = (
-      document.querySelector('#contextualIngressPtLabel_deliveryShortLine')?.textContent ||
-      'Not set'
-    ).replace(/^Deliver to\s*/i, '').replace(/\s+/g, ' ').trim();
+    const locationLabel = cleanNodeText(
+      document.querySelector('#contextualIngressPtLabel_deliveryShortLine')
+    ).replace(/^Deliver to\s*/i, '') || 'Not set';
     const pinMatch = locationLabel.match(/\b(\d{6})\b/);
     const pincode = pinMatch ? pinMatch[1] : '';
 
@@ -800,10 +1002,10 @@
         </div>
         ${detailsOpen ? `
           <div class="eezy-details-drawer">
-            <div><span class="eezy-kpi-lbl">Price / MRP</span><div><strong>₹${p.sellingPrice.toLocaleString('en-IN')}</strong>${p.mrp ? ` <s style="color:#94a3b8;">₹${p.mrp.toLocaleString('en-IN')}</s> (-${p.discountPct}%)` : ''}</div></div>
+            <div><span class="eezy-kpi-lbl">Price / MRP</span><div><strong>${p.sellingPrice > 0 ? `₹${p.sellingPrice.toLocaleString('en-IN')}` : 'Not shown'}</strong>${p.mrp > p.sellingPrice && p.sellingPrice > 0 ? ` <s style="color:#94a3b8;">₹${p.mrp.toLocaleString('en-IN')}</s> (-${p.discountPct}%)` : ''}</div></div>
             <div><span class="eezy-kpi-lbl">Brand</span><div><strong>${esc(p.brandName)}</strong></div></div>
             <div><span class="eezy-kpi-lbl">Variations</span><div><strong>${p.variations || 1}</strong></div></div>
-            <div><span class="eezy-kpi-lbl">Stock Status</span><div><strong>${esc(p.stockText.slice(0, 32))}</strong></div></div>
+            <div><span class="eezy-kpi-lbl">Stock Status</span><div><strong>${esc(p.stockText.slice(0, 42))}</strong></div></div>
           </div>
         ` : ''}
       `;
@@ -831,29 +1033,49 @@
   }
 
   function injectSearchCards() {
-    const cards = Array.from(document.querySelectorAll('div[data-asin]')).filter(c => {
+    // Only inject on true top-level Amazon search result cards (never carousels / swatches / duplicates)
+    const cards = Array.from(document.querySelectorAll('div[data-component-type="s-search-result"][data-asin]')).filter(c => {
       const asin = (c.getAttribute('data-asin') || '').trim();
-      return /^[A-Z0-9]{10}$/i.test(asin) && !c.querySelector('.eezy-serp-card');
+      if (!/^[A-Z0-9]{10}$/i.test(asin)) return false;
+      if (c.querySelector('.eezy-serp-card')) return false;
+      if (c.closest('.a-carousel-card, .s-carousel, [data-component-type="sbv-video-single-product"]')) return false;
+      return true;
     });
 
     for (const card of cards) {
       const asin = card.getAttribute('data-asin').trim().toUpperCase();
-      const priceStr = card.querySelector('.a-price .a-price-whole')?.textContent || '';
-      const price = Math.round(parseNumber(priceStr));
+      const cardText = cleanNodeText(card);
+
+      // Amazon Business & standard price extraction
+      let price = 0;
+      const inclM = cardText.match(/(?:₹|Rs\.?|\()\s*([\d,]+(?:\.\d{1,2})?)\s*incl\.?\s*GST/i);
+      if (inclM) price = Math.round(parseNumber(inclM[1]));
+      if (!price) {
+        const offEl = card.querySelector('.a-price:not(.a-text-price) .a-offscreen');
+        if (offEl) price = Math.round(parseNumber(offEl.textContent));
+      }
+      if (!price) {
+        const priceStr = card.querySelector('.a-price:not(.a-text-price) .a-price-whole')?.textContent || '';
+        price = Math.round(parseNumber(priceStr));
+      }
+
       const rText = card.querySelector('.a-icon-alt')?.textContent || '';
       const rMatch = rText.match(/([\d.]+)\s+out/i);
       const rating = rMatch ? rMatch[1] : '—';
       const isPrime = !!card.querySelector('.a-icon-prime');
-      const isSponsored = /Sponsored/i.test(card.textContent.slice(0, 120));
-      const boughtText = (card.textContent.match(/\b(\d+[K+]?\+?\s*bought in past month)/i) || [])[1] || '';
-      const delivText = (card.textContent.match(/((?:FREE )?delivery\s+(?:Tomorrow|[A-Z][a-z]+,\s*\d+\s+[A-Z][a-z]+))/i) || [])[1] || '';
+      const isSponsored = /^Sponsored\b|\bSponsored\b/.test(cleanNodeText(card.querySelector('.puis-sponsored-label-text, .s-sponsored-label-info-icon')));
+      const boughtText = (cardText.match(/\b(\d+[K+]?\+?\s*bought in past month)/i) || [])[1] || '';
+      const delivMatch = cardText.match(/((?:FREE\s+)?delivery\s+(?:Today|Tomorrow|[A-Z][a-z]{2,8},\s*\d{1,2}\s+[A-Z][a-z]{2,8}))\b/i);
+      const delivText = delivMatch ? delivMatch[1].trim() : '';
 
       const box = document.createElement('div');
       box.className = 'eezy-serp-card';
       box.innerHTML = `
-        <div class="eezy-sc-top">
+        <div class="eezy-sc-head">
+          <span class="eezy-sc-asin">ASIN: <strong>${asin}</strong> <span class="eezy-sc-copy" data-copy="${asin}">Copy</span></span>
           <span class="eezy-fba-tag ${isPrime ? '' : 'is-fbm'}">${isPrime ? 'FBA / Prime' : 'Standard'}</span>
-          <div class="eezy-sc-row"><span>ASIN</span><span><strong>${asin}</strong> <span class="eezy-sc-copy" data-copy="${asin}">Copy</span></span></div>
+        </div>
+        <div class="eezy-sc-top">
           <div class="eezy-sc-row"><span>Price</span><strong>${price ? `₹${price.toLocaleString('en-IN')}` : '—'}${isSponsored ? ' · Sponsored' : ''}</strong></div>
           <div class="eezy-sc-row"><span>Rating</span><strong>★ ${rating}</strong></div>
           ${boughtText ? `<div class="eezy-sc-row"><span>Activity</span><strong>${esc(boughtText)}</strong></div>` : ''}
@@ -875,7 +1097,12 @@
         setTimeout(() => { el.textContent = 'Copy'; }, 1200);
       });
 
-      const target = card.querySelector('.puis-padding-right, .sg-col-inner, .a-section.a-spacing-small') || card;
+      // Always append at the bottom of the main product card container (never inside narrow swatch/link columns)
+      const target =
+        card.querySelector('.puis-card-container') ||
+        card.querySelector('.s-card-container') ||
+        card.querySelector('.sg-col-inner') ||
+        card;
       target.appendChild(box);
     }
   }
@@ -927,6 +1154,8 @@
     document.querySelectorAll('.eezy-serp-card').forEach(el => el.remove());
   }
 
+  let searchDebounce = null;
+
   function bootSuite() {
     if (suiteMounted) return;
     suiteMounted = true;
@@ -944,12 +1173,36 @@
       };
       injectProductTopStrip(currentProduct, currentLqi);
       mountFab();
+
+      // Re-scrape once after 1.6s in case Amazon Business lazy-loaded BSR / Sold By / Price
+      if (!currentProduct.bsr || !currentProduct.sellingPrice || currentProduct.soldBy === 'Not shown') {
+        setTimeout(() => {
+          if (!suiteMounted) return;
+          const fresh = scrapeProduct();
+          if (!fresh) return;
+          const improved =
+            (fresh.bsr && !currentProduct.bsr) ||
+            (fresh.sellingPrice > 0 && !currentProduct.sellingPrice) ||
+            (fresh.soldBy !== 'Not shown' && currentProduct.soldBy === 'Not shown');
+          if (improved) {
+            currentProduct = fresh;
+            currentLqi = computeLqi(fresh);
+            document.getElementById('eezy-top-strip')?.remove();
+            injectProductTopStrip(currentProduct, currentLqi);
+            const fab = document.getElementById('eezy-fab');
+            if (fab) fab.innerHTML = `<span class="eezy-mark" style="width:18px;height:18px;font-size:10px;">E</span><span>Eezylife LQI ${currentLqi.score}/10</span>`;
+          }
+        }, 1600);
+      }
       return;
     }
 
     injectSearchCards();
     mountFab();
-    searchObserver = new MutationObserver(() => injectSearchCards());
+    searchObserver = new MutationObserver(() => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => injectSearchCards(), 260);
+    });
     searchObserver.observe(document.body, { childList: true, subtree: true });
   }
 
