@@ -603,63 +603,85 @@
     }
   }
 
-  const INDIA_STATES = [
-    { code: 'JK', name: 'Jammu & Kashmir', capital: 'Srinagar', pin: '190001', r: 1, c: 3 },
-    { code: 'HP', name: 'Himachal Pradesh', capital: 'Shimla', pin: '171001', r: 2, c: 3 },
-    { code: 'PB', name: 'Punjab', capital: 'Chandigarh', pin: '141001', r: 3, c: 2 },
-    { code: 'UK', name: 'Uttarakhand', capital: 'Dehradun', pin: '248001', r: 3, c: 4 },
-    { code: 'HR', name: 'Haryana', capital: 'Chandigarh', pin: '122001', r: 4, c: 2 },
-    { code: 'DL', name: 'Delhi NCR', capital: 'New Delhi', pin: '110001', r: 4, c: 3 },
-    { code: 'UP', name: 'Uttar Pradesh', capital: 'Lucknow', pin: '226001', r: 4, c: 4 },
-    { code: 'RJ', name: 'Rajasthan', capital: 'Jaipur', pin: '302001', r: 5, c: 1 },
-    { code: 'MP', name: 'Madhya Pradesh', capital: 'Bhopal', pin: '462001', r: 5, c: 3 },
-    { code: 'BR', name: 'Bihar', capital: 'Patna', pin: '800001', r: 5, c: 5 },
-    { code: 'SK', name: 'Sikkim', capital: 'Gangtok', pin: '737101', r: 4, c: 6 },
-    { code: 'AS', name: 'Assam', capital: 'Dispur', pin: '781001', r: 5, c: 7 },
-    { code: 'AR', name: 'Arunachal Pradesh', capital: 'Itanagar', pin: '791111', r: 4, c: 8 },
-    { code: 'GJ', name: 'Gujarat', capital: 'Gandhinagar', pin: '382010', r: 6, c: 1 },
-    { code: 'CG', name: 'Chhattisgarh', capital: 'Raipur', pin: '492001', r: 6, c: 4 },
-    { code: 'JH', name: 'Jharkhand', capital: 'Ranchi', pin: '834001', r: 6, c: 5 },
-    { code: 'WB', name: 'West Bengal', capital: 'Kolkata', pin: '700001', r: 6, c: 6 },
-    { code: 'ML', name: 'Meghalaya', capital: 'Shillong', pin: '793001', r: 6, c: 7 },
-    { code: 'NL', name: 'Nagaland', capital: 'Kohima', pin: '797001', r: 5, c: 8 },
-    { code: 'MH', name: 'Maharashtra', capital: 'Mumbai', pin: '400001', r: 7, c: 2 },
-    { code: 'OD', name: 'Odisha', capital: 'Bhubaneswar', pin: '751001', r: 7, c: 5 },
-    { code: 'TR', name: 'Tripura', capital: 'Agartala', pin: '799001', r: 7, c: 7 },
-    { code: 'MN', name: 'Manipur', capital: 'Imphal', pin: '795001', r: 6, c: 8 },
-    { code: 'GA', name: 'Goa', capital: 'Panaji', pin: '403001', r: 8, c: 2 },
-    { code: 'TS', name: 'Telangana', capital: 'Hyderabad', pin: '500001', r: 8, c: 4 },
-    { code: 'MZ', name: 'Mizoram', capital: 'Aizawl', pin: '796001', r: 7, c: 8 },
-    { code: 'KA', name: 'Karnataka', capital: 'Bengaluru', pin: '560001', r: 9, c: 3 },
-    { code: 'AP', name: 'Andhra Pradesh', capital: 'Amaravati', pin: '522001', r: 9, c: 4 },
-    { code: 'KL', name: 'Kerala', capital: 'Thiruvananthapuram', pin: '695001', r: 10, c: 3 },
-    { code: 'TN', name: 'Tamil Nadu', capital: 'Chennai', pin: '600001', r: 10, c: 4 },
-  ];
+  const INDIA_STATE_META = {
+    JK: { name: 'Jammu & Kashmir', capital: 'Srinagar', pin: '190001' },
+    HP: { name: 'Himachal Pradesh', capital: 'Shimla', pin: '171001' },
+    PB: { name: 'Punjab', capital: 'Chandigarh', pin: '141001' },
+    CH: { name: 'Chandigarh', capital: 'Chandigarh', pin: '160001' },
+    UT: { name: 'Uttarakhand', capital: 'Dehradun', pin: '248001' },
+    HR: { name: 'Haryana', capital: 'Chandigarh', pin: '122001' },
+    DL: { name: 'Delhi NCR', capital: 'New Delhi', pin: '110001' },
+    UP: { name: 'Uttar Pradesh', capital: 'Lucknow', pin: '226001' },
+    RJ: { name: 'Rajasthan', capital: 'Jaipur', pin: '302001' },
+    MP: { name: 'Madhya Pradesh', capital: 'Bhopal', pin: '462001' },
+    BR: { name: 'Bihar', capital: 'Patna', pin: '800001' },
+    SK: { name: 'Sikkim', capital: 'Gangtok', pin: '737101' },
+    AS: { name: 'Assam', capital: 'Dispur', pin: '781001' },
+    AR: { name: 'Arunachal Pradesh', capital: 'Itanagar', pin: '791111' },
+    GJ: { name: 'Gujarat', capital: 'Gandhinagar', pin: '382010' },
+    CT: { name: 'Chhattisgarh', capital: 'Raipur', pin: '492001' },
+    JH: { name: 'Jharkhand', capital: 'Ranchi', pin: '834001' },
+    WB: { name: 'West Bengal', capital: 'Kolkata', pin: '700001' },
+    ML: { name: 'Meghalaya', capital: 'Shillong', pin: '793001' },
+    NL: { name: 'Nagaland', capital: 'Kohima', pin: '797001' },
+    MH: { name: 'Maharashtra', capital: 'Mumbai', pin: '400001' },
+    OR: { name: 'Odisha', capital: 'Bhubaneswar', pin: '751001' },
+    TR: { name: 'Tripura', capital: 'Agartala', pin: '799001' },
+    MN: { name: 'Manipur', capital: 'Imphal', pin: '795001' },
+    GA: { name: 'Goa', capital: 'Panaji', pin: '403001' },
+    TG: { name: 'Telangana', capital: 'Hyderabad', pin: '500001' },
+    MZ: { name: 'Mizoram', capital: 'Aizawl', pin: '796001' },
+    KA: { name: 'Karnataka', capital: 'Bengaluru', pin: '560001' },
+    AP: { name: 'Andhra Pradesh', capital: 'Amaravati', pin: '522001' },
+    KL: { name: 'Kerala', capital: 'Thiruvananthapuram', pin: '695001' },
+    TN: { name: 'Tamil Nadu', capital: 'Chennai', pin: '600001' },
+    PY: { name: 'Puducherry', capital: 'Puducherry', pin: '605001' },
+    AN: { name: 'Andaman & Nicobar', capital: 'Port Blair', pin: '744101' },
+    DN: { name: 'Dadra & Nagar Haveli', capital: 'Silvassa', pin: '396230' },
+    DD: { name: 'Daman & Diu', capital: 'Daman', pin: '396210' },
+    LD: { name: 'Lakshadweep', capital: 'Kavaratti', pin: '682555' },
+  };
+  const INDIA_STATES = Object.entries(INDIA_STATE_META).map(([code, m]) => ({ code, ...m }));
 
   function pincodeToStateCode(pin = '') {
-    const p2 = String(pin || '').replace(/\D/g, '').slice(0, 2);
-    if (!p2 || p2.length < 2) return '';
+    const clean = String(pin || '').replace(/\D/g, '');
+    if (clean.length < 2) return '';
+    const p2 = clean.slice(0, 2);
+    const p3 = clean.slice(0, 3);
     const n = Number(p2);
     if (p2 === '11') return 'DL';
     if (n >= 12 && n <= 13) return 'HR';
+    if (p3 === '160') return 'CH';
     if (n >= 14 && n <= 16) return 'PB';
     if (p2 === '17') return 'HP';
     if (n >= 18 && n <= 19) return 'JK';
+    if (p3 === '248' || p3 === '249' || p3 === '263' || p3 === '262') return 'UT';
     if (n >= 20 && n <= 28) return 'UP';
     if (n >= 30 && n <= 34) return 'RJ';
     if (n >= 36 && n <= 39) return 'GJ';
+    if (p3 === '403') return 'GA';
     if (n >= 40 && n <= 44) return 'MH';
     if (n >= 45 && n <= 48) return 'MP';
-    if (p2 === '49') return 'CG';
-    if (p2 === '50') return 'TS';
+    if (p2 === '49') return 'CT';
+    if (p2 === '50') return 'TG';
     if (n >= 51 && n <= 53) return 'AP';
     if (n >= 56 && n <= 59) return 'KA';
+    if (p3 === '605') return 'PY';
     if (n >= 60 && n <= 66) return 'TN';
+    if (p3 === '682') return 'LD';
     if (n >= 67 && n <= 69) return 'KL';
+    if (p3 === '737') return 'SK';
+    if (p3 === '744') return 'AN';
     if (n >= 70 && n <= 74) return 'WB';
-    if (n >= 75 && n <= 77) return 'OD';
+    if (n >= 75 && n <= 77) return 'OR';
     if (p2 === '78') return 'AS';
+    if (p3 === '791' || p3 === '792') return 'AR';
+    if (p3 === '795') return 'MN';
+    if (p3 === '796') return 'MZ';
+    if (p3 === '797' || p3 === '798') return 'NL';
+    if (p3 === '799') return 'TR';
     if (p2 === '79') return 'ML';
+    if (p3 === '834' || p3 === '835' || p3 === '826' || p3 === '827' || p3 === '828' || p3 === '831') return 'JH';
     if (n >= 80 && n <= 85) return 'BR';
     return '';
   }
@@ -1061,13 +1083,111 @@
   let deliveryView = 'map'; // 'map' | 'table'
   let selectedStateCode = '';
   let stateOrdersMap = {}; // { [ASIN]: { [stateCode]: unitsSold } }
+  let pincodeScansMap = {}; // { [ASIN]: { [stateCode]: { pin, etaLabel, days, deliveryRaw, stockText, soldBy, price, checkedAt } } }
+  let pincodeBusy = false;
+  let pincodeMsg = '';
+  let pincodeInputVal = '';
   let selectedTopicLabel = '';
   let lastModalTab = '';
 
   function loadStateOrdersOnce() {
-    chrome.storage.local.get(['eezyStateOrders'], ({ eezyStateOrders }) => {
+    chrome.storage.local.get(['eezyStateOrders', 'eezyPincodeScans'], ({ eezyStateOrders, eezyPincodeScans }) => {
       stateOrdersMap = (eezyStateOrders && typeof eezyStateOrders === 'object') ? eezyStateOrders : {};
+      pincodeScansMap = (eezyPincodeScans && typeof eezyPincodeScans === 'object') ? eezyPincodeScans : {};
     });
+  }
+
+  function savePincodeScan(asin, stateCode, entry) {
+    if (!pincodeScansMap[asin]) pincodeScansMap[asin] = {};
+    pincodeScansMap[asin][stateCode] = entry;
+    chrome.storage.local.set({ eezyPincodeScans: pincodeScansMap });
+  }
+
+  async function checkLivePincodeEta(pinRaw) {
+    const pin = String(pinRaw || '').replace(/\D/g, '').slice(0, 6);
+    if (!/^[1-9]\d{5}$/.test(pin)) {
+      pincodeMsg = 'Enter a valid 6-digit Indian pincode (e.g. 110001, 400001).';
+      if (modalOpen && activeModalTab === 'delivery') renderModal();
+      return;
+    }
+    const stateCode = pincodeToStateCode(pin);
+    if (!stateCode) {
+      pincodeMsg = `Could not map pincode ${pin} to an Indian state.`;
+      if (modalOpen && activeModalTab === 'delivery') renderModal();
+      return;
+    }
+    pincodeBusy = true;
+    pincodeInputVal = pin;
+    selectedStateCode = stateCode;
+    pincodeMsg = `Checking live Amazon.in delivery ETA for ${pin} (${INDIA_STATE_META[stateCode]?.name || stateCode})…`;
+    if (modalOpen && activeModalTab === 'delivery') renderModal();
+
+    try {
+      // Read Amazon Glow CSRF token if present on the current page
+      const csrf =
+        document.querySelector('meta[name="anti-csrftoken-a2z"]')?.getAttribute('content') ||
+        document.querySelector('#glowValidationToken')?.value ||
+        '';
+      const headers = { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' };
+      if (csrf) headers['anti-csrftoken-a2z'] = csrf;
+
+      const glowRes = await window.fetch('/portal-migration/hz/glow/address-change?actionSource=glow', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: new URLSearchParams({
+          locationType: 'LOCATION_INPUT',
+          zipCode: pin,
+          storeContext: 'generic',
+          deviceType: 'web',
+          pageType: 'Detail',
+          actionSource: 'glow',
+        }).toString(),
+      });
+
+      if (!glowRes.ok) {
+        throw new Error('glow_blocked');
+      }
+
+      // Fetch the product page fresh with the updated delivery pincode
+      const dpRes = await window.fetch(`/dp/${currentProduct.asin}`, { credentials: 'include' });
+      const html = await dpRes.text();
+      if (/validateCaptcha/i.test(html)) throw new Error('captcha');
+
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const dRaw = cleanNodeText(
+        doc.querySelector('#mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE') ||
+        doc.querySelector('#deliveryBlockMessage')
+      ).replace(/\bDetails\b.*$/i, '').trim();
+      const deliv = parseDeliveryDate(dRaw);
+      const stockEl = doc.querySelector('#availability');
+      const stockTxt = stockEl
+        ? cleanNodeText(stockEl.querySelector('span.a-size-medium, span.a-color-success, span.a-color-price') || stockEl).replace(/\{.*$/g, '').trim().slice(0, 42)
+        : 'In stock';
+      const sellerEl = doc.querySelector('#sellerProfileTriggerId, #merchantInfoFeature_feature_div .offer-display-feature-text-message');
+      const soldBy = cleanNodeText(sellerEl) || currentProduct.soldBy || 'Not shown';
+      const priceOff = doc.querySelector('.priceToPay .a-offscreen, #corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen');
+      const price = priceOff ? parseNumber(priceOff.textContent) : currentProduct.sellingPrice;
+
+      const entry = {
+        pin,
+        etaLabel: dRaw ? deliv.label : 'Not deliverable',
+        days: deliv.days,
+        deliveryRaw: dRaw || 'Delivery unavailable for this pincode',
+        stockText: stockTxt || 'Not shown',
+        soldBy,
+        price,
+        checkedAt: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
+      };
+
+      savePincodeScan(currentProduct.asin, stateCode, entry);
+      pincodeMsg = `✓ Live ETA for ${pin} (${INDIA_STATE_META[stateCode]?.name || stateCode}): ${entry.etaLabel}`;
+    } catch (_) {
+      pincodeMsg = `Amazon requires manual confirmation for ${pin}. Click Amazon’s top-left “Deliver to” box, enter ${pin}, and refresh this page.`;
+    } finally {
+      pincodeBusy = false;
+      if (modalOpen && activeModalTab === 'delivery') renderModal();
+    }
   }
 
   function loadStateOrders(asin, shouldRender = false) {
@@ -1253,83 +1373,111 @@
             </div>
           ` : activeModalTab === 'delivery' ? (() => {
             const liveStateCode = pincodeToStateCode(p.pincode);
+            const asinScans = pincodeScansMap[p.asin] || {};
+            // Merge current active page pincode into the live map automatically
+            const mergedScans = { ...asinScans };
+            if (liveStateCode && p.pincode) {
+              mergedScans[liveStateCode] = {
+                pin: p.pincode,
+                etaLabel: p.delivery.label,
+                days: p.delivery.days,
+                deliveryRaw: p.deliveryRaw,
+                stockText: p.stockText,
+                soldBy: p.soldBy,
+                price: p.sellingPrice,
+                checkedAt: p.scannedAt,
+                isCurrent: true,
+              };
+            }
+
             const activeCode = selectedStateCode || liveStateCode || 'UP';
-            const activeState = INDIA_STATES.find(s => s.code === activeCode) || INDIA_STATES[0];
+            const activeMeta = INDIA_STATE_META[activeCode] || { name: activeCode, capital: '—', pin: '' };
+            const activeScan = mergedScans[activeCode] || null;
             const asinOrders = stateOrdersMap[p.asin] || {};
             const totalLoggedUnits = Object.values(asinOrders).reduce((a, b) => a + (Number(b) || 0), 0);
             const soldStateCount = Object.values(asinOrders).filter(v => Number(v) > 0).length;
-            const liveDays = p.delivery?.days;
-            const liveTier = liveDays === null || liveDays === undefined
-              ? 'mod'
-              : liveDays <= 1 ? 'fast' : liveDays <= 7 ? 'mod' : 'slow';
-            const isOutOfStock = /currently unavailable|out of stock/i.test(p.stockText || '');
-            const activeIsLive = activeState.code === liveStateCode;
-            const activeUnits = Number(asinOrders[activeState.code]) || 0;
+            const activeUnits = Number(asinOrders[activeCode]) || 0;
+            const scannedCount = Object.keys(mergedScans).length;
+
+            const tierForScan = sc => {
+              if (!sc) return 'none';
+              if (/unavailable|out of stock|not deliverable/i.test(`${sc.stockText || ''} ${sc.etaLabel || ''}`)) return 'risk';
+              if (sc.days === null || sc.days === undefined) return 'mod';
+              if (sc.days <= 1) return 'fast';
+              if (sc.days <= 7) return 'mod';
+              return 'slow';
+            };
+
+            const mapData = (typeof window !== 'undefined' && window.__EEZY_INDIA_MAP__) || null;
 
             return `
               <div class="eezy-deliv-kpis">
                 <div class="eezy-dkpi"><small>Live ETA</small><strong style="color:#047857;">${esc(p.delivery.label)}</strong></div>
                 <div class="eezy-dkpi"><small>Active Pincode</small><strong>${esc(p.locationLabel)}</strong></div>
-                <div class="eezy-dkpi"><small>Sold By (Buy Box)</small><strong>${esc(p.soldBy)}</strong></div>
-                <div class="eezy-dkpi"><small>States Sold (Logged)</small><strong style="color:#1f6fa8;">${soldStateCount} · ${totalLoggedUnits} units</strong></div>
+                <div class="eezy-dkpi"><small>States Scanned</small><strong style="color:#1f6fa8;">${scannedCount} / 36</strong></div>
+                <div class="eezy-dkpi"><small>States Sold (Logged)</small><strong style="color:#0b1c2c;">${soldStateCount} · ${totalLoggedUnits} units</strong></div>
               </div>
 
               <div class="eezy-map-toolbar">
-                <div class="eezy-view-switch">
-                  <button type="button" class="eezy-vbtn${deliveryView === 'map' ? ' active' : ''}" id="eezy-dv-map">Map View</button>
-                  <button type="button" class="eezy-vbtn${deliveryView === 'table' ? ' active' : ''}" id="eezy-dv-table">Table View</button>
+                <div class="eezy-pin-checker">
+                  <input id="eezy-pin-inp" type="text" inputmode="numeric" maxlength="6" value="${esc(pincodeInputVal)}" placeholder="Enter 6-digit Indian pincode…" />
+                  <button type="button" class="eezy-sbtn primary" id="eezy-pin-check-btn" ${pincodeBusy ? 'disabled' : ''}>${pincodeBusy ? 'Checking…' : 'Check Live ETA'}</button>
                 </div>
-                <button type="button" class="eezy-sbtn" id="eezy-dl-delivery">↓ Download Report (CSV)</button>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <div class="eezy-view-switch">
+                    <button type="button" class="eezy-vbtn${deliveryView === 'map' ? ' active' : ''}" id="eezy-dv-map">Map View</button>
+                    <button type="button" class="eezy-vbtn${deliveryView === 'table' ? ' active' : ''}" id="eezy-dv-table">Table View</button>
+                  </div>
+                  <button type="button" class="eezy-sbtn" id="eezy-dl-delivery">↓ CSV</button>
+                </div>
               </div>
+              ${pincodeMsg ? `<div style="font-size:12px;font-weight:600;color:${pincodeMsg.startsWith('✓') ? '#047857' : '#b45309'};background:${pincodeMsg.startsWith('✓') ? '#ecfdf5' : '#fffbeb'};border:1px solid ${pincodeMsg.startsWith('✓') ? '#a7f3d0' : '#fde68a'};padding:7px 11px;border-radius:8px;">${esc(pincodeMsg)}</div>` : ''}
 
               ${deliveryView === 'map' ? `
                 <div class="eezy-india-wrap">
                   <div class="eezy-map-legend">
-                    <strong>ETA &amp; Sales Legend</strong>
-                    <span><i style="background:#16a34a;"></i>Fast — Same / Next day</span>
-                    <span><i style="background:#d97706;"></i>Moderate — 2 to 7 days</span>
-                    <span><i style="background:#ea580c;"></i>Slow — Over 7 days</span>
+                    <strong>ETA Legend</strong>
+                    <span><i style="background:#16a34a;"></i>Fast (Same / 1 day)</span>
+                    <span><i style="background:#d97706;"></i>Moderate (2–7 days)</span>
+                    <span><i style="background:#ea580c;"></i>Slow (Over 7 days)</span>
                     <span><i style="background:#dc2626;"></i>Not deliverable</span>
                     <span><i style="background:#e2e8f0;border:1px solid #cbd5e1;"></i>Not scanned yet</span>
-                    <span><i style="background:#1f6fa8;"></i>Blue dot = State Sold</span>
+                    <span><i style="background:#1f6fa8;border-radius:50%;"></i>Blue outline = Sold</span>
+                    <div style="font-size:10px;color:#94a3b8;padding-top:6px;border-top:1px solid #e2e8f0;">Map: @svg-maps/india<br/>(CC-BY-4.0)</div>
                   </div>
 
-                  <div class="eezy-india-grid" role="grid" aria-label="India State Delivery and Sales Map">
-                    ${INDIA_STATES.map(st => {
-                      const isLive = st.code === liveStateCode;
-                      const units = Number(asinOrders[st.code]) || 0;
-                      const cls = isLive ? (isOutOfStock ? 'is-risk' : `is-${liveTier}`) : '';
-                      return `
-                        <button
-                          type="button"
-                          class="eezy-st-tile ${cls}${st.code === activeState.code ? ' is-selected' : ''}"
-                          data-st="${st.code}"
-                          style="grid-row:${st.r};grid-column:${st.c};"
-                          data-tip="${st.name} (${st.pin})${isLive ? ' · LIVE' : ''}${units > 0 ? ` · ${units} sold` : ''}"
-                        >
-                          <span class="eezy-st-code">${st.code}</span>
-                          ${isLive ? '<span class="eezy-st-live">LIVE</span>' : ''}
-                          ${units > 0 ? `<span class="eezy-st-sold">${units}</span>` : ''}
-                        </button>
-                      `;
-                    }).join('')}
+                  <div class="eezy-india-svg-box">
+                    ${mapData ? `
+                      <svg viewBox="${mapData.viewBox}" class="eezy-india-svg" role="img" aria-label="Interactive India Delivery and Sales Map">
+                        ${mapData.states.map(st => {
+                          const sc = mergedScans[st.code];
+                          const tier = tierForScan(sc);
+                          const hasSales = Number(asinOrders[st.code]) > 0;
+                          const isSel = st.code === activeCode;
+                          return `<path d="${st.d}" data-st="${st.code}" class="eezy-st-path tier-${tier}${hasSales ? ' has-sales' : ''}${isSel ? ' is-selected' : ''}"><title>${st.name}${sc ? ` · ${sc.etaLabel} (${sc.pin})` : ' · Click to check'}</title></path>`;
+                        }).join('')}
+                      </svg>
+                    ` : `<div style="padding:20px;color:#64748b;text-align:center;">Map data loading… refresh Amazon.in.</div>`}
                   </div>
 
                   <div class="eezy-st-detail">
                     <div class="eezy-st-detail-head">
-                      <strong>${esc(activeState.name)}</strong>
-                      <span class="eezy-lqi-pill ${activeIsLive ? 'high' : 'med'}">${activeIsLive ? 'LIVE' : activeState.pin}</span>
+                      <strong>${esc(activeMeta.name)}</strong>
+                      <span class="eezy-lqi-pill ${activeScan ? 'high' : 'med'}">${activeScan ? (activeScan.isCurrent ? 'LIVE' : 'SCANNED') : activeMeta.pin}</span>
                     </div>
-                    <div class="eezy-sc-row"><span>Capital</span><strong>${esc(activeState.capital)}</strong></div>
-                    <div class="eezy-sc-row"><span>Pincode</span><strong>${activeIsLive && p.pincode ? p.pincode : activeState.pin}</strong></div>
-                    <div class="eezy-sc-row"><span>ETA Value</span><strong>${activeIsLive ? esc(p.delivery.label) : 'Not scanned yet'}</strong></div>
-                    <div class="eezy-sc-row"><span>Availability</span><strong>${activeIsLive ? esc(p.stockText.slice(0, 26)) : 'Set pin in Amazon'}</strong></div>
-                    <div class="eezy-sc-row"><span>Price</span><strong>${activeIsLive && p.sellingPrice > 0 ? `₹${p.sellingPrice.toLocaleString('en-IN')}` : '—'}</strong></div>
-                    <div class="eezy-sc-row"><span>Seller</span><strong>${activeIsLive ? esc(p.soldBy) : '—'}</strong></div>
-                    <div class="eezy-sc-row"><span>Checked</span><strong>${activeIsLive ? p.scannedAt : '—'}</strong></div>
+                    <div class="eezy-sc-row"><span>Capital</span><strong>${esc(activeMeta.capital)}</strong></div>
+                    <div class="eezy-sc-row"><span>Pincode</span><strong>${activeScan ? activeScan.pin : activeMeta.pin}</strong></div>
+                    <div class="eezy-sc-row"><span>ETA</span><strong>${activeScan ? esc(activeScan.etaLabel) : 'Not scanned yet'}</strong></div>
+                    <div class="eezy-sc-row"><span>Stock</span><strong>${activeScan ? esc(String(activeScan.stockText || '').slice(0, 22)) : '—'}</strong></div>
+                    <div class="eezy-sc-row"><span>Price</span><strong>${activeScan && activeScan.price > 0 ? `₹${Math.round(activeScan.price).toLocaleString('en-IN')}` : '—'}</strong></div>
+                    <div class="eezy-sc-row"><span>Seller</span><strong>${activeScan ? esc(activeScan.soldBy) : '—'}</strong></div>
+                    <div class="eezy-sc-row"><span>Checked</span><strong>${activeScan ? activeScan.checkedAt : '—'}</strong></div>
+                    ${!activeScan && activeMeta.pin ? `
+                      <button type="button" class="eezy-sbtn" id="eezy-st-quick-check" data-pin="${activeMeta.pin}" style="justify-content:center;margin-top:4px;">Check ${activeMeta.pin} Live</button>
+                    ` : ''}
 
                     <div class="eezy-st-sales-box">
-                      <label for="eezy-st-units-inp">Seller Central Units Sold (${activeState.code})</label>
+                      <label for="eezy-st-units-inp">Seller Central Units Sold (${activeCode})</label>
                       <div style="display:flex;gap:6px;">
                         <input id="eezy-st-units-inp" type="number" min="0" value="${activeUnits || ''}" placeholder="e.g. 24" />
                         <button type="button" class="eezy-sbtn primary" id="eezy-st-units-save">Save</button>
@@ -1342,20 +1490,20 @@
                 <div class="eezy-kw-table-wrap">
                   <table class="eezy-kw-table">
                     <thead>
-                      <tr><th>State</th><th>Capital</th><th>Pincode</th><th>Delivery ETA</th><th>Units Sold (Logged)</th><th>Status</th></tr>
+                      <tr><th>State / UT</th><th>Capital</th><th>Pincode</th><th>Delivery ETA</th><th>Units Sold</th><th>Action</th></tr>
                     </thead>
                     <tbody>
                       ${INDIA_STATES.map(st => {
-                        const isLive = st.code === liveStateCode;
+                        const sc = mergedScans[st.code];
                         const units = Number(asinOrders[st.code]) || 0;
                         return `
                           <tr>
                             <td><strong>${esc(st.name)}</strong></td>
                             <td>${esc(st.capital)}</td>
-                            <td>${isLive && p.pincode ? p.pincode : st.pin}</td>
-                            <td>${isLive ? `<strong>${esc(p.delivery.label)}</strong>` : '<span style="color:#94a3b8;">Not scanned</span>'}</td>
+                            <td>${sc ? sc.pin : st.pin}</td>
+                            <td>${sc ? `<strong>${esc(sc.etaLabel)}</strong>` : '<span style="color:#94a3b8;">Not scanned</span>'}</td>
                             <td>${units > 0 ? `<strong style="color:#1f6fa8;">${units} sold</strong>` : '—'}</td>
-                            <td><span class="eezy-lqi-pill ${isLive ? 'high' : 'med'}">${isLive ? 'LIVE' : 'Pending'}</span></td>
+                            <td><button type="button" class="eezy-sbtn" data-tbl-check="${st.pin}" style="padding:3px 9px;font-size:11px;">${sc ? 'Re-check' : 'Check'}</button></td>
                           </tr>
                         `;
                       }).join('')}
@@ -1363,10 +1511,6 @@
                   </table>
                 </div>
               `}
-
-              <div style="font-size:11.5px;color:#64748b;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:9px 12px;">
-                <strong>Exact Live Promise:</strong> ${esc(p.deliveryRaw)} · Change Amazon&apos;s top-left &ldquo;Deliver to&rdquo; pincode and refresh to scan another state live.
-              </div>
             `;
           })() : activeModalTab === 'keywords' ? `
             <div class="eezy-kw-toolbar">
@@ -1435,17 +1579,17 @@
               <div style="border:1px solid #dbe4ee;border-radius:12px;padding:16px;background:#f8fafc;display:grid;gap:10px;align-content:start;">
                 <div style="display:flex;justify-content:space-between;align-items:baseline;">
                   <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;">Net Profit / Unit</span>
-                  <strong style="font-size:28px;color:${prof.net >= 0 ? '#047857' : '#b91c1c'};">₹${prof.net}</strong>
+                  <strong id="ep-net" style="font-size:28px;color:${prof.net >= 0 ? '#047857' : '#b91c1c'};">₹${prof.net}</strong>
                 </div>
                 <div class="eezy-deliv-kpis" style="grid-template-columns:repeat(3,1fr);">
-                  <div class="eezy-dkpi"><small>Margin</small><strong>${prof.margin}%</strong></div>
-                  <div class="eezy-dkpi"><small>ROI</small><strong>${prof.roi}%</strong></div>
-                  <div class="eezy-dkpi"><small>Break-even ACoS</small><strong>${prof.acos}%</strong></div>
+                  <div class="eezy-dkpi"><small>Margin</small><strong id="ep-margin">${prof.margin}%</strong></div>
+                  <div class="eezy-dkpi"><small>ROI</small><strong id="ep-roi">${prof.roi}%</strong></div>
+                  <div class="eezy-dkpi"><small>Break-even ACoS</small><strong id="ep-acos">${prof.acos}%</strong></div>
                 </div>
                 <div style="font-size:12px;color:#475569;display:grid;gap:4px;">
-                  <div class="eezy-sc-row"><span>Referral Fee</span><strong>₹${prof.refFee}</strong></div>
-                  <div class="eezy-sc-row"><span>GST Component</span><strong>₹${prof.gstAmt}</strong></div>
-                  <div class="eezy-sc-row"><span>Shipping + Pack</span><strong>₹${profitState.ship + profitState.misc}</strong></div>
+                  <div class="eezy-sc-row"><span>Referral Fee</span><strong id="ep-ref-amt">₹${prof.refFee}</strong></div>
+                  <div class="eezy-sc-row"><span>GST Component</span><strong id="ep-gst-amt">₹${prof.gstAmt}</strong></div>
+                  <div class="eezy-sc-row"><span>Shipping + Pack</span><strong id="ep-ship-amt">₹${profitState.ship + profitState.misc}</strong></div>
                 </div>
               </div>
             </div>
@@ -1640,12 +1784,37 @@
     const dvTable = document.getElementById('eezy-dv-table');
     if (dvTable) dvTable.onclick = () => { deliveryView = 'table'; renderModal(); };
 
-    bg.querySelectorAll('.eezy-st-tile[data-st]').forEach(tile => {
+    const pinInp = document.getElementById('eezy-pin-inp');
+    if (pinInp) {
+      pinInp.oninput = () => { pincodeInputVal = pinInp.value.replace(/\D/g, '').slice(0, 6); if (pinInp.value !== pincodeInputVal) pinInp.value = pincodeInputVal; };
+      pinInp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); checkLivePincodeEta(pinInp.value); } };
+    }
+    const pinBtn = document.getElementById('eezy-pin-check-btn');
+    if (pinBtn) pinBtn.onclick = () => checkLivePincodeEta(document.getElementById('eezy-pin-inp')?.value);
+
+    const quickCheck = document.getElementById('eezy-st-quick-check');
+    if (quickCheck) quickCheck.onclick = () => checkLivePincodeEta(quickCheck.dataset.pin);
+
+    bg.querySelectorAll('[data-tbl-check]').forEach(btn => {
+      btn.onclick = () => checkLivePincodeEta(btn.dataset.tblCheck);
+    });
+
+    bg.querySelectorAll('.eezy-st-path[data-st], .eezy-st-tile[data-st]').forEach(tile => {
       tile.onclick = () => {
         selectedStateCode = tile.dataset.st;
         renderModal();
       };
     });
+
+    const unitsInp = document.getElementById('eezy-st-units-inp');
+    if (unitsInp) {
+      unitsInp.onkeydown = e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          document.getElementById('eezy-st-units-save')?.click();
+        }
+      };
+    }
 
     const saveStBtn = document.getElementById('eezy-st-units-save');
     if (saveStBtn) {
@@ -1718,14 +1887,37 @@
     }
 
     if (activeModalTab === 'profit') {
+      // Update ONLY the computed outputs in-place — NEVER call renderModal() while typing!
+      const updateProfitOutputs = () => {
+        const next = calcProfit({ price: p.sellingPrice, ...profitState });
+        const netEl = document.getElementById('ep-net');
+        if (netEl) {
+          netEl.textContent = `₹${next.net}`;
+          netEl.style.color = next.net >= 0 ? '#047857' : '#b91c1c';
+        }
+        const mEl = document.getElementById('ep-margin');
+        if (mEl) mEl.textContent = `${next.margin}%`;
+        const rEl = document.getElementById('ep-roi');
+        if (rEl) rEl.textContent = `${next.roi}%`;
+        const aEl = document.getElementById('ep-acos');
+        if (aEl) aEl.textContent = `${next.acos}%`;
+        const refEl = document.getElementById('ep-ref-amt');
+        if (refEl) refEl.textContent = `₹${next.refFee}`;
+        const gstEl = document.getElementById('ep-gst-amt');
+        if (gstEl) gstEl.textContent = `₹${next.gstAmt}`;
+        const shipEl = document.getElementById('ep-ship-amt');
+        if (shipEl) shipEl.textContent = `₹${profitState.ship + profitState.misc}`;
+      };
+
       const bindP = (id, key, isPrice = false) => {
         const el = document.getElementById(id);
         if (!el) return;
         el.oninput = () => {
-          if (isPrice) p.sellingPrice = Number(el.value) || 0;
-          else profitState[key] = Number(el.value) || 0;
-          renderModal();
-          document.getElementById(id)?.focus();
+          const val = parseFloat(el.value);
+          const safe = Number.isFinite(val) && val >= 0 ? val : 0;
+          if (isPrice) p.sellingPrice = safe;
+          else profitState[key] = safe;
+          updateProfitOutputs();
         };
       };
       bindP('ep-price', '', true);

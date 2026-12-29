@@ -639,6 +639,83 @@
   border: 1.5px solid #ffffff;
 }
 
+/* Real Geographic India SVG Map & Live Pincode Checker */
+.eezy-pin-checker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.eezy-pin-checker input {
+  width: 210px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 12.5px;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.eezy-pin-checker input:focus {
+  outline: none;
+  border-color: #1f6fa8;
+  box-shadow: 0 0 0 3px rgba(31, 111, 168, 0.14);
+}
+
+.eezy-india-svg-box {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f8fbff 0%, #f1f5f9 100%);
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 360px;
+}
+
+.eezy-india-svg {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  max-height: 375px;
+  display: block;
+}
+
+.eezy-st-path {
+  fill: #e2e8f0;
+  stroke: #ffffff;
+  stroke-width: 1.2;
+  cursor: pointer;
+  transition: fill 0.15s ease, stroke 0.15s ease;
+}
+
+.eezy-st-path:hover {
+  fill: #cbd5e1;
+  stroke: #0b1c2c;
+  stroke-width: 2;
+}
+
+.eezy-st-path.tier-fast { fill: #16a34a; }
+.eezy-st-path.tier-fast:hover { fill: #15803d; }
+.eezy-st-path.tier-mod { fill: #d97706; }
+.eezy-st-path.tier-mod:hover { fill: #b45309; }
+.eezy-st-path.tier-slow { fill: #ea580c; }
+.eezy-st-path.tier-slow:hover { fill: #c2410c; }
+.eezy-st-path.tier-risk { fill: #dc2626; }
+.eezy-st-path.tier-risk:hover { fill: #b91c1c; }
+
+.eezy-st-path.has-sales {
+  stroke: #1f6fa8;
+  stroke-width: 2.6;
+}
+
+.eezy-st-path.is-selected {
+  stroke: #0b1c2c;
+  stroke-width: 3;
+}
+
 .eezy-st-detail {
   border: 1px solid #dbe4ee;
   border-radius: 11px;
@@ -953,6 +1030,14 @@
   border-bottom: 1px solid #e2e8f0;
   background: #f8fafc;
   overflow-x: auto;
+  overflow-y: hidden;
+  flex-shrink: 0;
+  min-height: 41px;
+  scrollbar-width: none;
+}
+
+.eezy-m-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .eezy-m-tab {
@@ -979,6 +1064,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   flex: 1;
+  min-height: 0;
   display: grid;
   gap: 14px;
   align-content: start;

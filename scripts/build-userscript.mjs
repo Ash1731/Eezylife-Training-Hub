@@ -8,6 +8,7 @@ const extDir = path.join(rootDir, 'chrome-extension');
 const outFile = path.join(rootDir, 'client', 'public', 'eezylife-amazon.user.js');
 
 const contentCss = fs.readFileSync(path.join(extDir, 'content.css'), 'utf8');
+const indiaMapJs = fs.readFileSync(path.join(extDir, 'india-map.js'), 'utf8');
 const contentJs = fs.readFileSync(path.join(extDir, 'content.js'), 'utf8');
 const logoPath = path.join(rootDir, 'client', 'public', 'eezylife-logo.png');
 const logoDataUri = `data:image/png;base64,${fs.readFileSync(logoPath).toString('base64')}`;
@@ -179,7 +180,7 @@ const extraCss = `
 const userscript = `// ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.14
+// @version      2.0.15
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Training Hub.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -425,7 +426,7 @@ const userscript = `// ==UserScript==
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.14', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.15', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -440,8 +441,11 @@ const userscript = `// ==UserScript==
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.14';
+  window.__EEZY_VERSION__ = '2.0.15';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
+
+  // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
+${indiaMapJs}
 
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Eezylife: Sign In / Account', openLoginModal);
