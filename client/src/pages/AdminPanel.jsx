@@ -6,6 +6,7 @@ import Countdown from '../components/Countdown.jsx';
 import { Alert, useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import MonthPicker from '../components/MonthPicker.jsx';
+import VideoLinkHelp from '../components/VideoLinkHelp.jsx';
 import AuditLogs from './AuditLogs.jsx';
 import AccountManagers from './AccountManagers.jsx';
 import BrandMeetings from './BrandMeetings.jsx';
@@ -1468,7 +1469,10 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
 
                 <div className="field">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <label htmlFor="tr-url">Video link or iframe code</label>
+                    <label htmlFor="tr-url" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      Video link or iframe code
+                      <VideoLinkHelp />
+                    </label>
                     {/youtu\.be|youtube\.com/i.test(trForm.embedUrl) && (
                       <span className="badge youtube">YouTube detected</span>
                     )}
@@ -1939,7 +1943,10 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="etr-url">Video link (YouTube or OneDrive)</label>
+                <label htmlFor="etr-url" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  Video link (YouTube or OneDrive)
+                  <VideoLinkHelp />
+                </label>
                 <input
                   id="etr-url"
                   required

@@ -4,6 +4,7 @@ import api from '../api.js';
 import Layout from '../components/Layout.jsx';
 import VideoCard from '../components/VideoCard.jsx';
 import Countdown from '../components/Countdown.jsx';
+import VideoLinkHelp from '../components/VideoLinkHelp.jsx';
 import AccountManagers from './AccountManagers.jsx';
 import BrandMeetings from './BrandMeetings.jsx';
 import { Alert, useToast } from '../components/Toast.jsx';
@@ -467,7 +468,10 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
               </Alert>
 
               <div className="field">
-                <label htmlFor="sub-url">YouTube or OneDrive / SharePoint video link</label>
+                <label htmlFor="sub-url" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  YouTube or OneDrive / SharePoint video link
+                  <VideoLinkHelp />
+                </label>
                 <input
                   id="sub-url"
                   required
