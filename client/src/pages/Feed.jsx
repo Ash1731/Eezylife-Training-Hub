@@ -2,8 +2,25 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api.js';
 import Layout from '../components/Layout.jsx';
-import VideoCard from '../components/VideoCard.jsx';
-import { IconArrowLeft, IconGlobe, IconHome } from '../components/Icons.jsx';
+import VideoCard, { initialsOf } from '../components/VideoCard.jsx';
+import {
+  IconArrowLeft,
+  IconGlobe,
+  IconHome,
+  IconMessage,
+  IconPlay,
+  IconThumbsUp,
+} from '../components/Icons.jsx';
+
+function providerLabel(p) {
+  if (p === 'youtube') return 'YouTube';
+  if (p === 'gdrive') return 'Google Drive';
+  return 'OneDrive';
+}
+
+function videoHref(item) {
+  return item.assignment?._id ? `/train/${item.assignment._id}` : `/watch/${item._id}`;
+}
 
 export default function Feed({ user, onLogout, onPasswordChanged }) {
   const [items, setItems] = useState([]);
@@ -13,13 +30,22 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
   const [topicFilter, setTopicFilter] = useState('All');
   const [providerFilter, setProviderFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
+  const [layoutMode, setLayoutMode] = useState('grid'); // grid | list
 
   useEffect(() => {
     setLoading(true);
     api.get('/trainings/library')
-      .then(({ data }) => setItems(data))
+      .then(({ data }) => setItems(Array.isArray(data) ? data : []))
       .finally(() => setLoading(false));
   }, []);
+
+  const stats = useMemo(() => {
+    const totalVideos = items.length;
+    const totalViews = items.reduce((s, i) => s + (i.views || 0), 0);
+    const totalLikes = items.reduce((s, i) => s + (i.likesCount || 0), 0);
+    const totalComments = items.reduce((s, i) => s + (i.commentsCount || 0), 0);
+    return { totalVideos, totalViews, totalLikes, totalComments };
+  }, [items]);
 
   const ownerCounts = useMemo(() => ({
     all: items.length,
@@ -58,10 +84,21 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
     return sorted;
   }, [items, ownerFilter, topicFilter, providerFilter, search, sortBy]);
 
+  const hasActiveFilter = ownerFilter !== 'all' || topicFilter !== 'All' || providerFilter !== 'all' || search.trim() !== '';
+  const featured = !loading && !hasActiveFilter && filtered.length > 0 ? filtered[0] : null;
+  const gridItems = featured ? filtered.slice(1) : filtered;
+
   const navItems = [
     { key: 'dashboard', label: 'Back to Dashboard', icon: <IconHome />, to: '/dashboard' },
     { key: 'feed', label: 'All Videos Feed', icon: <IconGlobe />, to: '/feed' },
   ];
+
+  function resetFilters() {
+    setOwnerFilter('all');
+    setTopicFilter('All');
+    setProviderFilter('all');
+    setSearch('');
+  }
 
   return (
     <Layout
@@ -77,7 +114,7 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
         <div>
           <h1>All Videos Feed</h1>
           <p className="page-subtitle">
-            Shared company hub — watch your own videos and every video shared by your team and admin.
+            Shared company learning hub — watch YouTube, Google Drive &amp; OneDrive trainings shared by your team.
           </p>
         </div>
         <Link to="/dashboard" className="btn btn-sm">
@@ -86,7 +123,79 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
         </Link>
       </div>
 
-      <div className="lib-toolbar">
+      {/* KPI Summary Strip */}
+      <div className="stat-grid" style={{ marginBottom: 18 }}>
+        <button type="button" className="stat-card stat-card-btn" onClick={resetFilters}>
+          <div className="stat-label">Total Videos</div>
+          <div className="stat-value">{stats.totalVideos}</div>
+        </button>
+        <button type="button" className="stat-card stat-card-btn" onClick={() => setSortBy('views')}>
+          <div className="stat-label">Total Views</div>
+          <div className="stat-value" style={{ color: 'var(--brand)' }}>{stats.totalViews}</div>
+        </button>
+        <button type="button" className="stat-card stat-card-btn" onClick={() => setSortBy('likes')}>
+          <div className="stat-label">Helpful Votes</div>
+          <div className="stat-value" style={{ color: '#059669' }}>{stats.totalLikes}</div>
+        </button>
+        <div className="stat-card">
+          <div className="stat-label">Team Q&amp;A Comments</div>
+          <div className="stat-value" style={{ color: '#5b21b6' }}>{stats.totalComments}</div>
+        </div>
+      </div>
+
+      {/* Featured Spotlight Video */}
+      {featured && (
+        <Link to={videoHref(featured)} className="feed-hero-card">
+          <div className="feed-hero-thumb">
+            {featured.thumbnailUrl ? (
+              <img src={featured.thumbnailUrl} alt={featured.title} />
+            ) : (
+              <div className="video-thumb-placeholder">
+                <span className="play-circle"><IconPlay size={22} /></span>
+                <span className="thumb-topic">{featured.topic}</span>
+              </div>
+            )}
+            <span className="feed-hero-badge">Latest Video</span>
+            <div className="feed-hero-play" aria-hidden="true">
+              <span className="play-circle"><IconPlay size={22} /></span>
+            </div>
+          </div>
+
+          <div className="feed-hero-body">
+            <div className="feed-hero-meta-top">
+              <span className={`badge ${featured.provider}`}>{providerLabel(featured.provider)}</span>
+              <span className="badge info">{featured.topic}</span>
+              <span className="badge completed">{featured.points} pts</span>
+            </div>
+
+            <h2>{featured.title}</h2>
+            <p className="feed-hero-desc">
+              {featured.description || 'Watch this training video, mark completion, and share questions with the team.'}
+            </p>
+
+            <div className="feed-hero-foot">
+              <div className="emp-cell-user" style={{ gap: 9 }}>
+                <span className="avatar sm muted">{initialsOf(featured.createdBy?.name || 'Admin')}</span>
+                <div>
+                  <strong style={{ fontSize: 13, color: 'var(--navy)' }}>
+                    {featured.createdBy?.name || 'Team Member'}
+                  </strong>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                    {featured.views || 0} views · {featured.likesCount || 0} helpful · {featured.commentsCount || 0} comments
+                  </div>
+                </div>
+              </div>
+              <span className="btn btn-sm btn-primary">
+                <IconPlay size={13} />
+                Watch now
+              </span>
+            </div>
+          </div>
+        </Link>
+      )}
+
+      {/* Interactive Toolbar */}
+      <div className="lib-toolbar" style={{ marginTop: 6 }}>
         <div className="chip-row" style={{ marginBottom: 0 }}>
           {[
             { key: 'all', label: 'All Videos', count: ownerCounts.all },
@@ -107,6 +216,22 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
         </div>
 
         <div className="lib-controls">
+          <div className="view-toggle-group" role="tablist" aria-label="Feed layout">
+            <button
+              type="button"
+              className={`view-toggle-btn${layoutMode === 'grid' ? ' active' : ''}`}
+              onClick={() => setLayoutMode('grid')}
+            >
+              Grid
+            </button>
+            <button
+              type="button"
+              className={`view-toggle-btn${layoutMode === 'list' ? ' active' : ''}`}
+              onClick={() => setLayoutMode('list')}
+            >
+              List
+            </button>
+          </div>
           <select
             className="audit-limit-select"
             value={topicFilter}
@@ -125,6 +250,7 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
           >
             <option value="all">All sources</option>
             <option value="youtube">YouTube</option>
+            <option value="gdrive">Google Drive</option>
             <option value="onedrive">OneDrive</option>
           </select>
           <select
@@ -142,24 +268,64 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
       </div>
 
       {loading ? (
-        <p className="page-subtitle">Loading shared feed…</p>
+        <div className="video-grid">
+          {[1, 2, 3, 4].map(n => (
+            <div key={n} className="feed-skeleton-card">
+              <div className="feed-skel-thumb" />
+              <div className="feed-skel-line w-80" />
+              <div className="feed-skel-line w-50" />
+            </div>
+          ))}
+        </div>
       ) : filtered.length === 0 ? (
         <div className="empty-state">
           <h3>No videos found</h3>
           <p>Try switching filters or clearing your search.</p>
           <div style={{ marginTop: 12 }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => { setOwnerFilter('all'); setTopicFilter('All'); setProviderFilter('all'); setSearch(''); }}
-            >
+            <button type="button" className="btn btn-sm" onClick={resetFilters}>
               Reset filters
             </button>
           </div>
         </div>
+      ) : layoutMode === 'list' ? (
+        <div className="feed-list">
+          {filtered.map(item => (
+            <Link key={item._id} to={videoHref(item)} className="feed-list-row">
+              <div className="feed-list-thumb">
+                {item.thumbnailUrl ? (
+                  <img src={item.thumbnailUrl} alt={item.title} loading="lazy" />
+                ) : (
+                  <div className="video-thumb-placeholder">
+                    <span className="play-circle"><IconPlay size={16} /></span>
+                  </div>
+                )}
+              </div>
+              <div className="feed-list-body">
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span className={`badge ${item.provider}`}>{providerLabel(item.provider)}</span>
+                  <span className="badge acct-other">{item.topic}</span>
+                  <span className="badge completed">{item.points} pts</span>
+                </div>
+                <h3>{item.title}</h3>
+                <div className="feed-list-meta">
+                  <span>{item.createdBy?.name || 'Team Member'}</span>
+                  <span>·</span>
+                  <span>{item.views || 0} views</span>
+                  <span>·</span>
+                  <span className="feed-mini-stat"><IconThumbsUp size={12} /> {item.likesCount || 0}</span>
+                  <span className="feed-mini-stat"><IconMessage size={12} /> {item.commentsCount || 0}</span>
+                </div>
+              </div>
+              <span className="btn btn-sm btn-primary feed-list-cta">
+                <IconPlay size={12} />
+                Watch
+              </span>
+            </Link>
+          ))}
+        </div>
       ) : (
         <div className="video-grid">
-          {filtered.map(item => (
+          {(gridItems.length > 0 ? gridItems : filtered).map(item => (
             <VideoCard key={item._id} item={item} />
           ))}
         </div>

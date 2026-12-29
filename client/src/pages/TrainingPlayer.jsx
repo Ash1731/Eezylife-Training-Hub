@@ -202,7 +202,7 @@ export default function TrainingPlayer({ user, onLogout, onPasswordChanged }) {
                 <h1 className="watch-title" style={{ marginTop: 0 }}>{data.title}</h1>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   <span className={`badge ${data.provider}`}>
-                    {data.provider === 'youtube' ? 'YouTube' : 'OneDrive'}
+                    {data.provider === 'youtube' ? 'YouTube' : data.provider === 'gdrive' ? 'Google Drive' : 'OneDrive'}
                   </span>
                   {data.status && <span className={`badge ${data.status}`}>{data.status}</span>}
                 </div>

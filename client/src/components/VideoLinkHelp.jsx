@@ -47,6 +47,12 @@ export default function VideoLinkHelp() {
               Unlimited free storage. Set video visibility to <strong>Unlisted</strong> and paste the normal link (e.g. <code>youtu.be/...</code>). Plays inline with auto-thumbnail — no login needed.
             </p>
           </div>
+          <div className="vlh-item is-gd">
+            <strong>Google Drive (Auto-Embed)</strong>
+            <p>
+              Set sharing to <strong>Anyone with the link → Viewer</strong> and paste the normal link (<code>drive.google.com/file/d/.../view</code>). Automatically plays inline — no <code>&lt;iframe&gt;</code> needed.
+            </p>
+          </div>
           <div className="vlh-item is-od">
             <strong>OneDrive / SharePoint</strong>
             <p>

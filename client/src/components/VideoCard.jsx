@@ -43,7 +43,7 @@ export default function VideoCard({ item }) {
           </span>
         </div>
         <span className="thumb-badge-tl">
-          {item.provider === 'youtube' ? 'YouTube' : 'OneDrive'}
+          {item.provider === 'youtube' ? 'YouTube' : item.provider === 'gdrive' ? 'Google Drive' : 'OneDrive'}
         </span>
         <span className="thumb-badge-br">{item.points} pts</span>
       </div>

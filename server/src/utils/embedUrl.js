@@ -1,5 +1,14 @@
 const ONEDRIVE_HOSTS = ['sharepoint.com', 'onedrive.live.com', '1drv.ms'];
 const YOUTUBE_HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtube-nocookie.com'];
+const GDRIVE_HOSTS = ['drive.google.com'];
+
+function parseGoogleDriveId(url) {
+  const fileMatch = url.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+  if (fileMatch) return fileMatch[1];
+  const idParam = url.searchParams.get('id');
+  if (idParam && /^[a-zA-Z0-9_-]{10,}$/.test(idParam)) return idParam;
+  return null;
+}
 
 function extractRawUrl(input = '') {
   const trimmed = String(input || '').trim();
@@ -48,6 +57,18 @@ export function parseVideoUrl(input = '') {
     };
   }
 
+  // Google Drive (auto-converts share link to inline preview player)
+  if (GDRIVE_HOSTS.some(h => host === h || host.endsWith('.' + h))) {
+    const fileId = parseGoogleDriveId(url);
+    if (!fileId) throw new Error('Could not find a valid Google Drive file ID in that link');
+    return {
+      provider: 'gdrive',
+      embedUrl: `https://drive.google.com/file/d/${fileId}/preview`,
+      originalUrl: `https://drive.google.com/file/d/${fileId}/view`,
+      thumbnailUrl: '',
+    };
+  }
+
   // OneDrive / SharePoint
   if (ONEDRIVE_HOSTS.some(h => host === h || host.endsWith('.' + h))) {
     return {
@@ -58,7 +79,7 @@ export function parseVideoUrl(input = '') {
     };
   }
 
-  throw new Error('Link must be from YouTube, OneDrive, or SharePoint');
+  throw new Error('Link must be from YouTube, Google Drive, OneDrive, or SharePoint');
 }
 
 export function cleanEmbedUrl(input = '') {

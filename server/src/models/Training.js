@@ -18,7 +18,7 @@ const trainingSchema = new mongoose.Schema({
   description: { type: String, default: '' },
   topic: { type: String, required: true, trim: true },
   points: { type: Number, default: 10, min: 0 },
-  provider: { type: String, enum: ['onedrive', 'youtube'], default: 'onedrive' },
+  provider: { type: String, enum: ['onedrive', 'youtube', 'gdrive'], default: 'onedrive' },
   embedUrl: { type: String, required: true },
   originalUrl: { type: String, default: '' },
   thumbnailUrl: { type: String, default: '' },
