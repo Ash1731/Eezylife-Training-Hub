@@ -1796,9 +1796,23 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                           Every ETA check on the Eezylife Extension syncs here automatically (up to 5 checks; the 6th auto-resets the list).
                         </p>
                       </div>
-                      <a href={`https://www.amazon.in/dp/${ap.asin}`} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">
-                        Re-scan on Amazon.in ↗
-                      </a>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={async () => {
+                            await loadProducts();
+                            const res = await api.get('/amazon');
+                            const fresh = (res.data || []).find(item => item._id === ap._id || item.asin === ap.asin);
+                            if (fresh) setAuditModalProduct(fresh);
+                          }}
+                        >
+                          ↻ Refresh
+                        </button>
+                        <a href={`https://www.amazon.in/dp/${ap.asin}`} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">
+                          Re-scan on Amazon.in ↗
+                        </a>
+                      </div>
                     </div>
 
                     {timelines.length === 0 ? (

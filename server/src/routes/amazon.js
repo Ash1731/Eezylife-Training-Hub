@@ -250,6 +250,9 @@ router.post('/', async (req, res) => {
     let doc;
     let isUpdate = false;
     if (existing) {
+      if (fields.deliveryTimelines.length === 0 && Array.isArray(existing.deliveryTimelines) && existing.deliveryTimelines.length > 0) {
+        fields.deliveryTimelines = existing.deliveryTimelines;
+      }
       Object.assign(existing, fields);
       doc = await existing.save();
       isUpdate = true;
