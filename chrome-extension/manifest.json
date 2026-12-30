@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Eezylife Amazon.in Seller Audit",
-  "version": "2.0.26",
+  "version": "2.0.27",
   "description": "Real-time Eezylife Systems Amazon.in Seller Audit: Inline Product Strip, LQI Breakdown, Keyword T/B/D Table, Review Insights, Profit & GST Calculator, Live India State Delivery Map & Hub Sync.",
   "permissions": ["storage", "activeTab"],
   "host_permissions": [

@@ -752,12 +752,21 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                       <div>
                         <small>MRP</small>
                         <strong>
-                          {p.mrp > 0 ? fmtInr(p.mrp) : '—'}
-                          {p.mrp > prof.price && prof.price > 0 && (
-                            <span style={{ fontSize: 11, color: '#047857', fontWeight: 700, marginLeft: 6 }}>
-                              -{Math.round(((p.mrp - prof.price) / p.mrp) * 100)}%
-                            </span>
-                          )}
+                          {p.mrp > 0 ? (
+                            <>
+                              {fmtInr(p.mrp)}
+                              {p.mrp > prof.price && prof.price > 0 && (
+                                <span style={{ fontSize: 11, color: '#047857', fontWeight: 700, marginLeft: 6 }}>
+                                  -{Math.round(((p.mrp - prof.price) / p.mrp) * 100)}%
+                                </span>
+                              )}
+                            </>
+                          ) : (!oos && prof.price > 0 ? (
+                            <>
+                              {fmtInr(prof.price)}
+                              <span style={{ fontSize: 10.5, color: '#64748b', fontWeight: 600, marginLeft: 5 }}>Same as SP</span>
+                            </>
+                          ) : '—')}
                         </strong>
                       </div>
                       <div>

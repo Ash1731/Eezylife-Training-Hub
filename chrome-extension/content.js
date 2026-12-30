@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.26';
+    '2.0.27';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -294,7 +294,7 @@
       }
     }
 
-    // MRP extraction (strictly inside corePrice/apex_desktop so carousels are ignored)
+    // MRP extraction (strictly inside corePrice/apex_desktop/buybox so carousels are ignored)
     let mrp = 0;
     const mrpSelectors = [
       '#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen',
@@ -305,6 +305,12 @@
       '#apex_desktop .basisPrice .a-offscreen',
       '#apex_desktop .a-text-price .a-offscreen',
       '#apex_desktop span[data-a-strike="true"] .a-offscreen',
+      '#apex_desktop_newAccordionRow .basisPrice .a-offscreen',
+      '#apex_desktop_newAccordionRow .a-text-price .a-offscreen',
+      '#desktop_buybox .basisPrice .a-offscreen',
+      '#desktop_buybox .a-text-price .a-offscreen',
+      '#buybox .basisPrice .a-offscreen',
+      '#buybox .a-text-price .a-offscreen',
     ];
     for (const sel of mrpSelectors) {
       for (const el of document.querySelectorAll(sel)) {
@@ -314,8 +320,13 @@
       if (mrp) break;
     }
     if (!mrp) {
-      const centerTxt = cleanNodeText(document.querySelector('#corePriceDisplay_desktop_feature_div') || document.querySelector('#corePrice_feature_div'));
-      const mrpM = centerTxt.match(/M\.?R\.?P\.?:?\s*₹?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      const centerTxt = cleanNodeText(
+        document.querySelector('#corePriceDisplay_desktop_feature_div') ||
+        document.querySelector('#corePrice_feature_div') ||
+        document.querySelector('#apex_desktop') ||
+        document.querySelector('#desktop_buybox')
+      );
+      const mrpM = centerTxt.match(/(?:M\.?R\.?P\.?|List\s*Price):?\s*(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
       if (mrpM) {
         const val = parseInr(mrpM[1]);
         if (val > 0 && val >= sellingPrice) mrp = val;

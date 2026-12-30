@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.26
+// @version      2.0.27
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -247,7 +247,7 @@
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.23', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.27', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -262,7 +262,7 @@
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.23';
+  window.__EEZY_VERSION__ = '2.0.27';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
@@ -281,7 +281,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.26';
+    '2.0.27';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -573,7 +573,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       }
     }
 
-    // MRP extraction (strictly inside corePrice/apex_desktop so carousels are ignored)
+    // MRP extraction (strictly inside corePrice/apex_desktop/buybox so carousels are ignored)
     let mrp = 0;
     const mrpSelectors = [
       '#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen',
@@ -584,6 +584,12 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       '#apex_desktop .basisPrice .a-offscreen',
       '#apex_desktop .a-text-price .a-offscreen',
       '#apex_desktop span[data-a-strike="true"] .a-offscreen',
+      '#apex_desktop_newAccordionRow .basisPrice .a-offscreen',
+      '#apex_desktop_newAccordionRow .a-text-price .a-offscreen',
+      '#desktop_buybox .basisPrice .a-offscreen',
+      '#desktop_buybox .a-text-price .a-offscreen',
+      '#buybox .basisPrice .a-offscreen',
+      '#buybox .a-text-price .a-offscreen',
     ];
     for (const sel of mrpSelectors) {
       for (const el of document.querySelectorAll(sel)) {
@@ -593,8 +599,13 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       if (mrp) break;
     }
     if (!mrp) {
-      const centerTxt = cleanNodeText(document.querySelector('#corePriceDisplay_desktop_feature_div') || document.querySelector('#corePrice_feature_div'));
-      const mrpM = centerTxt.match(/M\.?R\.?P\.?:?\s*₹?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      const centerTxt = cleanNodeText(
+        document.querySelector('#corePriceDisplay_desktop_feature_div') ||
+        document.querySelector('#corePrice_feature_div') ||
+        document.querySelector('#apex_desktop') ||
+        document.querySelector('#desktop_buybox')
+      );
+      const mrpM = centerTxt.match(/(?:M\.?R\.?P\.?|List\s*Price):?\s*(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
       if (mrpM) {
         const val = parseInr(mrpM[1]);
         if (val > 0 && val >= sellingPrice) mrp = val;
