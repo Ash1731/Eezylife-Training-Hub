@@ -126,6 +126,67 @@ router.get('/ext-status', async (req, res) => {
   res.json(list);
 });
 
+// Auto-sync a single live ETA check from the extension (keeps up to 5 checks; 6th auto-resets)
+router.post('/eta-sync', async (req, res) => {
+  try {
+    const asin = String(req.body.asin || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{10}$/.test(asin)) {
+      return res.status(400).json({ message: 'Valid 10-character ASIN required' });
+    }
+    const raw = req.body.entry || {};
+    const cleanEntry = {
+      stateCode: String(raw.stateCode || '').trim().toUpperCase().slice(0, 6),
+      stateName: String(raw.stateName || '').trim().slice(0, 60),
+      capital: String(raw.capital || '').trim().slice(0, 60),
+      pin: String(raw.pin || '').trim().slice(0, 10),
+      etaLabel: String(raw.etaLabel || '').trim().slice(0, 80),
+      days: raw.days === null || raw.days === undefined || raw.days === '' ? null : Number(raw.days),
+      stockText: String(raw.stockText || '').trim().slice(0, 80),
+      soldBy: String(raw.soldBy || '').trim().slice(0, 100),
+      price: cleanNum(raw.price, 0),
+      checkedAt: String(raw.checkedAt || new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })).trim().slice(0, 40),
+    };
+
+    const item = await AmazonProduct.findOne({ asin });
+    if (!item) {
+      return res.json({ ok: false, notTracked: true, message: 'Save this ASIN to Seller Hub first to sync ETA.' });
+    }
+
+    const list = Array.isArray(item.deliveryTimelines) ? [...item.deliveryTimelines] : [];
+    const existingIdx = list.findIndex(
+      t => t.stateCode === cleanEntry.stateCode && t.pin === cleanEntry.pin
+    );
+
+    let reset = false;
+    if (existingIdx >= 0) {
+      list[existingIdx] = cleanEntry;
+    } else if (list.length >= 5) {
+      // Auto-reset back when the 6th ETA check arrives
+      list.length = 0;
+      list.push(cleanEntry);
+      reset = true;
+    } else {
+      list.push(cleanEntry);
+    }
+
+    item.deliveryTimelines = list;
+    item.etaLabel = cleanEntry.etaLabel || item.etaLabel;
+    item.locationLabel = cleanEntry.pin
+      ? `${cleanEntry.stateName || cleanEntry.stateCode} ${cleanEntry.pin}`.trim()
+      : item.locationLabel;
+
+    await item.save();
+    res.json({
+      ok: true,
+      reset,
+      count: item.deliveryTimelines.length,
+      deliveryTimelines: item.deliveryTimelines,
+    });
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Could not sync ETA' });
+  }
+});
+
 // Add a new Amazon.in client ASIN
 router.post('/', async (req, res) => {
   try {

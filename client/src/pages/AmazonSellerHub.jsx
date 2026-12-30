@@ -792,7 +792,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                             setAuditModalTab('delivery');
                           }}
                         >
-                          Delivery{timelines.length > 0 ? ` (${timelines.length})` : ''}
+                          Delivery{timelines.length > 0 ? ` (${timelines.length}/5)` : ''}
                         </button>
                         <button
                           type="button"
@@ -1788,9 +1788,12 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                   <>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                       <div>
-                        <strong>Live India Delivery Timelines</strong>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <strong>Live India Delivery Timelines</strong>
+                          <span className="badge info">{timelines.length} / 5 saved</span>
+                        </div>
                         <p className="page-subtitle" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                          Synced from the Eezylife Amazon.in Extension across Indian state hubs.
+                          Every ETA check on the Eezylife Extension syncs here automatically (up to 5 checks; the 6th auto-resets the list).
                         </p>
                       </div>
                       <a href={`https://www.amazon.in/dp/${ap.asin}`} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">

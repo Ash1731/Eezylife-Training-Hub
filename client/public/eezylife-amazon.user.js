@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.25
+// @version      2.0.26
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -281,7 +281,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.25';
+    '2.0.26';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1456,8 +1456,48 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
 
   function savePincodeScan(asin, stateCode, entry) {
     if (!pincodeScansMap[asin]) pincodeScansMap[asin] = {};
-    pincodeScansMap[asin][stateCode] = entry;
+    const cur = pincodeScansMap[asin];
+    const isUpdate = !!cur[stateCode] && cur[stateCode].pin === entry.pin;
+    if (!isUpdate && Object.keys(cur).length >= 5) {
+      // Rolling cap of 5: when the 6th ETA arrives, auto-reset back to the new entry
+      pincodeScansMap[asin] = { [stateCode]: entry };
+    } else {
+      pincodeScansMap[asin][stateCode] = entry;
+    }
     chrome.storage.local.set({ eezyPincodeScans: pincodeScansMap });
+  }
+
+  async function syncEtaToEezylifeHub(asin, stateCode, entry) {
+    try {
+      const { eezyToken } = await chrome.storage.local.get(['eezyToken']);
+      if (!eezyToken) return { ok: false };
+      const res = await fetch(`${API_BASE}/amazon/eta-sync`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${eezyToken}`,
+        },
+        body: JSON.stringify({
+          asin,
+          entry: {
+            stateCode,
+            stateName: INDIA_STATE_META[stateCode]?.name || stateCode,
+            capital: INDIA_STATE_META[stateCode]?.capital || '',
+            pin: entry.pin || '',
+            etaLabel: entry.etaLabel || '',
+            days: entry.days ?? null,
+            stockText: entry.stockText || '',
+            soldBy: entry.soldBy || '',
+            price: Math.round(entry.price || 0),
+            checkedAt: entry.checkedAt || '',
+          },
+        }),
+      });
+      if (!res.ok) return { ok: false };
+      return await res.json();
+    } catch (_) {
+      return { ok: false };
+    }
   }
 
   let autoScanInProgress = false;
@@ -1616,7 +1656,13 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     try {
       const entry = await fetchLiveEtaEntry(currentProduct.asin, pin, stateCode);
       savePincodeScan(currentProduct.asin, stateCode, entry);
-      pincodeMsg = `✓ Live ETA for ${pin} (${INDIA_STATE_META[stateCode]?.name || stateCode}): ${entry.etaLabel}`;
+      const syncRes = await syncEtaToEezylifeHub(currentProduct.asin, stateCode, entry);
+      const hubNote = syncRes?.ok
+        ? (syncRes.reset
+          ? ` · Hub auto-reset (1/5)`
+          : ` · Synced to Hub (${syncRes.count}/5)`)
+        : '';
+      pincodeMsg = `✓ Live ETA for ${pin} (${INDIA_STATE_META[stateCode]?.name || stateCode}): ${entry.etaLabel}${hubNote}`;
     } catch (_) {
       pincodeMsg = `Amazon requires manual confirmation for ${pin}. Click Amazon’s top-left “Deliver to” box, enter ${pin}, and refresh this page.`;
     } finally {
