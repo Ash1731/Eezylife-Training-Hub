@@ -578,7 +578,11 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     const mrpSelectors = [
       '#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen',
       '#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen',
+      '#corePrice_feature_div .basisPrice .a-offscreen',
+      '#corePrice_feature_div .a-text-price .a-offscreen',
       '#corePrice_feature_div span[data-a-strike="true"] .a-offscreen',
+      '#apex_desktop .basisPrice .a-offscreen',
+      '#apex_desktop .a-text-price .a-offscreen',
       '#apex_desktop span[data-a-strike="true"] .a-offscreen',
     ];
     for (const sel of mrpSelectors) {

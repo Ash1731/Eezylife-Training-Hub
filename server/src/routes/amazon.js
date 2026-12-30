@@ -143,22 +143,23 @@ router.post('/', async (req, res) => {
       ? req.body.stockStatus
       : (/unavailable|out of stock/i.test(String(req.body.stockText || '')) ? 'out_of_stock' : 'in_stock');
     const hasBuyBox = req.body.hasBuyBox !== undefined ? !!req.body.hasBuyBox : stockStatus === 'in_stock';
+    const isOutOfStock = stockStatus === 'out_of_stock' || !hasBuyBox;
 
-    const doc = await AmazonProduct.create({
+    const fields = {
       brandName,
       asin,
       title,
       imageUrl: cleanImageUrl(req.body.imageUrl),
       category: String(req.body.category || 'Home & Kitchen').trim(),
       fulfillment: ALLOWED_FULFILLMENT.has(req.body.fulfillment) ? req.body.fulfillment : 'FBA',
-      sellingPrice: cleanNum(req.body.sellingPrice, 0),
+      sellingPrice: isOutOfStock && stockStatus === 'out_of_stock' ? 0 : cleanNum(req.body.sellingPrice, 0),
       mrp: cleanNum(req.body.mrp, 0),
       discountPct: Math.min(100, cleanNum(req.body.discountPct, 0)),
       stockStatus,
       hasBuyBox,
       stockText: String(req.body.stockText || (stockStatus === 'out_of_stock' ? 'Currently unavailable' : 'In stock')).trim().slice(0, 120),
       soldBy: String(req.body.soldBy || '').trim().slice(0, 120),
-      sellerCount: cleanNum(req.body.sellerCount, 1),
+      sellerCount: cleanNum(req.body.sellerCount, hasBuyBox ? 1 : 0),
       cogs: cleanNum(req.body.cogs, 0),
       referralPct: Math.min(100, cleanNum(req.body.referralPct, 12)),
       shippingFee: cleanNum(req.body.shippingFee, 65),
@@ -182,8 +183,18 @@ router.post('/', async (req, res) => {
       description: String(req.body.description || '').trim(),
       keywords: cleanStrings(req.body.keywords, 50),
       notes: String(req.body.notes || '').trim(),
-      owner: req.user.id,
-    });
+    };
+
+    const existing = await AmazonProduct.findOne({ asin });
+    let doc;
+    let isUpdate = false;
+    if (existing) {
+      Object.assign(existing, fields);
+      doc = await existing.save();
+      isUpdate = true;
+    } else {
+      doc = await AmazonProduct.create({ ...fields, owner: req.user.id });
+    }
 
     const populated = await AmazonProduct.findById(doc._id)
       .populate('owner', 'name department designation role')
@@ -193,14 +204,14 @@ router.post('/', async (req, res) => {
     await logAudit({
       req,
       user: actor,
-      action: 'AMAZON_ASIN_ADDED',
+      action: isUpdate ? 'AMAZON_ASIN_UPDATED' : 'AMAZON_ASIN_ADDED',
       category: 'amazon',
       targetType: 'AmazonProduct',
       targetLabel: `${brandName} (${asin})`,
-      details: `Added Amazon.in ASIN ${asin} for ${brandName}`,
+      details: isUpdate ? `Re-synced Amazon.in ASIN ${asin} for ${brandName}` : `Added Amazon.in ASIN ${asin} for ${brandName}`,
     });
 
-    res.status(201).json(populated);
+    res.status(isUpdate ? 200 : 201).json(populated);
   } catch (err) {
     res.status(400).json({ message: err.message || 'Could not add ASIN' });
   }

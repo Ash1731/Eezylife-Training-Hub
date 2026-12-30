@@ -1577,8 +1577,30 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
 
               <div className="form-row-2">
                 <div className="field">
-                  <label>Selling Price (₹)</label>
+                  <label>Selling Price / SP (₹)</label>
                   <input type="number" min="0" value={form.sellingPrice} onChange={e => setForm(f => ({ ...f, sellingPrice: e.target.value }))} />
+                </div>
+                <div className="field">
+                  <label>MRP (₹)</label>
+                  <input type="number" min="0" value={form.mrp || 0} onChange={e => setForm(f => ({ ...f, mrp: e.target.value }))} />
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Stock / Buy Box Status</label>
+                  <select
+                    value={form.stockStatus || 'in_stock'}
+                    onChange={e => setForm(f => ({
+                      ...f,
+                      stockStatus: e.target.value,
+                      hasBuyBox: e.target.value === 'in_stock',
+                    }))}
+                  >
+                    <option value="in_stock">In Stock (Active Buy Box)</option>
+                    <option value="out_of_stock">Out of Stock (No Buy Box)</option>
+                    <option value="no_buybox">No Buy Box (Suppressed / Other)</option>
+                  </select>
                 </div>
                 <div className="field">
                   <label>Product Cost / COGS (₹)</label>
@@ -1779,7 +1801,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                     {timelines.length === 0 ? (
                       <div className="empty-state" style={{ padding: 28 }}>
                         <h3>No state delivery timelines synced yet</h3>
-                        <p>Open <a href={`https://www.amazon.in/dp/${ap.asin}`} target="_blank" rel="noreferrer">{ap.asin} on Amazon.in ↗</a>, click <strong>Delivery Timelines</strong> (auto-scans Indian hubs), then click <strong>+ Track Product</strong> to sync all state ETAs here.</p>
+                        <p>This ASIN was saved before Delivery Timelines sync was enabled. Click <a href={`https://www.amazon.in/dp/${ap.asin}`} target="_blank" rel="noreferrer">{ap.asin} on Amazon.in ↗</a> with Eezylife Extension <strong>v2.0.25+</strong>, open <strong>Delivery Timelines</strong> (auto-scans Indian hubs), then click <strong>+ Track Product</strong> to update this card in-place (no duplicate created).</p>
                       </div>
                     ) : (
                       <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 10 }}>
