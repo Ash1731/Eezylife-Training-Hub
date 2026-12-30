@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.27';
+    '2.0.28';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -294,7 +294,7 @@
       }
     }
 
-    // MRP extraction (strictly inside corePrice/apex_desktop/buybox so carousels are ignored)
+    // MRP extraction (handles standard + Amazon Business Deal Price / M.R.P. table; ignores carousels)
     let mrp = 0;
     const mrpSelectors = [
       '#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen',
@@ -302,6 +302,13 @@
       '#corePrice_feature_div .basisPrice .a-offscreen',
       '#corePrice_feature_div .a-text-price .a-offscreen',
       '#corePrice_feature_div span[data-a-strike="true"] .a-offscreen',
+      '#corePrice_desktop .a-text-price .a-offscreen',
+      '#corePrice_desktop span.priceBlockStrikePriceString',
+      '#corePrice_desktop .a-text-strike',
+      '#unifiedPrice_feature_div .a-text-strike',
+      '#unifiedPrice_feature_div span.priceBlockStrikePriceString',
+      '#price table.a-lineitem .a-text-strike',
+      '#price span.priceBlockStrikePriceString',
       '#apex_desktop .basisPrice .a-offscreen',
       '#apex_desktop .a-text-price .a-offscreen',
       '#apex_desktop span[data-a-strike="true"] .a-offscreen',
@@ -311,6 +318,7 @@
       '#desktop_buybox .a-text-price .a-offscreen',
       '#buybox .basisPrice .a-offscreen',
       '#buybox .a-text-price .a-offscreen',
+      'span.priceBlockStrikePriceString',
     ];
     for (const sel of mrpSelectors) {
       for (const el of document.querySelectorAll(sel)) {
@@ -320,16 +328,35 @@
       if (mrp) break;
     }
     if (!mrp) {
-      const centerTxt = cleanNodeText(
-        document.querySelector('#corePriceDisplay_desktop_feature_div') ||
-        document.querySelector('#corePrice_feature_div') ||
-        document.querySelector('#apex_desktop') ||
-        document.querySelector('#desktop_buybox')
-      );
-      const mrpM = centerTxt.match(/(?:M\.?R\.?P\.?|List\s*Price):?\s*(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
-      if (mrpM) {
-        const val = parseInr(mrpM[1]);
-        if (val > 0 && val >= sellingPrice) mrp = val;
+      const mrpContainers = [
+        '#corePriceDisplay_desktop_feature_div',
+        '#corePrice_feature_div',
+        '#corePrice_desktop',
+        '#unifiedPrice_feature_div',
+        '#price',
+        '#apex_desktop',
+        '#desktop_buybox',
+      ];
+      for (const sel of mrpContainers) {
+        const root = document.querySelector(sel);
+        if (!root) continue;
+        const txt = cleanNodeText(root);
+        const mrpM = txt.match(/(?:M\.?R\.?P\.?|List\s*Price):?\s*(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+        if (mrpM) {
+          const val = parseInr(mrpM[1]);
+          if (val > 0 && val >= sellingPrice) { mrp = val; break; }
+        }
+      }
+    }
+    // Last fallback: compute MRP from "You Save: ₹2,500" inside Amazon Business price table
+    if (!mrp && sellingPrice > 0) {
+      const priceTbl = document.querySelector('#corePrice_desktop, #unifiedPrice_feature_div, #price, #corePriceDisplay_desktop_feature_div');
+      if (priceTbl) {
+        const saveM = cleanNodeText(priceTbl).match(/You\s*Save:?\s*₹?\s*([\d,]+(?:\.\d{1,2})?)/i);
+        if (saveM) {
+          const saveVal = parseInr(saveM[1]);
+          if (saveVal > 0 && saveVal < sellingPrice * 10) mrp = Math.round(sellingPrice + saveVal);
+        }
       }
     }
 

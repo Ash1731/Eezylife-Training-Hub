@@ -761,12 +761,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                                 </span>
                               )}
                             </>
-                          ) : (!oos && prof.price > 0 ? (
-                            <>
-                              {fmtInr(prof.price)}
-                              <span style={{ fontSize: 10.5, color: '#64748b', fontWeight: 600, marginLeft: 5 }}>Same as SP</span>
-                            </>
-                          ) : '—')}
+                          ) : '—'}
                         </strong>
                       </div>
                       <div>
