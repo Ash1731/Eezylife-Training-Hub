@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.24
+// @version      2.0.25
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -281,7 +281,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.24';
+    '2.0.25';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -465,7 +465,36 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     return entries;
   }
 
-  function extractPriceAndMrp() {
+  function extractAvailabilityAndBuyBox() {
+    const availEl = document.querySelector('#availability');
+    const preferred = availEl?.querySelector('span.a-size-medium, span.a-color-success, span.a-color-price, span.a-color-state');
+    const rawAvail = cleanNodeText(preferred || availEl)
+      .replace(/\{.*$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const oosEl = document.querySelector('#outOfStock, #availability .a-color-price, #availability .a-color-state');
+    const oosText = cleanNodeText(oosEl);
+    const combined = `${rawAvail} ${oosText}`.trim();
+
+    const isOutOfStock = !!(
+      (document.querySelector('#outOfStock') && document.querySelector('#outOfStock').offsetParent !== null) ||
+      /currently unavailable|out of stock|we don't know when or if this item will be back|temporarily out of stock/i.test(combined)
+    );
+
+    const hasCartBtn = !!document.querySelector('#add-to-cart-button, #buy-now-button, input[name="submit.add-to-cart"], #one-click-button');
+    const hasBuyBox = hasCartBtn && !isOutOfStock;
+    const stockStatus = isOutOfStock ? 'out_of_stock' : (hasBuyBox ? 'in_stock' : 'no_buybox');
+    const stockText = isOutOfStock
+      ? (rawAvail ? rawAvail.slice(0, 48) : 'Currently unavailable')
+      : (rawAvail ? rawAvail.slice(0, 48) : (hasBuyBox ? 'In stock' : 'No Buy Box'));
+
+    return { stockText, isOutOfStock, hasBuyBox, stockStatus };
+  }
+
+  function extractPriceAndMrp(isOutOfStock = false) {
+    if (isOutOfStock) {
+      return { sellingPrice: 0, mrp: 0, discountPct: 0 };
+    }
     const parseInr = str => {
       const s = String(str || '').replace(/\u00a0/g, ' ').replace(/,/g, '');
       const m = s.match(/(\d+(?:\.\d{1,2})?)/);
@@ -481,7 +510,6 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       '#desktop_buybox',
       '#buybox',
       '#tp_price_block_total_price_ww',
-      '#centerCol',
     ];
 
     let sellingPrice = 0;
@@ -498,16 +526,16 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       }
     }
 
-    // 2. Standard .priceToPay / .a-price (ignoring strikethrough MRP)
+    // 2. Standard .priceToPay / .a-price inside buybox/corePrice (never page-wide carousels)
     if (!sellingPrice) {
       const priceSelectors = [
-        '.priceToPay .a-offscreen',
+        '#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen',
         '#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen',
         '#corePrice_feature_div .a-price:not(.a-text-price) .a-offscreen',
         '#apex_desktop .priceToPay .a-offscreen',
         '#tp_price_block_total_price_ww .a-offscreen',
         '#desktop_buybox .a-price:not(.a-text-price) .a-offscreen',
-        '.a-price:not(.a-text-price):not([data-a-strike="true"]) .a-offscreen',
+        '#buybox .a-price:not(.a-text-price) .a-offscreen',
       ];
       for (const sel of priceSelectors) {
         for (const el of document.querySelectorAll(sel)) {
@@ -521,7 +549,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     // 3. Fallback whole + fraction (Amazon Business splits price into whole + sup fraction)
     if (!sellingPrice) {
       const blocks = document.querySelectorAll(
-        '#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price), #corePrice_feature_div .a-price:not(.a-text-price), .priceToPay, #desktop_buybox .a-price:not(.a-text-price)'
+        '#corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price), #corePrice_feature_div .a-price:not(.a-text-price), #apex_desktop .priceToPay, #desktop_buybox .a-price:not(.a-text-price)'
       );
       for (const blk of blocks) {
         const whole = blk.querySelector('.a-price-whole')?.textContent || '';
@@ -531,7 +559,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       }
     }
 
-    // 4. Last fallback: excl. GST or raw ₹ price inside price display
+    // 4. Last fallback: excl. GST or raw ₹ price inside buybox price display
     if (!sellingPrice) {
       for (const sel of priceContainers) {
         const root = document.querySelector(sel);
@@ -545,13 +573,13 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       }
     }
 
-    // MRP extraction (strikethrough / basisPrice / "M.R.P.: ₹X")
+    // MRP extraction (strictly inside corePrice/apex_desktop so carousels are ignored)
     let mrp = 0;
     const mrpSelectors = [
-      '.basisPrice .a-offscreen',
+      '#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen',
       '#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen',
       '#corePrice_feature_div span[data-a-strike="true"] .a-offscreen',
-      'span[data-a-strike="true"] .a-offscreen',
+      '#apex_desktop span[data-a-strike="true"] .a-offscreen',
     ];
     for (const sel of mrpSelectors) {
       for (const el of document.querySelectorAll(sel)) {
@@ -561,7 +589,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       if (mrp) break;
     }
     if (!mrp) {
-      const centerTxt = cleanNodeText(document.querySelector('#corePriceDisplay_desktop_feature_div') || document.querySelector('#centerCol'));
+      const centerTxt = cleanNodeText(document.querySelector('#corePriceDisplay_desktop_feature_div') || document.querySelector('#corePrice_feature_div'));
       const mrpM = centerTxt.match(/M\.?R\.?P\.?:?\s*₹?\s*([\d,]+(?:\.\d{1,2})?)/i);
       if (mrpM) {
         const val = parseInr(mrpM[1]);
@@ -615,14 +643,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   }
 
   function extractStockText() {
-    const availEl = document.querySelector('#availability');
-    if (!availEl) return 'Not shown';
-    const preferred = availEl.querySelector('span.a-size-medium, span.a-color-success, span.a-color-price, span.a-color-state');
-    const raw = cleanNodeText(preferred || availEl)
-      .replace(/\{.*$/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    return raw ? raw.slice(0, 48) : 'Not shown';
+    return extractAvailabilityAndBuyBox().stockText;
   }
 
   function extractKeywordRows(title = '', bullets = [], description = '') {
@@ -1168,7 +1189,8 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       .replace(/^Brand:\s*/i, '')
       .trim() || 'Unknown Brand';
 
-    const { sellingPrice, mrp, discountPct } = extractPriceAndMrp();
+    const availInfo = extractAvailabilityAndBuyBox();
+    const { sellingPrice, mrp, discountPct } = extractPriceAndMrp(availInfo.isOutOfStock);
 
     const ratingTitle = document.querySelector('#acrPopover')?.getAttribute('title') || '';
     const rMatch = ratingTitle.match(/([\d.]+)\s*out of\s*5/i);
@@ -1193,17 +1215,20 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     const bsrEntries = extractBsrEntries();
     const variations = extractVariationCount();
 
-    const soldBy = extractSoldBy();
+    const soldByRaw = extractSoldBy();
+    const soldBy = availInfo.isOutOfStock
+      ? 'No Buy Box (Out of Stock)'
+      : (!availInfo.hasBuyBox && soldByRaw === 'Not shown' ? 'No Buy Box' : soldByRaw);
 
     const otherOffersText = cleanNodeText(document.querySelector('#olpLinkWidget_feature_div, .olp-text-box, #mbc, #all-offers-display-scroller'));
     const offersMatch = otherOffersText.match(/(\d+)\s+offer|\((\d+)\)\s+from|(\d+)\s+sellers?/i);
-    const sellerCount = offersMatch ? Number(offersMatch[1] || offersMatch[2] || offersMatch[3]) : 1;
+    const sellerCount = offersMatch ? Number(offersMatch[1] || offersMatch[2] || offersMatch[3]) : (availInfo.hasBuyBox ? 1 : 0);
 
     const buyboxText = cleanNodeText(document.querySelector('#tabular-buybox, #merchant-info, #fulfillerInfoFeature_feature_div, #desktop_buybox, #buybox'));
     const isFba =
       /Fulfilled by Amazon|Amazon\s*Fulfilled|Amazon Delivered|Ships from\s*Amazon/i.test(buyboxText) ||
       !!document.querySelector('.a-icon-prime, #fbaIcon');
-    const stockText = extractStockText();
+    const { stockText, isOutOfStock, hasBuyBox, stockStatus } = availInfo;
 
     const deliveryRaw = cleanNodeText(
       document.querySelector('#mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE') ||
@@ -1250,6 +1275,9 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       sellerCount,
       fulfillment: isFba ? 'FBA' : 'Easy Ship',
       stockText,
+      isOutOfStock,
+      hasBuyBox,
+      stockStatus,
       deliveryRaw: deliveryRaw || 'Not shown on page',
       delivery,
       locationLabel,
@@ -1318,6 +1346,34 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     }
     statusCb('Saving to Eezylife Atlas DB…', false);
     try {
+      const asinScans = (pincodeScansMap && pincodeScansMap[product.asin]) || {};
+      const liveStateCode = pincodeToStateCode(product.pincode);
+      const mergedScans = { ...asinScans };
+      if (liveStateCode && product.pincode) {
+        mergedScans[liveStateCode] = {
+          pin: product.pincode,
+          etaLabel: product.delivery?.label || 'Not listed',
+          days: product.delivery?.days ?? null,
+          deliveryRaw: product.deliveryRaw || '',
+          stockText: product.stockText || '',
+          soldBy: product.soldBy || '',
+          price: product.sellingPrice || 0,
+          checkedAt: product.scannedAt || '',
+        };
+      }
+      const deliveryTimelines = Object.entries(mergedScans).map(([code, sc]) => ({
+        stateCode: code,
+        stateName: INDIA_STATE_META[code]?.name || code,
+        capital: INDIA_STATE_META[code]?.capital || '',
+        pin: sc.pin || INDIA_STATE_META[code]?.pin || '',
+        etaLabel: sc.etaLabel || '',
+        days: sc.days ?? null,
+        stockText: sc.stockText || '',
+        soldBy: sc.soldBy || '',
+        price: Math.round(sc.price || 0),
+        checkedAt: sc.checkedAt || '',
+      }));
+
       const res = await fetch(`${API_BASE}/amazon`, {
         method: 'POST',
         headers: {
@@ -1331,6 +1387,13 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
           imageUrl: product.imageUrl || '',
           fulfillment: product.fulfillment,
           sellingPrice: Math.round(product.sellingPrice || 0),
+          mrp: Math.round(product.mrp || 0),
+          discountPct: Math.round(product.discountPct || 0),
+          stockStatus: product.stockStatus || (product.isOutOfStock ? 'out_of_stock' : 'in_stock'),
+          hasBuyBox: product.hasBuyBox !== undefined ? !!product.hasBuyBox : !product.isOutOfStock,
+          stockText: product.stockText || '',
+          soldBy: product.soldBy || '',
+          sellerCount: product.sellerCount ?? 1,
           cogs: Number(extra.cogs) || 0,
           referralPct: Number(extra.refPct) || 12,
           shippingFee: Number(extra.ship) || 65,
@@ -1340,10 +1403,19 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
           rating: product.rating || 0,
           reviewCount: product.reviewCount || 0,
           imageCount: product.imageCount || 0,
+          hasVideo: !!product.hasVideo,
           hasAPlus: !!product.hasAPlus,
-          bullets: product.bullets.slice(0, 5),
-          description: product.description,
-          keywords: product.keywords.slice(0, 30),
+          aPlusImageCount: product.aPlusImageCount || 0,
+          hasBrandStore: !!product.hasBrandStore,
+          brandStoreUrl: product.brandStoreUrl || '',
+          hasBrandStory: !!product.hasBrandStory,
+          variations: product.variations || 1,
+          etaLabel: product.delivery?.label || '',
+          locationLabel: product.locationLabel || '',
+          deliveryTimelines,
+          bullets: (product.bullets || []).slice(0, 5),
+          description: product.description || '',
+          keywords: (product.keywords || []).slice(0, 30),
         }),
       });
       const data = await res.json();
@@ -1384,6 +1456,140 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     chrome.storage.local.set({ eezyPincodeScans: pincodeScansMap });
   }
 
+  let autoScanInProgress = false;
+  const AUTO_SCAN_HUB_CODES = ['DL', 'MH', 'KA', 'TN', 'WB', 'TG', 'GJ', 'RJ', 'UP', 'MP', 'PB', 'BR', 'AS', 'KL'];
+
+  async function fetchLiveEtaEntry(asin, pin, stateCode) {
+    const csrf =
+      document.querySelector('meta[name="anti-csrftoken-a2z"]')?.getAttribute('content') ||
+      document.querySelector('#glowValidationToken')?.value ||
+      '';
+    const headers = { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' };
+    if (csrf) headers['anti-csrftoken-a2z'] = csrf;
+
+    const glowRes = await window.fetch('/portal-migration/hz/glow/address-change?actionSource=glow', {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: new URLSearchParams({
+        locationType: 'LOCATION_INPUT',
+        zipCode: pin,
+        storeContext: 'generic',
+        deviceType: 'web',
+        pageType: 'Detail',
+        actionSource: 'glow',
+      }).toString(),
+    });
+    if (!glowRes.ok) throw new Error('glow_blocked');
+
+    const dpRes = await window.fetch(`/dp/${asin}`, { credentials: 'include' });
+    const html = await dpRes.text();
+    if (/validateCaptcha/i.test(html)) throw new Error('captcha');
+
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const dRaw = cleanNodeText(
+      doc.querySelector('#mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE') ||
+      doc.querySelector('#deliveryBlockMessage')
+    ).replace(/\bDetails\b.*$/i, '').trim();
+    const deliv = parseDeliveryDate(dRaw);
+    const stockEl = doc.querySelector('#availability');
+    const stockTxt = stockEl
+      ? cleanNodeText(stockEl.querySelector('span.a-size-medium, span.a-color-success, span.a-color-price, span.a-color-state') || stockEl).replace(/\{.*$/g, '').trim().slice(0, 42)
+      : 'In stock';
+    const isOos = !!(doc.querySelector('#outOfStock') || /currently unavailable|out of stock/i.test(stockTxt));
+    const sellerEl = doc.querySelector('#sellerProfileTriggerId, #merchantInfoFeature_feature_div .offer-display-feature-text-message');
+    const soldBy = isOos ? 'No Buy Box (Out of Stock)' : (cleanNodeText(sellerEl) || currentProduct?.soldBy || 'Not shown');
+    const priceOff = isOos ? null : doc.querySelector('#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen, #corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen');
+    const price = isOos ? 0 : (priceOff ? parseNumber(priceOff.textContent) : (currentProduct?.sellingPrice || 0));
+
+    return {
+      pin,
+      etaLabel: isOos ? 'Out of Stock' : (dRaw ? deliv.label : 'Not deliverable'),
+      days: isOos ? null : deliv.days,
+      deliveryRaw: isOos ? 'Currently unavailable' : (dRaw || 'Delivery unavailable for this pincode'),
+      stockText: stockTxt || 'Not shown',
+      soldBy,
+      price,
+      checkedAt: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    };
+  }
+
+  async function autoScanAllLocations(asin, scanAllStates = false) {
+    if (!asin || !currentProduct || autoScanInProgress || pincodeBusy) return;
+    if (currentProduct.isOutOfStock) {
+      pincodeMsg = 'Product is Out of Stock (No Buy Box) — delivery ETA unavailable across locations.';
+      if (modalOpen && activeModalTab === 'delivery') renderModal();
+      return;
+    }
+
+    const existing = pincodeScansMap[asin] || {};
+    const codes = scanAllStates
+      ? INDIA_STATES.map(s => s.code)
+      : AUTO_SCAN_HUB_CODES;
+    const pendingCodes = codes.filter(c => {
+      if (c === pincodeToStateCode(currentProduct.pincode) && currentProduct.pincode) return false;
+      return scanAllStates ? true : !existing[c];
+    });
+    if (pendingCodes.length === 0) return;
+
+    const originalPin = currentProduct.pincode;
+    autoScanInProgress = true;
+    pincodeBusy = true;
+
+    let done = 0;
+    try {
+      for (const code of pendingCodes) {
+        if (!currentProduct || currentProduct.asin !== asin) break;
+        const meta = INDIA_STATE_META[code];
+        if (!meta?.pin) continue;
+        done += 1;
+        pincodeMsg = `Auto-scanning India ETAs (${done}/${pendingCodes.length}): ${meta.name} (${meta.pin})…`;
+        if (modalOpen && activeModalTab === 'delivery') renderModal();
+
+        try {
+          const entry = await fetchLiveEtaEntry(asin, meta.pin, code);
+          savePincodeScan(asin, code, entry);
+        } catch (err) {
+          if (err?.message === 'glow_blocked' || err?.message === 'captcha') {
+            pincodeMsg = `Auto-scan paused at ${meta.name} (Amazon rate-limit/captcha). Use "Check Live ETA" for specific pincodes.`;
+            break;
+          }
+        }
+        await new Promise(r => setTimeout(r, 120));
+      }
+
+      if (originalPin && /^[1-9]\d{5}$/.test(originalPin)) {
+        try {
+          const csrf =
+            document.querySelector('meta[name="anti-csrftoken-a2z"]')?.getAttribute('content') ||
+            document.querySelector('#glowValidationToken')?.value || '';
+          const headers = { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' };
+          if (csrf) headers['anti-csrftoken-a2z'] = csrf;
+          await window.fetch('/portal-migration/hz/glow/address-change?actionSource=glow', {
+            method: 'POST',
+            credentials: 'include',
+            headers,
+            body: new URLSearchParams({
+              locationType: 'LOCATION_INPUT',
+              zipCode: originalPin,
+              storeContext: 'generic',
+              deviceType: 'web',
+              pageType: 'Detail',
+              actionSource: 'glow',
+            }).toString(),
+          });
+        } catch (_) {}
+      }
+      if (!pincodeMsg.includes('paused')) {
+        pincodeMsg = `✓ Live ETAs updated across ${Object.keys(pincodeScansMap[asin] || {}).length} Indian locations.`;
+      }
+    } finally {
+      autoScanInProgress = false;
+      pincodeBusy = false;
+      if (modalOpen && activeModalTab === 'delivery') renderModal();
+    }
+  }
+
   async function checkLivePincodeEta(pinRaw) {
     const pin = String(pinRaw || '').replace(/\D/g, '').slice(0, 6);
     if (!/^[1-9]\d{5}$/.test(pin)) {
@@ -1404,63 +1610,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     if (modalOpen && activeModalTab === 'delivery') renderModal();
 
     try {
-      // Read Amazon Glow CSRF token if present on the current page
-      const csrf =
-        document.querySelector('meta[name="anti-csrftoken-a2z"]')?.getAttribute('content') ||
-        document.querySelector('#glowValidationToken')?.value ||
-        '';
-      const headers = { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' };
-      if (csrf) headers['anti-csrftoken-a2z'] = csrf;
-
-      const glowRes = await window.fetch('/portal-migration/hz/glow/address-change?actionSource=glow', {
-        method: 'POST',
-        credentials: 'include',
-        headers,
-        body: new URLSearchParams({
-          locationType: 'LOCATION_INPUT',
-          zipCode: pin,
-          storeContext: 'generic',
-          deviceType: 'web',
-          pageType: 'Detail',
-          actionSource: 'glow',
-        }).toString(),
-      });
-
-      if (!glowRes.ok) {
-        throw new Error('glow_blocked');
-      }
-
-      // Fetch the product page fresh with the updated delivery pincode
-      const dpRes = await window.fetch(`/dp/${currentProduct.asin}`, { credentials: 'include' });
-      const html = await dpRes.text();
-      if (/validateCaptcha/i.test(html)) throw new Error('captcha');
-
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      const dRaw = cleanNodeText(
-        doc.querySelector('#mir-layout-DELIVERY_BLOCK-slot-PRIMARY_DELIVERY_MESSAGE_LARGE') ||
-        doc.querySelector('#deliveryBlockMessage')
-      ).replace(/\bDetails\b.*$/i, '').trim();
-      const deliv = parseDeliveryDate(dRaw);
-      const stockEl = doc.querySelector('#availability');
-      const stockTxt = stockEl
-        ? cleanNodeText(stockEl.querySelector('span.a-size-medium, span.a-color-success, span.a-color-price') || stockEl).replace(/\{.*$/g, '').trim().slice(0, 42)
-        : 'In stock';
-      const sellerEl = doc.querySelector('#sellerProfileTriggerId, #merchantInfoFeature_feature_div .offer-display-feature-text-message');
-      const soldBy = cleanNodeText(sellerEl) || currentProduct.soldBy || 'Not shown';
-      const priceOff = doc.querySelector('.priceToPay .a-offscreen, #corePriceDisplay_desktop_feature_div .a-price:not(.a-text-price) .a-offscreen');
-      const price = priceOff ? parseNumber(priceOff.textContent) : currentProduct.sellingPrice;
-
-      const entry = {
-        pin,
-        etaLabel: dRaw ? deliv.label : 'Not deliverable',
-        days: deliv.days,
-        deliveryRaw: dRaw || 'Delivery unavailable for this pincode',
-        stockText: stockTxt || 'Not shown',
-        soldBy,
-        price,
-        checkedAt: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
-      };
-
+      const entry = await fetchLiveEtaEntry(currentProduct.asin, pin, stateCode);
       savePincodeScan(currentProduct.asin, stateCode, entry);
       pincodeMsg = `✓ Live ETA for ${pin} (${INDIA_STATE_META[stateCode]?.name || stateCode}): ${entry.etaLabel}`;
     } catch (_) {
@@ -1500,6 +1650,9 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       selectedStateCode = pincodeToStateCode(currentProduct.pincode) || 'UP';
     }
     renderModal();
+    if (tab === 'delivery') {
+      autoScanAllLocations(currentProduct.asin, false);
+    }
     if (tab === 'reviews' && currentProduct.reviews.items.length === 0) {
       fetchLiveReviewsForAsin(currentProduct.asin, false);
     }
@@ -1636,8 +1789,9 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
                   </div>
                   <div class="eezy-snap-table">
                     <div class="eezy-kv-row"><span>Brand</span><strong>${esc(p.brandName)}</strong></div>
+                    <div class="eezy-kv-row"><span>Stock / Buy Box</span><strong style="color:${p.isOutOfStock ? '#dc2626' : (p.hasBuyBox ? '#047857' : '#d97706')};">${p.isOutOfStock ? 'Out of Stock · No Buy Box' : (p.hasBuyBox ? 'In Stock · Active' : 'No Buy Box')}</strong></div>
                     <div class="eezy-kv-row"><span>Sold By</span><strong>${esc(p.soldBy)}</strong></div>
-                    <div class="eezy-kv-row"><span>Price</span><strong>${p.sellingPrice > 0 ? `₹${p.sellingPrice.toLocaleString('en-IN')}` : '—'}${p.discountPct ? ` (-${p.discountPct}%)` : ''}</strong></div>
+                    <div class="eezy-kv-row"><span>SP / MRP</span><strong>${p.sellingPrice > 0 ? `SP ₹${p.sellingPrice.toLocaleString('en-IN')}` : '—'}${p.mrp > p.sellingPrice && p.sellingPrice > 0 ? ` · MRP ₹${p.mrp.toLocaleString('en-IN')} (-${p.discountPct}%)` : ''}</strong></div>
                     <div class="eezy-kv-row"><span>Fulfillment</span><strong>${p.fulfillment}</strong></div>
                     <div class="eezy-kv-row"><span>Variations</span><strong>${p.variations || 1}</strong></div>
                     <div class="eezy-kv-row"><span>Images</span><strong>${p.imageCount} uploaded</strong></div>
@@ -1711,6 +1865,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
                   <button type="button" class="eezy-sbtn primary" id="eezy-pin-check-btn" ${pincodeBusy ? 'disabled' : ''}>${pincodeBusy ? 'Checking…' : 'Check Live ETA'}</button>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <button type="button" class="eezy-sbtn" id="eezy-dl-scan-all" ${pincodeBusy ? 'disabled' : ''}>${autoScanInProgress ? 'Scanning India…' : '↻ Scan All 36 States'}</button>
                   <div class="eezy-view-switch">
                     <button type="button" class="eezy-vbtn${deliveryView === 'map' ? ' active' : ''}" id="eezy-dv-map">Map View</button>
                     <button type="button" class="eezy-vbtn${deliveryView === 'table' ? ' active' : ''}" id="eezy-dv-table">Table View</button>
@@ -2075,18 +2230,31 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       };
     }
 
+    const dlScanAll = document.getElementById('eezy-dl-scan-all');
+    if (dlScanAll) dlScanAll.onclick = () => autoScanAllLocations(p.asin, true);
+
     const dlDeliv = document.getElementById('eezy-dl-delivery');
     if (dlDeliv) {
       dlDeliv.onclick = () => {
         const liveStateCode = pincodeToStateCode(p.pincode);
+        const asinScans = pincodeScansMap[p.asin] || {};
+        const mergedScans = { ...asinScans };
+        if (liveStateCode && p.pincode) {
+          mergedScans[liveStateCode] = {
+            pin: p.pincode,
+            etaLabel: p.delivery.label,
+            soldBy: p.soldBy,
+            checkedAt: p.scannedAt,
+          };
+        }
         const asinOrders = stateOrdersMap[p.asin] || {};
         downloadCsv(`delivery-states-${p.asin}.csv`, ['ASIN', 'Brand', 'State', 'Code', 'Pincode', 'ETA', 'Sold By', 'Units Sold (Logged)', 'Status', 'Checked At'],
           INDIA_STATES.map(st => {
-            const isLive = st.code === liveStateCode;
+            const sc = mergedScans[st.code];
             return [
-              p.asin, p.brandName, st.name, st.code, isLive && p.pincode ? p.pincode : st.pin,
-              isLive ? p.delivery.label : 'Not scanned', isLive ? p.soldBy : '', asinOrders[st.code] || 0,
-              isLive ? 'LIVE' : 'Pending', isLive ? p.scannedAt : '',
+              p.asin, p.brandName, st.name, st.code, sc ? sc.pin : st.pin,
+              sc ? sc.etaLabel : 'Not scanned', sc ? sc.soldBy : '', asinOrders[st.code] || 0,
+              sc ? (st.code === liveStateCode ? 'LIVE' : 'SCANNED') : 'Pending', sc ? sc.checkedAt : '',
             ];
           })
         );
@@ -2428,7 +2596,11 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
           <div class="eezy-strip-brand">
             <span class="eezy-logo-pill">${logoImg('eezy-logo-img')}</span>
             <button type="button" class="eezy-asin-tag" id="eezy-s-copy-asin" data-tip="Click to copy ASIN">ASIN: ${p.asin}</button>
-            <span class="eezy-live-tag">● Live</span>
+            ${p.isOutOfStock
+              ? '<span class="eezy-live-tag" style="background:#fef2f2;color:#b91c1c;border-color:#fecaca;">● Out of Stock · No Buy Box</span>'
+              : (!p.hasBuyBox
+                ? '<span class="eezy-live-tag" style="background:#fffbeb;color:#b45309;border-color:#fde68a;">● No Buy Box</span>'
+                : '<span class="eezy-live-tag">● Live</span>')}
           </div>
           <div class="eezy-strip-actions">
             <button type="button" class="eezy-sbtn" id="eezy-s-deliv">🚚 Delivery Timelines</button>
@@ -2443,7 +2615,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
             <div class="eezy-prod-info">
               <strong>${esc(p.title || p.brandName)}</strong>
               <span>
-                ${esc(p.brandName)} · ${p.fulfillment}${p.sellingPrice > 0 ? ` · <strong>SP:</strong> ₹${p.sellingPrice.toLocaleString('en-IN')}` : ''}${p.mrp > p.sellingPrice && p.sellingPrice > 0 ? ` · <strong>MRP:</strong> <s style="color:#94a3b8;">₹${p.mrp.toLocaleString('en-IN')}</s> <span style="color:#047857;font-weight:700;">(-${p.discountPct}%)</span>` : (p.mrp > 0 && p.sellingPrice === 0 ? ` · <strong>MRP:</strong> ₹${p.mrp.toLocaleString('en-IN')}` : '')} · Title: <strong style="color:${p.title.length >= 100 && p.title.length <= 210 ? '#047857' : '#d97706'};">${p.title.length} chars</strong>
+                ${esc(p.brandName)} · ${p.fulfillment}${p.isOutOfStock ? ` · <strong style="color:#b91c1c;">Out of Stock (No Buy Box)</strong>` : (!p.hasBuyBox ? ` · <strong style="color:#b45309;">No Buy Box</strong>` : '')}${p.sellingPrice > 0 ? ` · <strong>SP:</strong> ₹${p.sellingPrice.toLocaleString('en-IN')}` : ''}${p.mrp > p.sellingPrice && p.sellingPrice > 0 ? ` · <strong>MRP:</strong> <s style="color:#94a3b8;">₹${p.mrp.toLocaleString('en-IN')}</s> <span style="color:#047857;font-weight:700;">(-${p.discountPct}%)</span>` : (p.mrp > 0 && p.sellingPrice === 0 ? ` · <strong>MRP:</strong> ₹${p.mrp.toLocaleString('en-IN')}` : '')} · Title: <strong style="color:${p.title.length >= 100 && p.title.length <= 210 ? '#047857' : '#d97706'};">${p.title.length} chars</strong>
               </span>
             </div>
           </div>

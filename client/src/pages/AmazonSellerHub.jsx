@@ -63,6 +63,13 @@ const EMPTY_FORM = {
   category: 'Home & Kitchen',
   fulfillment: 'FBA',
   sellingPrice: 999,
+  mrp: 0,
+  discountPct: 0,
+  stockStatus: 'in_stock',
+  hasBuyBox: true,
+  stockText: 'In stock',
+  soldBy: '',
+  sellerCount: 1,
   cogs: 350,
   referralPct: 12,
   shippingFee: 65,
@@ -72,12 +79,29 @@ const EMPTY_FORM = {
   rating: 4.3,
   reviewCount: 45,
   imageCount: 6,
+  hasVideo: false,
   hasAPlus: true,
+  aPlusImageCount: 0,
+  hasBrandStore: false,
+  brandStoreUrl: '',
+  hasBrandStory: false,
+  variations: 1,
+  etaLabel: '',
+  locationLabel: '',
+  deliveryTimelines: [],
   bullets: ['', '', '', '', ''],
   description: '',
   keywords: [],
   notes: '',
 };
+
+function isProductOutOfStock(p) {
+  if (!p) return false;
+  if (p.stockStatus === 'out_of_stock') return true;
+  if (p.hasBuyBox === false) return true;
+  if (/currently unavailable|out of stock/i.test(p.stockText || '')) return true;
+  return Number(p.sellingPrice || 0) === 0;
+}
 
 function computeProfit(p) {
   const price = Number(p.sellingPrice) || 0;
@@ -163,6 +187,9 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
   const [search, setSearch] = useState('');
   const [brandFilter, setBrandFilter] = useState('all');
   const [fulfillFilter, setFulfillFilter] = useState('all');
+  const [stockFilter, setStockFilter] = useState('all'); // all | in_stock | out_of_stock
+  const [auditModalProduct, setAuditModalProduct] = useState(null);
+  const [auditModalTab, setAuditModalTab] = useState('overview'); // overview | delivery | keywords
 
   // Add / Edit ASIN modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -265,6 +292,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
       ...p,
       bullets: bullets.slice(0, 5),
       keywords: Array.isArray(p.keywords) ? p.keywords : [],
+      deliveryTimelines: Array.isArray(p.deliveryTimelines) ? p.deliveryTimelines : [],
     };
   }
 
@@ -295,16 +323,20 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
     return products.filter(p => {
       if (brandFilter !== 'all' && p.brandName !== brandFilter) return false;
       if (fulfillFilter !== 'all' && p.fulfillment !== fulfillFilter) return false;
+      const oos = isProductOutOfStock(p);
+      if (stockFilter === 'out_of_stock' && !oos) return false;
+      if (stockFilter === 'in_stock' && oos) return false;
       if (!q) return true;
       return (
         p.asin?.toLowerCase().includes(q) ||
         p.brandName?.toLowerCase().includes(q) ||
         p.title?.toLowerCase().includes(q) ||
         p.category?.toLowerCase().includes(q) ||
+        (p.soldBy || '').toLowerCase().includes(q) ||
         (p.keywords || []).some(k => k.toLowerCase().includes(q))
       );
     });
-  }, [products, search, brandFilter, fulfillFilter]);
+  }, [products, search, brandFilter, fulfillFilter, stockFilter]);
 
   function openCreate() {
     setEditing(null);
@@ -609,6 +641,11 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                 <option value="Easy Ship">Easy Ship</option>
                 <option value="Self Ship">Self Ship</option>
               </select>
+              <select className="audit-limit-select" value={stockFilter} onChange={e => setStockFilter(e.target.value)}>
+                <option value="all">All stock / Buy Box</option>
+                <option value="in_stock">In Stock (Buy Box)</option>
+                <option value="out_of_stock">Out of Stock / No Buy Box</option>
+              </select>
             </div>
           </div>
 
@@ -628,8 +665,15 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                 const lqs = computeLqs(p);
                 const est = estimateMonthlyFromBsr(p.bsr);
                 const editable = canModify(p);
+                const oos = isProductOutOfStock(p);
+                const noBuyBoxOnly = !oos && p.hasBuyBox === false;
+                const timelines = Array.isArray(p.deliveryTimelines) ? p.deliveryTimelines : [];
                 return (
-                  <article key={p._id} className="panel amz-card">
+                  <article
+                    key={p._id}
+                    className="panel amz-card"
+                    style={oos ? { borderColor: '#fca5a5', background: 'linear-gradient(180deg, #fffafa 0%, #ffffff 100%)' } : undefined}
+                  >
                     <div className="amz-card-top">
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                         <span className="badge acct-name-pill">{p.brandName}</span>
@@ -643,6 +687,16 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                           {p.asin} ↗
                         </a>
                         <span className="badge info">{p.fulfillment}</span>
+                        {oos && (
+                          <span className="badge" style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontWeight: 700 }}>
+                            Out of Stock · No Buy Box
+                          </span>
+                        )}
+                        {noBuyBoxOnly && (
+                          <span className="badge" style={{ background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', fontWeight: 700 }}>
+                            No Buy Box
+                          </span>
+                        )}
                       </div>
                       <span className={`badge ${lqs.tier.cls}`}>LQS {lqs.score}/100</span>
                     </div>
@@ -679,25 +733,58 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
 
                     <div className="amz-metrics-row">
                       <div>
-                        <small>Price</small>
-                        <strong>{fmtInr(prof.price)}</strong>
+                        <small>SP / MRP</small>
+                        <strong>
+                          {oos && !prof.price ? (
+                            <span style={{ color: '#b91c1c' }}>Out of Stock</span>
+                          ) : (
+                            <>
+                              {fmtInr(prof.price)}
+                              {p.mrp > prof.price && (
+                                <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600, marginLeft: 4 }}>
+                                  / <s>{fmtInr(p.mrp)}</s>
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </strong>
                       </div>
                       <div>
                         <small>Net Profit</small>
-                        <strong style={{ color: prof.netProfit >= 0 ? '#047857' : '#b91c1c' }}>
-                          {fmtInr(prof.netProfit)}
+                        <strong style={{ color: oos && !prof.price ? '#94a3b8' : (prof.netProfit >= 0 ? '#047857' : '#b91c1c') }}>
+                          {oos && !prof.price ? '—' : fmtInr(prof.netProfit)}
                         </strong>
                       </div>
                       <div>
                         <small>Margin</small>
-                        <strong style={{ color: prof.marginPct >= 15 ? '#047857' : '#b45309' }}>
-                          {prof.marginPct}%
+                        <strong style={{ color: oos && !prof.price ? '#94a3b8' : (prof.marginPct >= 15 ? '#047857' : '#b45309') }}>
+                          {oos && !prof.price ? '—' : `${prof.marginPct}%`}
                         </strong>
                       </div>
                       <div>
                         <small>Break-even ACoS</small>
-                        <strong>{prof.breakevenAcos}%</strong>
+                        <strong>{oos && !prof.price ? '—' : `${prof.breakevenAcos}%`}</strong>
                       </div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11.5, color: '#475569', padding: '6px 9px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+                      <span><strong>Sold By:</strong> {p.soldBy || (oos ? 'No Buy Box' : '—')}</span>
+                      <span>·</span>
+                      <span><strong>Imgs:</strong> {p.imageCount || 0}</span>
+                      <span>·</span>
+                      <span><strong>Video:</strong> {p.hasVideo ? '✓' : '✗'}</span>
+                      <span>·</span>
+                      <span><strong>A+:</strong> {p.hasAPlus ? `✓${p.aPlusImageCount ? ` (${p.aPlusImageCount})` : ''}` : '✗'}</span>
+                      <span>·</span>
+                      <span><strong>Store:</strong> {p.hasBrandStore ? '✓' : '✗'}</span>
+                      <span>·</span>
+                      <span><strong>Story:</strong> {p.hasBrandStory ? '✓' : '✗'}</span>
+                      {(p.etaLabel || timelines.length > 0) && (
+                        <>
+                          <span>·</span>
+                          <span><strong>ETA:</strong> {p.etaLabel || `${timelines.length} locations`} ({timelines.length} states)</span>
+                        </>
+                      )}
                     </div>
 
                     <div className="amz-lqs-bar-wrap">
@@ -712,6 +799,16 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
 
                     <div className="amz-card-foot">
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          onClick={() => {
+                            setAuditModalProduct(p);
+                            setAuditModalTab('overview');
+                          }}
+                        >
+                          Full Audit &amp; Delivery
+                        </button>
                         <button
                           type="button"
                           className="btn btn-sm"
@@ -1557,6 +1654,214 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         onCancel={() => setConfirmDel(null)}
         onConfirm={handleConfirmDelete}
       />
+
+      {/* Full Audit & Delivery Timelines Modal */}
+      {auditModalProduct && (() => {
+        const ap = auditModalProduct;
+        const apLqs = computeLqs(ap);
+        const apProf = computeProfit(ap);
+        const apOos = isProductOutOfStock(ap);
+        const timelines = Array.isArray(ap.deliveryTimelines) ? ap.deliveryTimelines : [];
+        return (
+          <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setAuditModalProduct(null); }}>
+            <div className="modal-card modal-structured" style={{ maxWidth: 860, width: '95vw' }} role="dialog" aria-modal="true">
+              <div className="modal-head">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                  {ap.imageUrl && (
+                    <img src={ap.imageUrl} alt={ap.title} style={{ width: 46, height: 46, objectFit: 'contain', borderRadius: 8, border: '1px solid var(--border)', background: '#fff', flexShrink: 0 }} />
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
+                      <span className="badge acct-name-pill">{ap.brandName}</span>
+                      <a href={`https://www.amazon.in/dp/${ap.asin}`} target="_blank" rel="noreferrer" className="badge amz-asin-pill">{ap.asin} ↗</a>
+                      <span className="badge info">{ap.fulfillment}</span>
+                      {apOos ? (
+                        <span className="badge" style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontWeight: 700 }}>
+                          Out of Stock · No Buy Box
+                        </span>
+                      ) : (
+                        <span className="badge completed">● In Stock · Active Buy Box</span>
+                      )}
+                    </div>
+                    <h2 style={{ fontSize: 15, margin: 0, lineHeight: 1.35 }}>{ap.title}</h2>
+                  </div>
+                </div>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAuditModalProduct(null)}>
+                  <IconX size={16} />
+                </button>
+              </div>
+
+              <div className="amz-tabs" style={{ padding: '0 20px', marginBottom: 0 }}>
+                <button type="button" className={`amz-tab${auditModalTab === 'overview' ? ' active' : ''}`} onClick={() => setAuditModalTab('overview')}>
+                  Overview &amp; LQI ({apLqs.score}/100)
+                </button>
+                <button type="button" className={`amz-tab${auditModalTab === 'delivery' ? ' active' : ''}`} onClick={() => setAuditModalTab('delivery')}>
+                  Delivery Timelines ({timelines.length} locations)
+                </button>
+                <button type="button" className={`amz-tab${auditModalTab === 'keywords' ? ' active' : ''}`} onClick={() => setAuditModalTab('keywords')}>
+                  Keywords &amp; Bullets ({(ap.keywords || []).length})
+                </button>
+              </div>
+
+              <div className="modal-body" style={{ display: 'grid', gap: 14, maxHeight: '68vh', overflowY: 'auto' }}>
+                {auditModalTab === 'overview' && (
+                  <>
+                    <div className="amz-metrics-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
+                      <div>
+                        <small>SP (Selling Price)</small>
+                        <strong>{apOos && !apProf.price ? <span style={{ color: '#b91c1c' }}>Out of Stock</span> : fmtInr(apProf.price)}</strong>
+                      </div>
+                      <div>
+                        <small>MRP</small>
+                        <strong>{ap.mrp > 0 ? fmtInr(ap.mrp) : '—'}{ap.discountPct > 0 ? ` (-${ap.discountPct}%)` : ''}</strong>
+                      </div>
+                      <div>
+                        <small>Sold By (Buy Box)</small>
+                        <strong>{ap.soldBy || (apOos ? 'No Buy Box' : '—')}</strong>
+                      </div>
+                      <div>
+                        <small>BSR Rank</small>
+                        <strong>{ap.bsr > 0 ? `#${ap.bsr.toLocaleString('en-IN')}` : '—'}</strong>
+                      </div>
+                      <div>
+                        <small>Rating / Reviews</small>
+                        <strong>★ {ap.rating || 0} ({ap.reviewCount || 0})</strong>
+                      </div>
+                      <div>
+                        <small>Net Profit / Margin</small>
+                        <strong style={{ color: apProf.netProfit >= 0 ? '#047857' : '#b91c1c' }}>
+                          {apOos && !apProf.price ? '—' : `${fmtInr(apProf.netProfit)} (${apProf.marginPct}%)`}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+                      {[
+                        ['Stock Status', apOos ? 'Out of Stock / No Buy Box' : (ap.stockText || 'In stock')],
+                        ['Images Uploaded', `${ap.imageCount || 0} images`],
+                        ['Product Video', ap.hasVideo ? '✓ Uploaded' : '✗ Missing'],
+                        ['A+ Content', ap.hasAPlus ? `✓ Uploaded (${ap.aPlusImageCount || 0} imgs)` : '✗ Missing'],
+                        ['Brand Store', ap.hasBrandStore ? '✓ Active' : '✗ Not linked'],
+                        ['Brand Story', ap.hasBrandStory ? '✓ Uploaded' : '✗ Not uploaded'],
+                        ['Variations', String(ap.variations || 1)],
+                        ['Active ETA', ap.etaLabel ? `${ap.etaLabel} (${ap.locationLabel || 'Active'})` : 'Open on Amazon.in to scan'],
+                      ].map(([k, v]) => (
+                        <div key={k} style={{ padding: '9px 11px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+                          <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>{k}</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', marginTop: 2 }}>{v}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={{ display: 'grid', gap: 6 }}>
+                      <strong style={{ fontSize: 13 }}>LQI Audit Checklist</strong>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
+                        {apLqs.checks.map(c => (
+                          <div key={c.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: c.pass ? '#f0fdf4' : '#fff7ed' }}>
+                            <span style={{ fontSize: 12.5, fontWeight: 600 }}>{c.label}</span>
+                            <span className={`badge ${c.pass ? 'completed' : 'pending'}`}>{c.pass ? 'Great' : 'Improve'}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {auditModalTab === 'delivery' && (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <div>
+                        <strong>Live India Delivery Timelines</strong>
+                        <p className="page-subtitle" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                          Synced from the Eezylife Amazon.in Extension across Indian state hubs.
+                        </p>
+                      </div>
+                      <a href={`https://www.amazon.in/dp/${ap.asin}`} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">
+                        Re-scan on Amazon.in ↗
+                      </a>
+                    </div>
+
+                    {timelines.length === 0 ? (
+                      <div className="empty-state" style={{ padding: 28 }}>
+                        <h3>No state delivery timelines synced yet</h3>
+                        <p>Open <a href={`https://www.amazon.in/dp/${ap.asin}`} target="_blank" rel="noreferrer">{ap.asin} on Amazon.in ↗</a>, click <strong>Delivery Timelines</strong> (auto-scans Indian hubs), then click <strong>+ Track Product</strong> to sync all state ETAs here.</p>
+                      </div>
+                    ) : (
+                      <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 10 }}>
+                        <table className="emp-table" style={{ width: '100%', fontSize: 12.5 }}>
+                          <thead>
+                            <tr>
+                              <th>State</th>
+                              <th>Capital</th>
+                              <th>Pincode</th>
+                              <th>Delivery ETA</th>
+                              <th>Stock</th>
+                              <th>Price</th>
+                              <th>Sold By</th>
+                              <th>Checked</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {timelines.map((tl, idx) => (
+                              <tr key={`${tl.stateCode}-${idx}`}>
+                                <td><strong>{tl.stateName || tl.stateCode}</strong></td>
+                                <td>{tl.capital || '—'}</td>
+                                <td>{tl.pin || '—'}</td>
+                                <td><strong style={{ color: /out of stock|not deliverable/i.test(tl.etaLabel) ? '#b91c1c' : '#047857' }}>{tl.etaLabel || '—'}</strong></td>
+                                <td>{tl.stockText || '—'}</td>
+                                <td>{tl.price > 0 ? fmtInr(tl.price) : '—'}</td>
+                                <td>{tl.soldBy || '—'}</td>
+                                <td style={{ color: 'var(--text-muted)' }}>{tl.checkedAt || '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {auditModalTab === 'keywords' && (
+                  <>
+                    <div>
+                      <strong style={{ fontSize: 13 }}>Synced Keywords ({(ap.keywords || []).length})</strong>
+                      <div className="mtg-draft-items" style={{ marginTop: 8 }}>
+                        {(ap.keywords || []).length === 0 ? (
+                          <span style={{ color: 'var(--text-muted)', fontSize: 12.5 }}>No keywords recorded yet.</span>
+                        ) : (
+                          ap.keywords.map((kw, i) => (
+                            <span key={i} className="badge info">{kw}</span>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <strong style={{ fontSize: 13 }}>Bullet Points ({(ap.bullets || []).filter(Boolean).length})</strong>
+                      <ul style={{ margin: '8px 0 0', paddingLeft: 18, display: 'grid', gap: 6, fontSize: 12.5 }}>
+                        {(ap.bullets || []).filter(Boolean).length === 0 ? (
+                          <li style={{ color: 'var(--text-muted)' }}>No bullet points recorded yet.</li>
+                        ) : (
+                          ap.bullets.filter(Boolean).map((b, i) => <li key={i}>{b}</li>)
+                        )}
+                      </ul>
+                    </div>
+                    {ap.description && (
+                      <div>
+                        <strong style={{ fontSize: 13 }}>Description</strong>
+                        <p style={{ margin: '6px 0 0', fontSize: 12.5, color: '#334155', lineHeight: 1.5 }}>{ap.description}</p>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <div className="modal-foot" style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button type="button" className="btn" onClick={() => setAuditModalProduct(null)}>Close</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

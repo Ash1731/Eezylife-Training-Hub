@@ -8,6 +8,23 @@ const router = Router();
 router.use(requireAuth);
 
 const ALLOWED_FULFILLMENT = new Set(['FBA', 'Easy Ship', 'Self Ship']);
+const ALLOWED_STOCK_STATUS = new Set(['in_stock', 'out_of_stock', 'no_buybox']);
+
+function cleanDeliveryTimelines(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 40).map(item => ({
+    stateCode: String(item?.stateCode || '').trim().toUpperCase().slice(0, 6),
+    stateName: String(item?.stateName || '').trim().slice(0, 60),
+    capital: String(item?.capital || '').trim().slice(0, 60),
+    pin: String(item?.pin || '').trim().slice(0, 10),
+    etaLabel: String(item?.etaLabel || '').trim().slice(0, 80),
+    days: item?.days === null || item?.days === undefined || item?.days === '' ? null : Number(item.days),
+    stockText: String(item?.stockText || '').trim().slice(0, 80),
+    soldBy: String(item?.soldBy || '').trim().slice(0, 100),
+    price: cleanNum(item?.price, 0),
+    checkedAt: String(item?.checkedAt || '').trim().slice(0, 40),
+  })).filter(item => item.stateCode || item.pin || item.etaLabel);
+}
 
 function cleanNum(val, fallback = 0) {
   const n = Number(val);
@@ -122,6 +139,11 @@ router.post('/', async (req, res) => {
     }
     if (!title) return res.status(400).json({ message: 'Product title is required' });
 
+    const stockStatus = ALLOWED_STOCK_STATUS.has(req.body.stockStatus)
+      ? req.body.stockStatus
+      : (/unavailable|out of stock/i.test(String(req.body.stockText || '')) ? 'out_of_stock' : 'in_stock');
+    const hasBuyBox = req.body.hasBuyBox !== undefined ? !!req.body.hasBuyBox : stockStatus === 'in_stock';
+
     const doc = await AmazonProduct.create({
       brandName,
       asin,
@@ -130,6 +152,13 @@ router.post('/', async (req, res) => {
       category: String(req.body.category || 'Home & Kitchen').trim(),
       fulfillment: ALLOWED_FULFILLMENT.has(req.body.fulfillment) ? req.body.fulfillment : 'FBA',
       sellingPrice: cleanNum(req.body.sellingPrice, 0),
+      mrp: cleanNum(req.body.mrp, 0),
+      discountPct: Math.min(100, cleanNum(req.body.discountPct, 0)),
+      stockStatus,
+      hasBuyBox,
+      stockText: String(req.body.stockText || (stockStatus === 'out_of_stock' ? 'Currently unavailable' : 'In stock')).trim().slice(0, 120),
+      soldBy: String(req.body.soldBy || '').trim().slice(0, 120),
+      sellerCount: cleanNum(req.body.sellerCount, 1),
       cogs: cleanNum(req.body.cogs, 0),
       referralPct: Math.min(100, cleanNum(req.body.referralPct, 12)),
       shippingFee: cleanNum(req.body.shippingFee, 65),
@@ -139,7 +168,16 @@ router.post('/', async (req, res) => {
       rating: Math.min(5, cleanNum(req.body.rating, 4.2)),
       reviewCount: cleanNum(req.body.reviewCount, 0),
       imageCount: Math.min(20, cleanNum(req.body.imageCount, 5)),
+      hasVideo: !!req.body.hasVideo,
       hasAPlus: !!req.body.hasAPlus,
+      aPlusImageCount: cleanNum(req.body.aPlusImageCount, 0),
+      hasBrandStore: !!req.body.hasBrandStore,
+      brandStoreUrl: cleanImageUrl(req.body.brandStoreUrl),
+      hasBrandStory: !!req.body.hasBrandStory,
+      variations: Math.max(1, cleanNum(req.body.variations, 1)),
+      etaLabel: String(req.body.etaLabel || '').trim().slice(0, 100),
+      locationLabel: String(req.body.locationLabel || '').trim().slice(0, 100),
+      deliveryTimelines: cleanDeliveryTimelines(req.body.deliveryTimelines),
       bullets: cleanStrings(req.body.bullets, 5),
       description: String(req.body.description || '').trim(),
       keywords: cleanStrings(req.body.keywords, 50),
@@ -200,6 +238,15 @@ router.patch('/:id', async (req, res) => {
       item.fulfillment = req.body.fulfillment;
     }
     if (req.body.sellingPrice !== undefined) item.sellingPrice = cleanNum(req.body.sellingPrice, item.sellingPrice);
+    if (req.body.mrp !== undefined) item.mrp = cleanNum(req.body.mrp, item.mrp);
+    if (req.body.discountPct !== undefined) item.discountPct = Math.min(100, cleanNum(req.body.discountPct, item.discountPct));
+    if (req.body.stockStatus !== undefined && ALLOWED_STOCK_STATUS.has(req.body.stockStatus)) {
+      item.stockStatus = req.body.stockStatus;
+    }
+    if (req.body.hasBuyBox !== undefined) item.hasBuyBox = !!req.body.hasBuyBox;
+    if (req.body.stockText !== undefined) item.stockText = String(req.body.stockText || '').trim().slice(0, 120);
+    if (req.body.soldBy !== undefined) item.soldBy = String(req.body.soldBy || '').trim().slice(0, 120);
+    if (req.body.sellerCount !== undefined) item.sellerCount = cleanNum(req.body.sellerCount, item.sellerCount);
     if (req.body.cogs !== undefined) item.cogs = cleanNum(req.body.cogs, item.cogs);
     if (req.body.referralPct !== undefined) item.referralPct = Math.min(100, cleanNum(req.body.referralPct, item.referralPct));
     if (req.body.shippingFee !== undefined) item.shippingFee = cleanNum(req.body.shippingFee, item.shippingFee);
@@ -209,7 +256,16 @@ router.patch('/:id', async (req, res) => {
     if (req.body.rating !== undefined) item.rating = Math.min(5, cleanNum(req.body.rating, item.rating));
     if (req.body.reviewCount !== undefined) item.reviewCount = cleanNum(req.body.reviewCount, item.reviewCount);
     if (req.body.imageCount !== undefined) item.imageCount = Math.min(20, cleanNum(req.body.imageCount, item.imageCount));
+    if (req.body.hasVideo !== undefined) item.hasVideo = !!req.body.hasVideo;
     if (req.body.hasAPlus !== undefined) item.hasAPlus = !!req.body.hasAPlus;
+    if (req.body.aPlusImageCount !== undefined) item.aPlusImageCount = cleanNum(req.body.aPlusImageCount, item.aPlusImageCount);
+    if (req.body.hasBrandStore !== undefined) item.hasBrandStore = !!req.body.hasBrandStore;
+    if (req.body.brandStoreUrl !== undefined) item.brandStoreUrl = cleanImageUrl(req.body.brandStoreUrl);
+    if (req.body.hasBrandStory !== undefined) item.hasBrandStory = !!req.body.hasBrandStory;
+    if (req.body.variations !== undefined) item.variations = Math.max(1, cleanNum(req.body.variations, item.variations));
+    if (req.body.etaLabel !== undefined) item.etaLabel = String(req.body.etaLabel || '').trim().slice(0, 100);
+    if (req.body.locationLabel !== undefined) item.locationLabel = String(req.body.locationLabel || '').trim().slice(0, 100);
+    if (req.body.deliveryTimelines !== undefined) item.deliveryTimelines = cleanDeliveryTimelines(req.body.deliveryTimelines);
     if (req.body.bullets !== undefined) item.bullets = cleanStrings(req.body.bullets, 5);
     if (req.body.description !== undefined) item.description = String(req.body.description || '').trim();
     if (req.body.keywords !== undefined) item.keywords = cleanStrings(req.body.keywords, 50);
