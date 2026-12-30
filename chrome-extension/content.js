@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.23';
+    '2.0.24';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -2164,7 +2164,7 @@
             <div class="eezy-prod-info">
               <strong>${esc(p.title || p.brandName)}</strong>
               <span>
-                ${esc(p.brandName)} · ${p.fulfillment}${p.sellingPrice > 0 ? ` · ₹${p.sellingPrice.toLocaleString('en-IN')}` : ''}${p.discountPct ? ` <span style="color:#047857;font-weight:700;">(-${p.discountPct}% off ₹${p.mrp.toLocaleString('en-IN')})</span>` : ''} · Title: <strong style="color:${p.title.length >= 100 && p.title.length <= 210 ? '#047857' : '#d97706'};">${p.title.length} chars</strong>
+                ${esc(p.brandName)} · ${p.fulfillment}${p.sellingPrice > 0 ? ` · <strong>SP:</strong> ₹${p.sellingPrice.toLocaleString('en-IN')}` : ''}${p.mrp > p.sellingPrice && p.sellingPrice > 0 ? ` · <strong>MRP:</strong> <s style="color:#94a3b8;">₹${p.mrp.toLocaleString('en-IN')}</s> <span style="color:#047857;font-weight:700;">(-${p.discountPct}%)</span>` : (p.mrp > 0 && p.sellingPrice === 0 ? ` · <strong>MRP:</strong> ₹${p.mrp.toLocaleString('en-IN')}` : '')} · Title: <strong style="color:${p.title.length >= 100 && p.title.length <= 210 ? '#047857' : '#d97706'};">${p.title.length} chars</strong>
               </span>
             </div>
           </div>
@@ -2221,7 +2221,7 @@
         </div>
         ${detailsOpen ? `
           <div class="eezy-details-drawer">
-            <div><span class="eezy-kpi-lbl">Price / MRP</span><div><strong>${p.sellingPrice > 0 ? `₹${p.sellingPrice.toLocaleString('en-IN')}` : 'Not shown'}</strong>${p.mrp > p.sellingPrice && p.sellingPrice > 0 ? ` <s style="color:#94a3b8;">₹${p.mrp.toLocaleString('en-IN')}</s> (-${p.discountPct}%)` : ''}</div></div>
+            <div><span class="eezy-kpi-lbl">SP / MRP</span><div><strong>${p.sellingPrice > 0 ? `SP ₹${p.sellingPrice.toLocaleString('en-IN')}` : 'Not shown'}</strong>${p.mrp > p.sellingPrice && p.sellingPrice > 0 ? ` · <span style="color:#64748b;">MRP</span> <s style="color:#94a3b8;">₹${p.mrp.toLocaleString('en-IN')}</s> <span style="color:#047857;font-weight:700;">(-${p.discountPct}%)</span>` : (p.mrp > 0 ? ` · MRP ₹${p.mrp.toLocaleString('en-IN')}` : '')}</div></div>
             <div><span class="eezy-kpi-lbl">Brand</span><div><strong>${esc(p.brandName)}</strong></div></div>
             <div><span class="eezy-kpi-lbl">Variations</span><div><strong>${p.variations || 1}</strong></div></div>
             <div><span class="eezy-kpi-lbl">Stock Status</span><div><strong>${esc(p.stockText.slice(0, 42))}</strong></div></div>
@@ -2294,6 +2294,8 @@
 
     const priced = valid.filter(r => r.price > 0);
     const avgPrice = priced.length ? Math.round(priced.reduce((s, r) => s + r.price, 0) / priced.length) : 0;
+    const mrpPriced = valid.filter(r => r.mrp > 0);
+    const avgMrp = mrpPriced.length ? Math.round(mrpPriced.reduce((s, r) => s + r.mrp, 0) / mrpPriced.length) : 0;
     const rated = valid.filter(r => r.ratingNum > 0);
     const avgRating = rated.length ? (rated.reduce((s, r) => s + r.ratingNum, 0) / rated.length).toFixed(1) : '—';
     const primeCount = valid.filter(r => r.isPrime).length;
@@ -2314,7 +2316,7 @@
       </div>
       <div class="eezy-serp-summary-grid">
         <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Listings Found</span><strong class="eezy-kpi-val">${valid.length}</strong><span class="eezy-kpi-sub">${sponsoredCount} Sponsored</span></div>
-        <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Avg Price</span><strong class="eezy-kpi-val">${avgPrice ? `₹${avgPrice.toLocaleString('en-IN')}` : '—'}</strong><span class="eezy-kpi-sub">Across ${priced.length} priced</span></div>
+        <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Avg SP</span><strong class="eezy-kpi-val">${avgPrice ? `₹${avgPrice.toLocaleString('en-IN')}` : '—'}</strong><span class="eezy-kpi-sub">${priced.length} priced${avgMrp ? ` · Avg MRP ₹${avgMrp.toLocaleString('en-IN')}` : ''}</span></div>
         <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Avg Rating</span><div class="eezy-rating-inline"><strong class="eezy-kpi-val">${avgRating}</strong>${avgRating !== '—' ? renderAmazonStars(Number(avgRating), 13) : ''}</div><span class="eezy-kpi-sub">${rated.length} rated</span></div>
         <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Prime / FBA</span><strong class="eezy-kpi-val">${primePct}%</strong><span class="eezy-kpi-sub">${primeCount} of ${valid.length} Prime</span></div>
       </div>
@@ -2323,8 +2325,8 @@
     bar.querySelector('#eezy-serp-export').onclick = () => {
       downloadCsv(
         `amazon-search-${searchQuery.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv`,
-        ['ASIN', 'Title', 'Price (INR)', 'Rating', 'Reviews', 'Bought/Month', 'Delivery', 'Prime/FBA', 'Sponsored', 'URL'],
-        valid.map(r => [r.asin, r.title, r.price || '', r.rating, r.reviewCount || '', r.boughtText, r.delivText, r.isPrime ? 'Yes' : 'No', r.isSponsored ? 'Yes' : 'No', `https://www.amazon.in/dp/${r.asin}`])
+        ['ASIN', 'Title', 'SP (INR)', 'MRP (INR)', 'Discount %', 'Rating', 'Reviews', 'Bought/Month', 'Delivery', 'Prime/FBA', 'Sponsored', 'URL'],
+        valid.map(r => [r.asin, r.title, r.price || '', r.mrp || '', r.discountPct || '', r.rating, r.reviewCount || '', r.boughtText, r.delivText, r.isPrime ? 'Yes' : 'No', r.isSponsored ? 'Yes' : 'No', `https://www.amazon.in/dp/${r.asin}`])
       );
     };
   }
@@ -2346,7 +2348,7 @@
       const imgEl = card.querySelector('img.s-image');
       const imageUrl = (imgEl?.getAttribute('src') || '').trim();
 
-      // Amazon Business & standard price extraction
+      // Amazon Business & standard SP / MRP extraction
       let price = 0;
       const inclM = cardText.match(/(?:₹|Rs\.?|\()\s*([\d,]+(?:\.\d{1,2})?)\s*incl\.?\s*GST/i);
       if (inclM) price = Math.round(parseNumber(inclM[1]));
@@ -2359,6 +2361,16 @@
         price = Math.round(parseNumber(priceStr));
       }
 
+      let mrp = 0;
+      const mrpEl = card.querySelector('.a-price.a-text-price .a-offscreen, span.a-text-price .a-offscreen');
+      if (mrpEl) mrp = Math.round(parseNumber(mrpEl.textContent));
+      if (!mrp) {
+        const mrpM = cardText.match(/M\.?R\.?P\.?:?\s*(?:₹|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)/i);
+        if (mrpM) mrp = Math.round(parseNumber(mrpM[1]));
+      }
+      if (mrp && price && mrp <= price) mrp = 0;
+      const discountPct = mrp > price && price > 0 ? Math.round(((mrp - price) / mrp) * 100) : 0;
+
       const rText = card.querySelector('.a-icon-alt')?.textContent || '';
       const rMatch = rText.match(/([\d.]+)\s+out/i);
       const ratingNum = rMatch ? Number(rMatch[1]) : 0;
@@ -2366,14 +2378,23 @@
       const revEl = card.querySelector('a[href*="#customerReviews"] span, span[aria-label*="ratings"]');
       const reviewCount = Math.round(parseNumber(revEl?.textContent || '0'));
 
-      const isPrime = !!card.querySelector('.a-icon-prime');
-      const isSponsored = /^Sponsored\b|\bSponsored\b/.test(cleanNodeText(card.querySelector('.puis-sponsored-label-text, .s-sponsored-label-info-icon')));
+      const isPrime = !!(
+        card.querySelector('.a-icon-prime, i[aria-label*="Prime"], span[aria-label*="Prime"], .s-prime') ||
+        /\bFulfilled by Amazon\b/i.test(cardText)
+      );
+      const topZoneText = cleanNodeText(card.querySelector('.puis-sponsored-label-text, .s-sponsored-label-info-icon, .a-row.a-spacing-micro'));
+      const isSponsored = !!(
+        card.classList.contains('AdHolder') ||
+        card.querySelector('[data-component-type="sp-sponsored-result"], .puis-sponsored-label-text, .s-sponsored-label-info-icon, a[href*="/sspa/click"], a[aria-label*="Sponsored"], span[aria-label*="Sponsored"]') ||
+        /^\s*Sponsored\b|\bSponsored\b/i.test(topZoneText) ||
+        /^\s*Sponsored\b/i.test(cardText)
+      );
       const boughtText = (cardText.match(/\b(\d+[K+]?\+?\s*bought in past month)/i) || [])[1] || '';
       const delivMatch = cardText.match(/((?:FREE\s+)?delivery\s+(?:Today|Tomorrow|[A-Z][a-z]{2,8},\s*\d{1,2}\s+[A-Z][a-z]{2,8}))\b/i);
       const delivText = delivMatch ? delivMatch[1].replace(/^(?:FREE\s+)?delivery\s+/i, '').trim() : '';
 
       if (!serpRows.some(r => r.asin === asin)) {
-        serpRows.push({ asin, title, imageUrl, price, ratingNum, rating, reviewCount, boughtText, delivText, isPrime, isSponsored });
+        serpRows.push({ asin, title, imageUrl, price, mrp, discountPct, ratingNum, rating, reviewCount, boughtText, delivText, isPrime, isSponsored });
       }
 
       const box = document.createElement('div');
@@ -2389,8 +2410,12 @@
         </div>
         <div class="eezy-sc-kpis">
           <div class="eezy-sc-kpi">
-            <small>Price</small>
+            <small>SP</small>
             <strong>${price ? `₹${price.toLocaleString('en-IN')}` : '—'}</strong>
+          </div>
+          <div class="eezy-sc-kpi">
+            <small>MRP</small>
+            <strong>${mrp ? `<s style="color:#64748b;">₹${mrp.toLocaleString('en-IN')}</s>${discountPct ? ` <span style="color:#047857;font-size:11px;font-weight:700;">-${discountPct}%</span>` : ''}` : (price ? `₹${price.toLocaleString('en-IN')}` : '—')}</strong>
           </div>
           <div class="eezy-sc-kpi">
             <small>Rating</small>

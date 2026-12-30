@@ -80,7 +80,7 @@ router.post('/employees', async (req, res) => {
     try {
       await sendMail(
         user.email,
-        'Welcome to Eezylife Training Hub — Your login details',
+        'Welcome to Eezylife Systems — Your login details',
         welcomeEmail({
           name: user.name,
           email: user.email,
@@ -346,7 +346,7 @@ router.post('/employees/:id/reset-password', async (req, res) => {
 
   sendMail(
     user.email,
-    'Your new Eezylife Training Hub login details',
+    'Your new Eezylife Systems login details',
     resetPasswordEmail({
       name: user.name,
       email: user.email,

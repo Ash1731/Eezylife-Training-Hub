@@ -31,7 +31,7 @@ function baseLayout({ preheader, heading, bodyHtml, ctaLabel, ctaUrl }) {
                       Eezylife Systems
                     </td>
                     <td align="right" style="color:#9fd0f2;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">
-                      Training Hub
+                      Employee Portal
                     </td>
                   </tr>
                 </table>
@@ -56,7 +56,7 @@ function baseLayout({ preheader, heading, bodyHtml, ctaLabel, ctaUrl }) {
             </tr>
             <tr>
               <td style="background:#f8fafc;border-top:1px solid #e4edf5;padding:16px 28px;font-size:12px;color:#6b7280;line-height:1.5;">
-                This is an automated message from <strong>Eezylife Training Hub</strong>.
+                This is an automated message from <strong>Eezylife Systems</strong>.
                 Monthly trainings are scheduled between the <strong>1st and 15th</strong> of each month.
               </td>
             </tr>
@@ -90,25 +90,25 @@ export function welcomeEmail({ name, email, tempPassword, topic, trainingDate, p
     : '';
 
   return baseLayout({
-    preheader: `Welcome to Eezylife Training Hub — your login details are inside.`,
-    heading: `Welcome to Training Hub, ${name}`,
+    preheader: `Welcome to Eezylife Systems — your login details are inside.`,
+    heading: `Welcome to Eezylife Systems, ${name}`,
     bodyHtml: `
       <p style="margin:0 0 12px;">Your employee account has been created by the administrator. Use the credentials below to sign in:</p>
       ${credsBox(email, tempPassword)}
       ${detailsHtml}
       <p style="margin:12px 0 0;">For security, you will be asked to set your own password immediately on your first sign-in.</p>
     `,
-    ctaLabel: 'Sign in to Training Hub',
+    ctaLabel: 'Sign in to Eezylife Portal',
     ctaUrl: portalUrl,
   });
 }
 
 export function resetPasswordEmail({ name, email, tempPassword, portalUrl }) {
   return baseLayout({
-    preheader: 'Your temporary password for Eezylife Training Hub has been reset.',
+    preheader: 'Your temporary password for Eezylife Systems has been reset.',
     heading: 'Your password has been reset',
     bodyHtml: `
-      <p style="margin:0 0 12px;">Hi ${name}, your administrator generated a new temporary password for your Eezylife Training Hub account.</p>
+      <p style="margin:0 0 12px;">Hi ${name}, your administrator generated a new temporary password for your Eezylife Systems account.</p>
       ${credsBox(email, tempPassword)}
       <p style="margin:12px 0 0;">Please sign in using this temporary password and choose a new password when prompted.</p>
     `,
@@ -134,7 +134,7 @@ export function reminderEmail({ name, title, topic, scheduledAt, whenText, porta
       </table>
       <p style="margin:12px 0 0;">Please watch the training video and complete it before the deadline.</p>
     `,
-    ctaLabel: 'Open Training Hub',
+    ctaLabel: 'Open Eezylife Portal',
     ctaUrl: portalUrl,
   });
 }

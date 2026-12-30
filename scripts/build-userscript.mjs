@@ -180,8 +180,8 @@ const extraCss = `
 const userscript = `// ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.23
-// @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Training Hub.
+// @version      2.0.24
+// @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
 // @grant        GM_addStyle
@@ -379,7 +379,7 @@ const userscript = `// ==UserScript==
         <div id="ezl-msg" class="ezl-msg"></div>
         <button type="submit" class="ezl-submit" id="ezl-submit-btn">Sign In &amp; Unlock Amazon.in Audit</button>
         <div class="ezl-foot">
-          <span>Use your Eezylife Training Hub login</span>
+          <span>Use your Eezylife Systems login</span>
           <a href="https://eezylife-training-hub.vercel.app" target="_blank" rel="noreferrer">Open Hub ↗</a>
         </div>
       </form>

@@ -67,7 +67,7 @@ export default function Layout({
           <div>
             <h1>Set a new password</h1>
             <p className="subtitle">
-              Hi {user?.name || 'there'}, please replace your temporary password before accessing the Training Hub.
+              Hi {user?.name || 'there'}, please replace your temporary password before accessing the Eezylife Portal.
             </p>
           </div>
 
@@ -119,10 +119,10 @@ export default function Layout({
               <IconMenu size={20} />
             </button>
           )}
-          <Link to="/dashboard" className="brand" aria-label="Eezylife Training Hub">
+          <Link to="/dashboard" className="brand" aria-label="Eezylife Systems">
             <img src="/eezylife-logo.png" alt="Eezylife Systems" className="brand-logo" />
             <span className="brand-divider" />
-            <span className="brand-hub-label">Training Hub</span>
+            <span className="brand-hub-label">Employee Portal</span>
           </Link>
         </div>
 
@@ -292,7 +292,7 @@ export default function Layout({
                 <img src="/eezylife-logo.png" alt="Eezylife Systems" className="aff-logo" />
               </span>
               <div>
-                <strong>Training Hub</strong>
+                <strong>Eezylife Systems</strong>
                 <span>We Strive For Your Growth</span>
               </div>
             </div>

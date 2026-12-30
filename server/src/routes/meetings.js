@@ -24,7 +24,7 @@ function renderEmailResponsePage({ title, subtitle, bodyHtml }) {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${escapeHtml(title)} · Eezylife Training Hub</title>
+    <title>${escapeHtml(title)} · Eezylife Systems</title>
     <style>
       body{margin:0;padding:24px 16px;background:#eef5fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0e2436;min-height:100vh;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
       .card{width:100%;max-width:480px;background:#fff;border:1px solid #d7e5f0;border-radius:14px;overflow:hidden;box-shadow:0 18px 40px -22px rgba(14,36,54,.35)}
@@ -52,7 +52,7 @@ function renderEmailResponsePage({ title, subtitle, bodyHtml }) {
   <body>
     <div class="card">
       <div class="head">
-        <small>Eezylife Training Hub · Brand Meetings</small>
+        <small>Eezylife Systems · Brand Meetings</small>
         <h1>${escapeHtml(title)}</h1>
         ${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ''}
       </div>

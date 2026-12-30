@@ -45,7 +45,7 @@ export default function Login({ onLogin }) {
         <WaveGrid color="rgba(125, 198, 247, 0.72)" spacing={28} amplitude={10} speed={0.0014} dotSize={1.7} />
         <div className="login-side-eyebrow">
           <span className="login-side-bar" />
-          <span>Eezylife Systems · Training Hub</span>
+          <span>Eezylife Systems</span>
         </div>
 
         <div className="login-side-copy">
@@ -110,7 +110,7 @@ export default function Login({ onLogin }) {
             <img src="/eezylife-logo.png" alt="Eezylife Systems" className="login-card-logo" />
             <span className="login-card-eyebrow">
               <span className="login-eyebrow-dot" />
-              <span>Training Hub</span>
+              <span>Employee Portal</span>
             </span>
           </div>
 

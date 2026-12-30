@@ -5,13 +5,13 @@ const pass = (process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || '').rep
 const brevoKey = (process.env.BREVO_API_KEY || '').trim();
 const resendKey = (process.env.RESEND_API_KEY || '').trim();
 const cc = (process.env.MAIL_CC || '').trim();
-const from = process.env.MAIL_FROM || (user ? `Eezylife Training Hub <${user}>` : undefined);
+const from = process.env.MAIL_FROM || (user ? `Eezylife Systems <${user}>` : undefined);
 
 function parseSender(raw = '') {
   const s = String(raw || '').trim();
   const m = s.match(/^([^<]+)<([^>]+)>$/);
   if (m) return { name: m[1].trim(), email: m[2].trim() };
-  return { name: 'Eezylife Training Hub', email: s || user };
+  return { name: 'Eezylife Systems', email: s || user };
 }
 
 async function sendViaBrevo({ to, subject, text, html }) {
@@ -76,7 +76,7 @@ function htmlToText(html = '') {
 
 async function sendViaResend({ to, subject, text, html }) {
   const payload = {
-    from: from || 'Eezylife Training Hub <onboarding@resend.dev>',
+    from: from || 'Eezylife Systems <onboarding@resend.dev>',
     to: Array.isArray(to) ? to : [to],
     subject,
     text,

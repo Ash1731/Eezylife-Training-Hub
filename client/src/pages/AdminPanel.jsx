@@ -428,7 +428,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       title: deactivating ? `Deactivate ${emp.name}?` : `Activate ${emp.name}?`,
       message: deactivating
         ? `${emp.email} will be blocked from signing in until you reactivate their account.`
-        : `${emp.email} will regain access to sign in to the Training Hub.`,
+        : `${emp.email} will regain access to sign in to the Eezylife Portal.`,
       confirmLabel: deactivating ? 'Deactivate account' : 'Activate account',
       danger: deactivating,
       onConfirm: async () => {
