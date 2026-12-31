@@ -126,6 +126,49 @@ router.get('/ext-status', async (req, res) => {
   res.json(list);
 });
 
+// Bulk delete selected Amazon.in ASINs (Owner or Admin)
+router.post('/bulk-delete', async (req, res) => {
+  try {
+    const rawIds = Array.isArray(req.body.ids) ? req.body.ids : [];
+    const ids = Array.from(new Set(rawIds.map(id => String(id || '').trim()).filter(Boolean)));
+    if (ids.length === 0) {
+      return res.status(400).json({ message: 'Select at least one ASIN to delete.' });
+    }
+
+    const docs = await AmazonProduct.find({ _id: { $in: ids } }).select('_id asin brandName owner').lean();
+    if (docs.length === 0) {
+      return res.status(404).json({ message: 'No matching ASINs found.' });
+    }
+
+    const allowed = req.user.role === 'admin'
+      ? docs
+      : docs.filter(d => String(d.owner) === String(req.user.id));
+
+    if (allowed.length === 0) {
+      return res.status(403).json({ message: 'You can only delete ASINs you added (or ask Admin).' });
+    }
+
+    const allowedIds = allowed.map(d => d._id);
+    const result = await AmazonProduct.deleteMany({ _id: { $in: allowedIds } });
+    const skippedCount = docs.length - allowed.length;
+
+    const actor = await User.findById(req.user.id).select('name email role').lean();
+    await logAudit({
+      req,
+      user: actor,
+      action: 'AMAZON_ASIN_BULK_DELETED',
+      category: 'amazon',
+      targetType: 'AmazonProduct',
+      targetLabel: `${allowed.length} ASINs`,
+      details: `Bulk deleted ${allowed.length} ASINs: ${allowed.slice(0, 10).map(d => d.asin).join(', ')}${allowed.length > 10 ? '…' : ''}`,
+    });
+
+    res.json({ ok: true, deletedCount: result.deletedCount || allowed.length, skippedCount });
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Could not delete selected ASINs' });
+  }
+});
+
 // Auto-sync a single live ETA check from the extension (keeps up to 5 checks; 6th auto-resets)
 router.post('/eta-sync', async (req, res) => {
   try {

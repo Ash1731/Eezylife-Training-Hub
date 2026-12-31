@@ -199,6 +199,9 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
   const [saving, setSaving] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);
   const [delBusy, setDelBusy] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   // Interactive Calculator & LQS workspaces
   const [calcTargetId, setCalcTargetId] = useState('');
@@ -358,6 +361,27 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
     setKwInput('');
     setForm(normalizeProduct(p));
     setModalOpen(true);
+  }
+
+  function toggleSelectOne(id) {
+    setSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+  }
+
+  async function handleBulkDelete() {
+    if (selectedIds.length === 0) return;
+    setBulkDeleting(true);
+    try {
+      const res = await api.post('/amazon/bulk-delete', { ids: selectedIds });
+      const count = res.data?.deletedCount || selectedIds.length;
+      toast?.success(`Deleted ${count} ASIN${count === 1 ? '' : 's'}.`);
+      setSelectedIds([]);
+      setBulkConfirmOpen(false);
+      await loadProducts();
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not delete selected ASINs.');
+    } finally {
+      setBulkDeleting(false);
+    }
   }
 
   function canModify(p) {
@@ -675,25 +699,103 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                   : 'Click Add Client ASIN to track a product’s MRP, SP, BSR, and Delivery Timelines.'}
               </p>
             </div>
-          ) : (
-            <div className="amz-grid">
-              {filtered.map(p => {
-                const prof = computeProfit(p);
-                const lqs = computeLqs(p);
-                const est = estimateMonthlyFromBsr(p.bsr);
-                const editable = canModify(p);
-                const oos = isProductOutOfStock(p);
-                const noBuyBoxOnly = !oos && p.hasBuyBox === false;
-                const timelines = Array.isArray(p.deliveryTimelines) ? p.deliveryTimelines : [];
-                return (
-                  <article
-                    key={p._id}
-                    className="panel amz-card"
-                    style={oos ? { borderColor: '#fca5a5', background: 'linear-gradient(180deg, #fffafa 0%, #ffffff 100%)' } : undefined}
+          ) : (() => {
+            const selectableIds = filtered.filter(p => canModify(p)).map(p => p._id);
+            const selectedVisible = selectableIds.filter(id => selectedIds.includes(id));
+            const allVisibleSelected = selectableIds.length > 0 && selectedVisible.length === selectableIds.length;
+            return (
+              <>
+                {selectableIds.length > 0 && (
+                  <div
+                    className="panel"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      flexWrap: 'wrap',
+                      padding: '10px 14px',
+                      marginBottom: 12,
+                      background: selectedIds.length > 0 ? '#F2E9FF' : '#f8fafc',
+                      borderColor: selectedIds.length > 0 ? '#9D71E8' : 'var(--border)',
+                    }}
                   >
-                    <div className="amz-card-top">
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <span className="badge acct-name-pill">{p.brandName}</span>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>
+                      <input
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={() => {
+                          if (allVisibleSelected) {
+                            setSelectedIds(prev => prev.filter(id => !selectableIds.includes(id)));
+                          } else {
+                            setSelectedIds(prev => Array.from(new Set([...prev, ...selectableIds])));
+                          }
+                        }}
+                        style={{ width: 16, height: 16, accentColor: '#9D71E8', cursor: 'pointer' }}
+                      />
+                      <span>Select All ({selectableIds.length})</span>
+                    </label>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      {selectedIds.length > 0 ? (
+                        <>
+                          <span className="badge info" style={{ fontWeight: 700 }}>
+                            {selectedIds.length} selected
+                          </span>
+                          <button type="button" className="btn btn-sm" onClick={() => setSelectedIds([])}>
+                            Clear
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger"
+                            onClick={() => setBulkConfirmOpen(true)}
+                          >
+                            <IconTrash size={13} />
+                            Delete Selected ({selectedIds.length})
+                          </button>
+                        </>
+                      ) : (
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          Select cards to remove multiple ASINs at once
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="amz-grid">
+                  {filtered.map(p => {
+                    const prof = computeProfit(p);
+                    const lqs = computeLqs(p);
+                    const est = estimateMonthlyFromBsr(p.bsr);
+                    const editable = canModify(p);
+                    const isSelected = selectedIds.includes(p._id);
+                    const oos = isProductOutOfStock(p);
+                    const noBuyBoxOnly = !oos && p.hasBuyBox === false;
+                    const timelines = Array.isArray(p.deliveryTimelines) ? p.deliveryTimelines : [];
+                    return (
+                      <article
+                        key={p._id}
+                        className="panel amz-card"
+                        style={
+                          isSelected
+                            ? { borderColor: '#9D71E8', boxShadow: '0 0 0 2px rgba(157, 113, 232, 0.25)', background: 'linear-gradient(180deg, #faf6ff 0%, #ffffff 100%)' }
+                            : (oos ? { borderColor: '#fca5a5', background: 'linear-gradient(180deg, #fffafa 0%, #ffffff 100%)' } : undefined)
+                        }
+                      >
+                        <div className="amz-card-top">
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                            {editable && (
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => toggleSelectOne(p._id)}
+                                aria-label={`Select ${p.asin}`}
+                                title="Select ASIN"
+                                style={{ width: 16, height: 16, accentColor: '#9D71E8', cursor: 'pointer', flexShrink: 0 }}
+                              />
+                            )}
+                            <span className="badge acct-name-pill">{p.brandName}</span>
                         <a
                           href={`https://www.amazon.in/dp/${p.asin}`}
                           target="_blank"
@@ -847,7 +949,9 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                 );
               })}
             </div>
-          )}
+              </>
+            );
+          })()}
         </>
       )}
 
@@ -1674,6 +1778,17 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         confirmLabel="Delete"
         onCancel={() => setConfirmDel(null)}
         onConfirm={handleConfirmDelete}
+      />
+
+      <ConfirmModal
+        open={bulkConfirmOpen}
+        danger
+        busy={bulkDeleting}
+        title={`Delete ${selectedIds.length} selected ASIN${selectedIds.length === 1 ? '' : 's'}?`}
+        message={`This will permanently remove ${selectedIds.length} selected client ASIN${selectedIds.length === 1 ? '' : 's'} from Amazon.in Seller Hub.`}
+        confirmLabel={`Delete ${selectedIds.length}`}
+        onCancel={() => setBulkConfirmOpen(false)}
+        onConfirm={handleBulkDelete}
       />
 
       {/* Full Audit & Delivery Timelines Modal */}
