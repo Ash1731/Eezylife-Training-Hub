@@ -6671,6 +6671,65 @@ table tbody tr:hover {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 28px;
+}
+
+.amz-card-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-height: 24px;
+}
+
+.amz-brand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  border: 1px solid #D1B8FF;
+  background: linear-gradient(135deg, #1e1035 0%, #4c1d95 100%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  max-width: 190px;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.amz-brand-btn span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amz-brand-dot {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #9D71E8;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.amz-brand-btn:hover {
+  transform: translateY(-1px);
+  border-color: #9D71E8;
+  box-shadow: 0 5px 14px -4px rgba(124, 58, 237, 0.45);
+  background: linear-gradient(135deg, #3b0764 0%, #7c3aed 100%);
+}
+
+.amz-brand-btn.is-active {
+  background: linear-gradient(135deg, #7c3aed 0%, #9D71E8 100%);
+  border-color: #5b21b6;
+  box-shadow: 0 0 0 2px rgba(157, 113, 232, 0.3);
 }
 
 .amz-card-title {
@@ -6678,6 +6737,7 @@ table tbody tr:hover {
   font-weight: 700;
   color: var(--navy);
   line-height: 1.35;
+  min-height: 39.2px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

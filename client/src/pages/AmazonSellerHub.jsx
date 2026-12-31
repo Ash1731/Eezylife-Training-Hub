@@ -870,7 +870,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                         }
                       >
                         <div className="amz-card-top">
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                          <div style={{ display: 'flex', gap: 7, alignItems: 'center', minWidth: 0 }}>
                             {editable && (
                               <input
                                 type="checkbox"
@@ -881,30 +881,41 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                                 style={{ width: 16, height: 16, accentColor: '#9D71E8', cursor: 'pointer', flexShrink: 0 }}
                               />
                             )}
-                            <span className="badge acct-name-pill">{p.brandName}</span>
-                        <a
-                          href={`https://www.amazon.in/dp/${p.asin}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="badge amz-asin-pill"
-                          title="Open on Amazon.in"
-                        >
-                          {p.asin} ↗
-                        </a>
-                        <span className="badge info">{p.fulfillment}</span>
-                        {oos && (
-                          <span className="badge" style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontWeight: 700 }}>
-                            Out of Stock · No Buy Box
-                          </span>
-                        )}
-                        {noBuyBoxOnly && (
-                          <span className="badge" style={{ background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', fontWeight: 700 }}>
-                            No Buy Box
-                          </span>
-                        )}
-                      </div>
-                      <span className={`badge ${lqs.tier.cls}`}>LQS {lqs.score}/100</span>
-                    </div>
+                            <button
+                              type="button"
+                              className={`amz-brand-btn${brandFilter === p.brandName ? ' is-active' : ''}`}
+                              onClick={() => setBrandFilter(brandFilter === p.brandName ? 'all' : p.brandName)}
+                              title={brandFilter === p.brandName ? `Showing ${p.brandName} · Click to show all brands` : `Filter Seller Hub by ${p.brandName}`}
+                            >
+                              <span className="amz-brand-dot">{(p.brandName || 'B').slice(0, 1).toUpperCase()}</span>
+                              <span>{p.brandName}</span>
+                            </button>
+                          </div>
+                          <span className={`badge ${lqs.tier.cls}`} style={{ flexShrink: 0 }}>LQS {lqs.score}/100</span>
+                        </div>
+
+                        <div className="amz-card-tags">
+                          <a
+                            href={`https://www.amazon.in/dp/${p.asin}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="badge amz-asin-pill"
+                            title="Open on Amazon.in"
+                          >
+                            {p.asin} ↗
+                          </a>
+                          <span className="badge info">{p.fulfillment}</span>
+                          {oos && (
+                            <span className="badge" style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontWeight: 700 }}>
+                              Out of Stock · No Buy Box
+                            </span>
+                          )}
+                          {noBuyBoxOnly && (
+                            <span className="badge" style={{ background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', fontWeight: 700 }}>
+                              No Buy Box
+                            </span>
+                          )}
+                        </div>
 
                     <div className="amz-card-prod">
                       {p.imageUrl ? (
