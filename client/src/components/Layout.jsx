@@ -128,7 +128,7 @@ export default function Layout({
           <Link to="/dashboard" className="brand" aria-label="Eezylife Systems">
             <img src="/eezylife-logo.png" alt="Eezylife Systems" className="brand-logo" />
             <span className="brand-divider" />
-            <span className="brand-hub-label">Employee Portal</span>
+            <span className="brand-hub-pill">{user?.role === 'admin' ? 'Admin Suite' : 'Employee Portal'}</span>
           </Link>
         </div>
 
@@ -136,7 +136,7 @@ export default function Layout({
           <div className="topbar-search">
             <input
               type="search"
-              placeholder="Search trainings, topics, or trainers"
+              placeholder="Search workspace…"
               value={search}
               onChange={e => onSearchChange(e.target.value)}
             />
@@ -151,30 +151,20 @@ export default function Layout({
         <div className="topbar-right">
           <button
             type="button"
-            className={`window-pill ${inWindow ? 'open' : 'notice'}`}
-            onClick={() => toast?.info('Reminder: Trainings should be scheduled between the 1st and 15th of every month.', 5500)}
-            title="Monthly training schedule reminder"
-            style={{ cursor: 'pointer' }}
-          >
-            <span className="window-dot" />
-            {inWindow ? 'Schedule: 1st–15th' : 'Note: 1st–15th schedule'}
-          </button>
-
-          <button
-            type="button"
-            className="user-chip user-chip-btn"
+            className="user-chip user-chip-btn topbar-profile-btn"
             onClick={() => setProfileOpen(true)}
-            title="Open profile"
+            title="Open profile & settings"
           >
             <span className="avatar">{initialsOf(user?.name)}</span>
             <div className="user-meta">
               <strong>{user?.name || 'User'}</strong>
-              <span>{user?.role || 'employee'}</span>
+              <span>{user?.designation || user?.role || 'employee'}</span>
             </div>
+            <span className="topbar-caret">▾</span>
           </button>
 
-          <button type="button" className="btn btn-ghost btn-sm" onClick={handleLogout} title="Sign out">
-            <IconLogout size={15} />
+          <button type="button" className="btn btn-sm topbar-signout-btn" onClick={handleLogout} title="Sign out">
+            <IconLogout size={14} />
             Sign out
           </button>
         </div>
@@ -242,8 +232,12 @@ export default function Layout({
       <div className="app-shell">
         {navItems.length > 0 && (
           <aside className={`sidebar${sidebarCollapsed ? ' is-collapsed' : ''}`} aria-label="Primary navigation">
-            <div className="sidebar-top-row">
-              <div className="sidebar-workspace">
+            <div className="sidebar-top-row" title={sidebarCollapsed ? 'Hover to expand sidebar' : undefined}>
+              <div
+                className="sidebar-workspace"
+                onClick={() => sidebarCollapsed && toggleSidebar()}
+                style={sidebarCollapsed ? { cursor: 'pointer' } : undefined}
+              >
                 <span className="sidebar-ws-avatar">{initialsOf(user?.name)}</span>
                 {!sidebarCollapsed && (
                   <div className="sidebar-ws-meta">

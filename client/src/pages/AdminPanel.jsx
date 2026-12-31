@@ -109,8 +109,10 @@ function isWithinMonthlyWindow(dateStr) {
 export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
   const toast = useToast();
   const navigate = useNavigate();
-  const [section, setSection] = useState(() => getCached('admin:section', 'compliance'));
-  const [visitedSections, setVisitedSections] = useState(() => new Set([getCached('admin:section', 'compliance')]));
+  const initialSection = getCached('admin:section', 'employees');
+  const safeInitial = initialSection === 'compliance' ? 'employees' : initialSection;
+  const [section, setSection] = useState(safeInitial);
+  const [visitedSections, setVisitedSections] = useState(() => new Set([safeInitial]));
   const [month, setMonth] = useState('all');
   const [search, setSearch] = useState('');
   const [compStatusFilter, setCompStatusFilter] = useState('all');
@@ -205,7 +207,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
   }, [editingEmp, editSaving, editingTr, editTrSaving]);
 
   const navItems = [
-    { key: 'compliance', label: 'Compliance & Status', icon: <IconCheckSquare /> },
     { key: 'employees', label: 'Employees', icon: <IconUsers /> },
     { key: 'accounts', label: 'Account Managers', icon: <IconBriefcase /> },
     { key: 'meetings', label: 'Brand Meetings', icon: <IconCalendar /> },

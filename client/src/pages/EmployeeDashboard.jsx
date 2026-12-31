@@ -59,8 +59,10 @@ function getTier(points) {
 export default function EmployeeDashboard({ user, onLogout, onPasswordChanged }) {
   const toast = useToast();
   const navigate = useNavigate();
-  const [section, setSection] = useState(() => getCached('emp:section', 'home'));
-  const [visitedSections, setVisitedSections] = useState(() => new Set([getCached('emp:section', 'home')]));
+  const initialEmpSection = getCached('emp:section', 'home');
+  const safeEmpSection = initialEmpSection === 'points' ? 'home' : initialEmpSection;
+  const [section, setSection] = useState(safeEmpSection);
+  const [visitedSections, setVisitedSections] = useState(() => new Set([safeEmpSection]));
   const [search, setSearch] = useState('');
   const [topicFilter, setTopicFilter] = useState('All');
   const [providerFilter, setProviderFilter] = useState('all');
@@ -139,7 +141,6 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
     { key: 'meetings', label: 'Brand Meetings', icon: <IconCalendar /> },
     { key: 'amazon', label: 'Amazon Seller Hub', icon: <IconTrendingUp /> },
     { key: 'accountAudit', label: 'Account Audit', icon: <IconCheckCircle /> },
-    { key: 'points', label: 'Leaderboard & Points', icon: <IconAward /> },
   ];
 
   const topicCounts = useMemo(() => {

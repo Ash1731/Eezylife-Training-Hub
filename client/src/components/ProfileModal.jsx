@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import api from '../api.js';
 import { initialsOf } from './VideoCard.jsx';
 import { Alert, useToast } from './Toast.jsx';
-import { IconEye, IconEyeOff, IconX } from './Icons.jsx';
+import { IconEye, IconEyeOff, IconX, IconLock } from './Icons.jsx';
 
 export default function ProfileModal({ user, onClose, onProfileUpdated }) {
   const toast = useToast();
@@ -52,6 +52,7 @@ export default function ProfileModal({ user, onClose, onProfileUpdated }) {
       const updatedUser = {
         ...user,
         name: data.name,
+        department: data.department,
         role: data.role,
         mustChangePassword: data.mustChangePassword,
       };
@@ -72,7 +73,7 @@ export default function ProfileModal({ user, onClose, onProfileUpdated }) {
     try {
       await api.post('/auth/change-password', { newPassword });
       setNewPassword('');
-      toast?.success('Password changed successfully.');
+      toast?.success('Password updated successfully.');
     } catch (err) {
       setPwError(err.response?.data?.message || 'Could not update password');
     } finally {
@@ -80,59 +81,65 @@ export default function ProfileModal({ user, onClose, onProfileUpdated }) {
     }
   }
 
+  const displayName = profile?.name || user?.name || 'User';
+  const displayEmail = profile?.email || user?.email || '—';
+  const displayRole = profile?.role || user?.role || 'employee';
+  const displayDesignation = profile?.designation || user?.designation || '';
+
   return (
     <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose?.(); }}>
       <div
-        className="modal-card modal-structured profile-modal"
+        className="modal-card modal-structured prof-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-modal-title"
         onClick={e => e.stopPropagation()}
       >
-        <div className="modal-head">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-            <span className="avatar" style={{ width: 42, height: 42, fontSize: 14, background: 'var(--brand)' }}>
-              {initialsOf(profile?.name || user?.name)}
-            </span>
+        {/* Berry Plum Profile Banner Header */}
+        <div className="prof-hero">
+          <div className="prof-hero-user">
+            <span className="prof-avatar">{initialsOf(displayName)}</span>
             <div style={{ minWidth: 0 }}>
-              <h2 id="profile-modal-title" style={{ fontSize: 17, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {profile?.name || user?.name}
-              </h2>
-              <div className="page-subtitle" style={{ marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {profile?.email || '—'} ·{' '}
-                <span style={{ textTransform: 'capitalize', fontWeight: 600 }}>
-                  {profile?.role || user?.role}
-                </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <h2 id="profile-modal-title">{displayName}</h2>
+                <span className="prof-role-pill">{displayRole === 'admin' ? 'Admin' : 'Team Member'}</span>
+                {displayDesignation && <span className="prof-desig-pill">{displayDesignation}</span>}
               </div>
+              <div className="prof-email">{displayEmail}</div>
             </div>
           </div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close profile">
+          <button type="button" className="prof-close-btn" onClick={onClose} aria-label="Close profile">
             <IconX size={16} />
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="modal-body prof-body">
           {loading ? (
-            <p className="page-subtitle" style={{ padding: '16px 0' }}>Loading profile…</p>
+            <p className="muted" style={{ padding: '16px 0' }}>Loading account settings…</p>
           ) : (
-            <div style={{ display: 'grid', gap: 20 }}>
-              {profile?.role === 'employee' && (profile.assignedTopic || profile.trainingDate) && (
-                <div className="profile-info-box">
-                  <div>
-                    <span className="creds-label">Assigned Topic</span>
-                    <div style={{ fontWeight: 600, fontSize: 13.5 }}>{profile.assignedTopic || '—'}</div>
-                  </div>
-                  <div>
-                    <span className="creds-label">Training Date</span>
-                    <div style={{ fontWeight: 600, fontSize: 13.5 }}>
-                      {profile.trainingDate ? new Date(profile.trainingDate).toLocaleDateString() : '—'}
-                    </div>
-                  </div>
+            <div className="prof-sections">
+              {/* Account Overview Strip */}
+              <div className="prof-summary-grid">
+                <div>
+                  <small>Department</small>
+                  <strong>{profile?.department || 'General'}</strong>
                 </div>
-              )}
+                <div>
+                  <small>Designation</small>
+                  <strong>{displayDesignation || (displayRole === 'admin' ? 'Administrator' : 'Member')}</strong>
+                </div>
+                <div>
+                  <small>Workspace Role</small>
+                  <strong style={{ textTransform: 'capitalize' }}>{displayRole}</strong>
+                </div>
+              </div>
 
-              <form className="form-grid" onSubmit={saveProfile}>
-                <h3 style={{ fontSize: 13.5, color: 'var(--navy)' }}>Profile details</h3>
+              {/* Edit Profile Section */}
+              <form className="prof-card-box form-grid" onSubmit={saveProfile}>
+                <div className="prof-card-head">
+                  <h3>Profile Settings</h3>
+                  <span className="muted">Update your display name and department</span>
+                </div>
                 <div className="form-row-2">
                   <div className="field">
                     <label htmlFor="prof-name">Full name</label>
@@ -147,7 +154,7 @@ export default function ProfileModal({ user, onClose, onProfileUpdated }) {
                     <label htmlFor="prof-dept">Department</label>
                     <input
                       id="prof-dept"
-                      placeholder="e.g. Sales, Operations"
+                      placeholder="e.g. Marketplace, Operations"
                       value={department}
                       onChange={e => setDepartment(e.target.value)}
                     />
@@ -155,52 +162,50 @@ export default function ProfileModal({ user, onClose, onProfileUpdated }) {
                 </div>
                 <div>
                   <button type="submit" className="btn btn-brand btn-sm" disabled={saving}>
-                    {saving ? 'Saving…' : 'Save profile'}
+                    {saving ? 'Saving…' : 'Save Profile Changes'}
                   </button>
                 </div>
               </form>
 
-              {(profile?.role === 'admin' || user?.role === 'admin') && (
-                <form className="form-grid" onSubmit={savePassword} style={{ borderTop: '1px solid var(--border)', paddingTop: 18 }}>
-                  <h3 style={{ fontSize: 13.5, color: 'var(--navy)' }}>Change password</h3>
-                  <div className="field">
-                    <label htmlFor="prof-pw">New password (min. 8 characters)</label>
-                    <div className="pw-wrap">
-                      <input
-                        id="prof-pw"
-                        type={showPw ? 'text' : 'password'}
-                        minLength={8}
-                        required
-                        placeholder="Enter new password"
-                        value={newPassword}
-                        onChange={e => setNewPassword(e.target.value)}
-                      />
-                      <button
-                        type="button"
-                        className="pw-toggle"
-                        onClick={() => setShowPw(s => !s)}
-                        aria-label={showPw ? 'Hide password' : 'Show password'}
-                      >
-                        {showPw ? <IconEyeOff size={16} /> : <IconEye size={16} />}
-                      </button>
-                    </div>
-                  </div>
-                  {pwError && <Alert type="error" onClose={() => setPwError('')}>{pwError}</Alert>}
-                  <div>
-                    <button type="submit" className="btn btn-primary btn-sm" disabled={pwSaving}>
-                      {pwSaving ? 'Updating…' : 'Update password'}
+              {/* Password & Security Section */}
+              <form className="prof-card-box form-grid" onSubmit={savePassword}>
+                <div className="prof-card-head">
+                  <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <IconLock size={14} /> Security &amp; Password
+                  </h3>
+                  <span className="muted">Applies to both Portal &amp; Amazon Extension login</span>
+                </div>
+                <div className="field">
+                  <label htmlFor="prof-pw">New password (min. 8 characters)</label>
+                  <div className="pw-wrap">
+                    <input
+                      id="prof-pw"
+                      type={showPw ? 'text' : 'password'}
+                      minLength={8}
+                      required
+                      placeholder="Enter new password"
+                      value={newPassword}
+                      onChange={e => setNewPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="pw-toggle"
+                      onClick={() => setShowPw(s => !s)}
+                      aria-label={showPw ? 'Hide password' : 'Show password'}
+                    >
+                      {showPw ? <IconEyeOff size={16} /> : <IconEye size={16} />}
                     </button>
                   </div>
-                </form>
-              )}
+                </div>
+                {pwError && <Alert type="error" onClose={() => setPwError('')}>{pwError}</Alert>}
+                <div>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={pwSaving}>
+                    {pwSaving ? 'Updating…' : 'Update Password'}
+                  </button>
+                </div>
+              </form>
             </div>
           )}
-        </div>
-
-        <div className="modal-foot confirm-actions">
-          <button type="button" className="btn" onClick={onClose}>
-            Close
-          </button>
         </div>
       </div>
     </div>
