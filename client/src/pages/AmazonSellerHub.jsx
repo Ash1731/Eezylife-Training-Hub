@@ -813,7 +813,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
             <span className="badge amz-mkt-badge">Amazon.in · INR ₹</span>
           </div>
           <p className="page-subtitle">
-            SellerApp-style workspace for client Seller Central accounts — track ASINs, calculate FBA / Easy Ship profit &amp; GST, and audit Listing Quality Scores (LQS).
+            Live client brands &amp; ASINs synced directly from the Eezylife Amazon.in Chrome Extension.
           </p>
         </div>
 
@@ -834,36 +834,12 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
             <IconPuzzle size={14} />
             Chrome Extension
           </button>
-          <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={filtered.length === 0}>
-            <IconDownload size={14} />
-            Export Excel
-          </button>
-          <button type="button" className="btn btn-sm btn-primary" onClick={() => openCreate()}>
-            <IconPlus size={14} />
-            Add Client ASIN
-          </button>
-        </div>
-      </div>
-
-      {/* KPI Strip */}
-      <div className="stat-grid" style={{ marginBottom: 0 }}>
-        <button type="button" className="stat-card stat-card-btn" onClick={() => setTab('tracker')}>
-          <div className="stat-label">Tracked Client ASINs</div>
-          <div className="stat-value">{stats.total}</div>
-        </button>
-        <button type="button" className="stat-card stat-card-btn" onClick={() => setTab('profit')}>
-          <div className="stat-label">Avg Net Margin</div>
-          <div className="stat-value" style={{ color: stats.avgMargin >= 15 ? 'var(--green)' : '#d97706' }}>
-            {stats.avgMargin}%
-          </div>
-        </button>
-        <button type="button" className="stat-card stat-card-btn" onClick={() => setTab('lqs')}>
-          <div className="stat-label">Avg Listing Score</div>
-          <div className="stat-value" style={{ color: 'var(--brand)' }}>{stats.avgLqs}/100</div>
-        </button>
-        <div className="stat-card">
-          <div className="stat-label">SEO Optimized (80+)</div>
-          <div className="stat-value" style={{ color: '#059669' }}>{stats.optimized}</div>
+          {(selectedBrand || tab !== 'tracker') && (
+            <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={filtered.length === 0}>
+              <IconDownload size={14} />
+              Export Excel
+            </button>
+          )}
         </div>
       </div>
 
@@ -902,7 +878,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
       {/* Workspace Tabs */}
       <div className="tab-bar" style={{ marginBottom: 2 }}>
         <button type="button" className={`tab-btn${tab === 'tracker' ? ' active' : ''}`} onClick={() => setTab('tracker')}>
-          Client ASIN Tracker ({products.length})
+          Tracked Brands ({brandGroups.length})
         </button>
         <button type="button" className={`tab-btn${tab === 'oos' ? ' active' : ''}`} onClick={() => setTab('oos')}>
           Out of Stock ({outOfStockProducts.length})
@@ -937,53 +913,29 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
               <IconSearch size={15} />
               <input
                 type="search"
-                placeholder={selectedBrand ? `Search ASINs inside ${selectedBrand}…` : 'Search brand, ASIN (e.g. B0...), title, or keyword…'}
+                placeholder={selectedBrand ? `Search ASINs inside ${selectedBrand}…` : 'Search brand name…'}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
             </div>
 
-            <div className="lib-controls">
-              {tab === 'tracker' && !selectedBrand && (
-                <button
-                  type="button"
-                  className={`btn btn-sm${flatAllView ? ' btn-brand' : ''}`}
-                  onClick={() => setFlatAllView(v => !v)}
-                >
-                  {flatAllView ? `Brand Cards (${brandGroups.length})` : `All ASINs Flat (${products.length})`}
-                </button>
-              )}
-              <select
-                className="audit-limit-select"
-                value={selectedBrand || brandFilter}
-                onChange={e => {
-                  const val = e.target.value;
-                  if (val === 'all') {
-                    setSelectedBrand(null);
-                    setBrandFilter('all');
-                  } else {
-                    setSelectedBrand(val);
-                    setBrandFilter('all');
-                  }
-                }}
-              >
-                <option value="all">All brands ({brandGroups.length})</option>
-                {brandGroups.map(b => <option key={b.name} value={b.name}>{b.name} ({b.total})</option>)}
-              </select>
-              <select className="audit-limit-select" value={fulfillFilter} onChange={e => setFulfillFilter(e.target.value)}>
-                <option value="all">All fulfillment</option>
-                <option value="FBA">FBA</option>
-                <option value="Easy Ship">Easy Ship</option>
-                <option value="Self Ship">Self Ship</option>
-              </select>
-              {tab === 'tracker' && (
-                <select className="audit-limit-select" value={stockFilter} onChange={e => setStockFilter(e.target.value)}>
-                  <option value="all">All stock / Buy Box</option>
-                  <option value="in_stock">In Stock (Buy Box)</option>
-                  <option value="out_of_stock">Out of Stock / No Buy Box</option>
+            {(selectedBrand || tab === 'oos') && (
+              <div className="lib-controls">
+                <select className="audit-limit-select" value={fulfillFilter} onChange={e => setFulfillFilter(e.target.value)}>
+                  <option value="all">All fulfillment</option>
+                  <option value="FBA">FBA</option>
+                  <option value="Easy Ship">Easy Ship</option>
+                  <option value="Self Ship">Self Ship</option>
                 </select>
-              )}
-            </div>
+                {tab === 'tracker' && (
+                  <select className="audit-limit-select" value={stockFilter} onChange={e => setStockFilter(e.target.value)}>
+                    <option value="all">All stock / Buy Box</option>
+                    <option value="in_stock">In Stock (Buy Box)</option>
+                    <option value="out_of_stock">Out of Stock / No Buy Box</option>
+                  </select>
+                )}
+              </div>
+            )}
           </div>
 
           {tab === 'tracker' && selectedBrand && (() => {
@@ -997,22 +949,19 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                     onClick={() => {
                       setSelectedBrand(null);
                       setSelectedIds([]);
+                      setSearch('');
                     }}
                   >
                     &larr; All Brands
                   </button>
+                  <span className="amz-brand-avatar">{(curGroup?.name || selectedBrand).slice(0, 2).toUpperCase()}</span>
                   <div>
                     <h2 style={{ margin: 0, fontSize: 20 }}>{curGroup?.name || selectedBrand}</h2>
                     <div className="muted" style={{ fontSize: 12.5 }}>
-                      <strong>{curGroup?.total || filtered.length}</strong> ASINs · Avg LQS <strong>{curGroup?.avgLqs ?? 0}/100</strong> · Avg Rating <strong>{curGroup?.avgRating || '—'}★</strong>
+                      <strong>{curGroup?.total || filtered.length}</strong> ASINs synced · Avg LQS <strong>{curGroup?.avgLqs ?? 0}/100</strong> · Avg Rating <strong>{curGroup?.avgRating || '—'}★</strong>
                       {curGroup?.oosCount > 0 && <span style={{ color: '#b91c1c', fontWeight: 700 }}> · {curGroup.oosCount} Stock Alert(s)</span>}
                     </div>
                   </div>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="btn btn-sm btn-primary" onClick={() => openCreate(curGroup?.name || selectedBrand)}>
-                    <IconPlus size={14} /> Add ASIN to {curGroup?.name || selectedBrand}
-                  </button>
                 </div>
               </div>
             );
@@ -1020,17 +969,21 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
 
           {loading ? (
             <div className="panel" style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
-              Loading Amazon.in ASINs…
+              Loading Amazon.in brands…
             </div>
-          ) : tab === 'tracker' && !selectedBrand && !flatAllView && !search.trim() && brandFilter === 'all' && fulfillFilter === 'all' && stockFilter === 'all' ? (
-            brandGroups.length === 0 ? (
+          ) : tab === 'tracker' && !selectedBrand ? (() => {
+            const qBrand = search.trim().toLowerCase();
+            const matchingBrands = qBrand
+              ? brandGroups.filter(b => b.name.toLowerCase().includes(qBrand) || b.items.some(p => p.asin?.toLowerCase().includes(qBrand)))
+              : brandGroups;
+            return matchingBrands.length === 0 ? (
               <div className="empty-state">
-                <h3>No client brands added yet</h3>
-                <p>Click <strong>Add Client ASIN</strong> (or save from the Chrome Extension) to automatically create a Brand Card for your client.</p>
+                <h3>No brands synced yet</h3>
+                <p>Open any product on <strong>Amazon.in</strong> and click <strong>Save to Eezylife Hub</strong> in the extension to create a brand card automatically.</p>
               </div>
             ) : (
               <div className="amz-brand-grid">
-                {brandGroups.map(brand => (
+                {matchingBrands.map(brand => (
                   <article
                     key={brand.key}
                     className="amz-brand-card"
@@ -1039,66 +992,25 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                     onClick={() => {
                       setSelectedBrand(brand.name);
                       setSelectedIds([]);
+                      setSearch('');
                     }}
                     onKeyDown={e => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         setSelectedBrand(brand.name);
                         setSelectedIds([]);
+                        setSearch('');
                       }
                     }}
                   >
-                    <div className="amz-brand-card-head">
-                      <div className="amz-brand-title-row">
-                        <span className="amz-brand-avatar">{brand.name.slice(0, 2).toUpperCase()}</span>
-                        <div>
-                          <h3>{brand.name}</h3>
-                          <span className="muted" style={{ fontSize: 12 }}>
-                            {brand.total} {brand.total === 1 ? 'ASIN' : 'ASINs'} tracked
-                          </span>
-                        </div>
-                      </div>
-                      <span className="badge info">{brand.avgLqs}/100 LQS</span>
-                    </div>
-
-                    {brand.thumbnails.length > 0 && (
-                      <div className="amz-brand-thumbs">
-                        {brand.thumbnails.map((src, i) => (
-                          <img key={i} src={src} alt={brand.name} loading="lazy" />
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="amz-brand-stats">
-                      <div>
-                        <small>Avg Rating</small>
-                        <strong>{brand.avgRating ? `${brand.avgRating}★ (${brand.reviewTotal.toLocaleString('en-IN')})` : '—'}</strong>
-                      </div>
-                      <div>
-                        <small>Price Range</small>
-                        <strong>
-                          {brand.minSp
-                            ? brand.minSp === brand.maxSp
-                              ? `₹${brand.minSp.toLocaleString('en-IN')}`
-                              : `₹${brand.minSp.toLocaleString('en-IN')} – ₹${brand.maxSp.toLocaleString('en-IN')}`
-                            : '—'}
-                        </strong>
-                      </div>
-                    </div>
-
-                    <div className="amz-brand-foot">
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        {brand.fbaCount > 0 && <span className="badge completed">{brand.fbaCount} FBA</span>}
-                        {brand.easyShipCount > 0 && <span className="badge pending">{brand.easyShipCount} Easy Ship</span>}
-                        {brand.oosCount > 0 && <span className="badge missed">{brand.oosCount} Alert</span>}
-                      </div>
-                      <span className="amz-brand-open-lbl">Open Brand &rarr;</span>
-                    </div>
+                    <span className="amz-brand-avatar">{brand.name.slice(0, 2).toUpperCase()}</span>
+                    <h3>{brand.name}</h3>
+                    <span className="amz-brand-arrow">&rarr;</span>
                   </article>
                 ))}
               </div>
-            )
-          ) : filtered.length === 0 ? (
+            );
+          })() : filtered.length === 0 ? (
             <div className="empty-state">
               <h3>{tab === 'oos' ? 'No Out of Stock products' : 'No client ASINs tracked yet'}</h3>
               <p>

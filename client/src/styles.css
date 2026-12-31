@@ -9731,11 +9731,11 @@ html, body {
   border: 1px solid #d2a7c8;
 }
 
-/* Amazon Seller Hub Brand Cards & Detail Banner */
+/* Amazon Seller Hub Minimalist Brand Cards (Logo + Name Only) & Detail Banner */
 .amz-brand-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
 }
 
 .amz-brand-card {
@@ -9743,115 +9743,59 @@ html, body {
   border: 1.5px solid #e7d5e8;
   border-top: 4px solid #7d4a78;
   border-radius: 16px;
-  padding: 16px;
-  display: grid;
-  gap: 12px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
   cursor: pointer;
   box-shadow: 0 6px 20px -12px rgba(46, 26, 46, 0.16);
-  transition: transform 0.2s var(--ease-out), border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s var(--ease-out), border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .amz-brand-card:hover {
   transform: translateY(-4px);
   border-color: #a56b9f;
+  background: linear-gradient(135deg, #ffffff 0%, #faf3fa 100%);
   box-shadow: 0 16px 34px -14px rgba(125, 74, 120, 0.34);
 }
 
-.amz-brand-card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.amz-brand-title-row {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-}
-
-.amz-brand-title-row h3 {
+.amz-brand-card h3 {
   margin: 0;
-  font-size: 16px;
+  flex: 1;
+  font-size: 16.5px;
   font-weight: 800;
   color: #2e1a2e;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amz-brand-arrow {
+  font-size: 17px;
+  font-weight: 700;
+  color: #a56b9f;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.amz-brand-card:hover .amz-brand-arrow {
+  transform: translateX(4px);
+  color: #563054;
 }
 
 .amz-brand-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
   background: linear-gradient(135deg, #2e1a2e 0%, #7d4a78 100%);
   color: #f2e4f3;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px -4px rgba(86, 48, 84, 0.5);
-}
-
-.amz-brand-thumbs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
-  background: #faf4fa;
-  padding: 8px;
-  border-radius: 10px;
-  border: 1px solid #e7d5e8;
-}
-
-.amz-brand-thumbs img {
-  width: 100%;
-  height: 48px;
-  object-fit: contain;
-  background: #ffffff;
-  border-radius: 7px;
-  border: 1px solid #f2e4f3;
-  padding: 2px;
-}
-
-.amz-brand-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.amz-brand-stats > div {
-  background: #f9f3fa;
-  border: 1px solid #e7d5e8;
-  border-radius: 10px;
-  padding: 8px 10px;
-}
-
-.amz-brand-stats small {
-  display: block;
-  font-size: 10.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #7d4a78;
-}
-
-.amz-brand-stats strong {
-  font-size: 13px;
-  color: #2e1a2e;
-}
-
-.amz-brand-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid #f2e4f3;
-}
-
-.amz-brand-open-lbl {
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #563054;
+  box-shadow: 0 6px 14px -4px rgba(86, 48, 84, 0.5);
 }
 
 .amz-brand-banner {
