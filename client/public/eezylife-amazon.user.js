@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.33
+// @version      2.0.34
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -247,7 +247,7 @@
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.33', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.34', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -262,7 +262,7 @@
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.33';
+  window.__EEZY_VERSION__ = '2.0.34';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
@@ -281,7 +281,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.33';
+    '2.0.34';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1300,10 +1300,18 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     const offersMatch = otherOffersText.match(/(\d+)\s+offer|\((\d+)\)\s+from|(\d+)\s+sellers?/i);
     const sellerCount = offersMatch ? Number(offersMatch[1] || offersMatch[2] || offersMatch[3]) : (availInfo.hasBuyBox ? 1 : 0);
 
-    const buyboxText = cleanNodeText(document.querySelector('#tabular-buybox, #merchant-info, #fulfillerInfoFeature_feature_div, #desktop_buybox, #buybox'));
-    const isFba =
-      /Fulfilled by Amazon|Amazon\s*Fulfilled|Amazon Delivered|Ships from\s*Amazon/i.test(buyboxText) ||
-      !!document.querySelector('.a-icon-prime, #fbaIcon');
+    const fulfillBox =
+      document.querySelector('#fulfillerInfoFeature_feature_div, #tabular-buybox, #merchant-info');
+    const fulfillBoxText = cleanNodeText(fulfillBox || document.querySelector('#desktop_buybox, #buybox'));
+    const shipsFromMatch = fulfillBoxText.match(/Ships\s*from\s*:?\s*([A-Za-z0-9.&'’\-\s]{2,50}?)(?=\s+Sold\s*by|\s+Payment|\s+Returns|\s*$)/i);
+    const shipsFromName = (shipsFromMatch?.[1] || '').trim();
+    const shipsFromAmazon = /^Amazon(?:\.in)?$/i.test(shipsFromName) || /\bShips\s*from\s*:?\s*Amazon\b/i.test(fulfillBoxText);
+    const hasFbaBadge = !!document.querySelector(
+      '#centerCol #fbaIcon, #desktop_buybox #fbaIcon, #buybox #fbaIcon, #centerCol i[aria-label*="Amazon Fulfilled"], #desktop_buybox i[aria-label*="Amazon Fulfilled"], #shippingMessageInsideBuyBox_feature_div .a-icon-fba, #ourprice_shippingmessage .a-icon-fba'
+    );
+    const hasFulfilledByAmazonText = /\bFulfilled by Amazon\b/i.test(fulfillBoxText);
+    const hasShipsFromNonAmazon = !!shipsFromName && !/^Amazon(?:\.in)?$/i.test(shipsFromName);
+    const isFba = (shipsFromAmazon || hasFulfilledByAmazonText || hasFbaBadge) && !hasShipsFromNonAmazon;
     const { stockText, isOutOfStock, hasBuyBox, stockStatus } = availInfo;
 
     const deliveryRaw = cleanNodeText(

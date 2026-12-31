@@ -627,7 +627,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
       </div>
 
       {/* Outdated extension / userscript alert if connected user is below 2.0.32 */}
-      {myExt?.version && myExt.version !== '2.0.33' && (
+      {myExt?.version && myExt.version !== '2.0.34' && (
         <div
           className="panel"
           style={{
@@ -644,12 +644,12 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
           <div style={{ fontSize: 13, color: '#92400e' }}>
             <strong>Extension Update Needed:</strong> Your browser synced from{' '}
             <code>v{myExt.version}</code> ({myExt.source === 'extension' ? 'Chrome Extension' : 'Tampermonkey Userscript'}) —{' '}
-            <strong>MRP sync</strong> requires <strong>v2.0.33</strong>.
+            <strong>MRP sync</strong> requires <strong>v2.0.34</strong>.
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <a href="/eezylife-amazon.user.js" className="btn btn-sm btn-primary">
               <IconDownload size={14} />
-              Update Userscript (v2.0.33)
+              Update Userscript (v2.0.34)
             </a>
             <button type="button" className="btn btn-sm" onClick={() => setTab('extension')}>
               Extension Guide
