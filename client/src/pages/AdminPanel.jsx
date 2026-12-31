@@ -1863,7 +1863,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       )}
       {visitedSections.has('amazon') && (
         <div style={{ display: section === 'amazon' ? 'block' : 'none' }}>
-          <AmazonSellerHub user={user} employees={employees} isAdmin />
+          <AmazonSellerHub user={user} employees={employees} isAdmin isVisible={section === 'amazon'} />
         </div>
       )}
       {visitedSections.has('audit') && (

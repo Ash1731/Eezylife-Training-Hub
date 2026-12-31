@@ -668,7 +668,7 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
       )}
       {visitedSections.has('amazon') && (
         <div style={{ display: section === 'amazon' ? 'block' : 'none' }}>
-          <AmazonSellerHub user={user} isAdmin={false} />
+          <AmazonSellerHub user={user} isAdmin={false} isVisible={section === 'amazon'} />
         </div>
       )}
 

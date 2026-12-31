@@ -181,7 +181,7 @@ function fmtInr(n) {
   return `₹${val.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 }
 
-export default function AmazonSellerHub({ user, employees = [], isAdmin = false }) {
+export default function AmazonSellerHub({ user, employees = [], isAdmin = false, isVisible = true }) {
   const toast = useToast();
   const [products, setProducts] = useState(() => getCached('amazon:products', []));
   const [loading, setLoading] = useState(() => getCached('amazon:products', []).length === 0);
@@ -271,19 +271,39 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         setLqsData(normalizeProduct(list[0]));
       }
     } catch (err) {
-      const msg = err.response?.status === 404
-        ? 'Backend update pending: in Render click Manual Deploy → Deploy latest commit.'
-        : (err.response?.data?.message || 'Could not load Amazon ASINs.');
-      toast?.error(msg);
+      if (!silent) {
+        const msg = err.response?.status === 404
+          ? 'Backend update pending: in Render click Manual Deploy → Deploy latest commit.'
+          : (err.response?.data?.message || 'Could not load Amazon ASINs.');
+        toast?.error(msg);
+      }
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    loadProducts();
+    loadProducts(products.length > 0);
     if (isAdmin) loadExtStatus();
   }, [isAdmin]);
+
+  // Silent auto-sync when switching back from Amazon.in tab, switching Seller Hub tab in-app, or every 8s
+  useEffect(() => {
+    if (!isVisible) return;
+    loadProducts(true);
+    const onFocus = () => loadProducts(true);
+    const onVis = () => { if (!document.hidden) loadProducts(true); };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVis);
+    const id = setInterval(() => {
+      if (!document.hidden) loadProducts(true);
+    }, 8000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVis);
+      clearInterval(id);
+    };
+  }, [isVisible]);
 
   // Real-time auto-refresh every 12s while Admin views the Employee Status tab
   useEffect(() => {
@@ -607,6 +627,14 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => loadProducts(true)}
+            title="Sync latest ASINs from Extension"
+          >
+            ↻ Sync
+          </button>
           <button
             type="button"
             className={`btn btn-sm${tab === 'extension' ? ' btn-brand' : ''}`}
