@@ -292,11 +292,12 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
 
   // Filters & Brand Folder View
   const [selectedBrand, setSelectedBrand] = useState(null);
-  const [flatAllView, setFlatAllView] = useState(false);
   const [search, setSearch] = useState('');
   const [brandFilter, setBrandFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const [fulfillFilter, setFulfillFilter] = useState('all');
   const [stockFilter, setStockFilter] = useState('all'); // all | in_stock | out_of_stock
+  const [brandSort, setBrandSort] = useState('name'); // name | most | lqs | alerts
   const [auditModalProduct, setAuditModalProduct] = useState(null);
   const [auditModalTab, setAuditModalTab] = useState('overview'); // overview | delivery | keywords
 
@@ -525,6 +526,11 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
       .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   }, [products]);
 
+  const categoryOptions = useMemo(
+    () => Array.from(new Set(products.map(p => String(p.category || '').trim()).filter(Boolean))).sort(),
+    [products]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const baseList = tab === 'oos' ? outOfStockProducts : products;
@@ -533,6 +539,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
         return false;
       }
       if (brandFilter !== 'all' && p.brandName !== brandFilter) return false;
+      if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
       if (fulfillFilter !== 'all' && p.fulfillment !== fulfillFilter) return false;
       if (tab === 'tracker') {
         const oos = isProductOutOfStock(p);
@@ -549,7 +556,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
         (p.keywords || []).some(k => k.toLowerCase().includes(q))
       );
     });
-  }, [products, outOfStockProducts, tab, selectedBrand, search, brandFilter, fulfillFilter, stockFilter]);
+  }, [products, outOfStockProducts, tab, selectedBrand, search, brandFilter, categoryFilter, fulfillFilter, stockFilter]);
 
   function openCreate(presetBrand = '') {
     setEditing(null);
@@ -947,30 +954,89 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
               <IconSearch size={15} />
               <input
                 type="search"
-                placeholder={selectedBrand ? `Search ASINs inside ${selectedBrand}…` : 'Search brand name…'}
+                placeholder={selectedBrand ? `Search ASINs inside ${selectedBrand}…` : 'Search brand name or ASIN…'}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
             </div>
 
-            {selectedBrand && (
-              <div className="lib-controls">
-                <select className="audit-limit-select" value={fulfillFilter} onChange={e => setFulfillFilter(e.target.value)}>
-                  <option value="all">All fulfillment</option>
-                  <option value="FBA">FBA</option>
-                  <option value="Easy Ship">Easy Ship</option>
-                  <option value="Self Ship">Self Ship</option>
+            <div className="lib-controls">
+              {categoryOptions.length > 0 && (
+                <select className="audit-limit-select" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
+                  <option value="all">All Categories</option>
+                  {categoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
-                {tab === 'tracker' && (
-                  <select className="audit-limit-select" value={stockFilter} onChange={e => setStockFilter(e.target.value)}>
-                    <option value="all">All stock / Buy Box</option>
-                    <option value="in_stock">In Stock (Buy Box)</option>
-                    <option value="out_of_stock">Out of Stock / No Buy Box</option>
-                  </select>
-                )}
-              </div>
-            )}
+              )}
+              <select className="audit-limit-select" value={fulfillFilter} onChange={e => setFulfillFilter(e.target.value)}>
+                <option value="all">All Fulfillment</option>
+                <option value="FBA">FBA</option>
+                <option value="Easy Ship">Easy Ship</option>
+                <option value="Self Ship">Self Ship</option>
+              </select>
+              {tab === 'tracker' && (
+                <select className="audit-limit-select" value={stockFilter} onChange={e => setStockFilter(e.target.value)}>
+                  <option value="all">All Stock Status</option>
+                  <option value="in_stock">In Stock (Buy Box)</option>
+                  <option value="out_of_stock">Out of Stock / Alert</option>
+                </select>
+              )}
+              {tab === 'tracker' && !selectedBrand && (
+                <select className="audit-limit-select" value={brandSort} onChange={e => setBrandSort(e.target.value)}>
+                  <option value="name">Sort: Brand A–Z</option>
+                  <option value="most">Sort: Most ASINs</option>
+                  <option value="lqs">Sort: Highest LQS</option>
+                  <option value="alerts">Sort: Alerts First</option>
+                </select>
+              )}
+              {(search || categoryFilter !== 'all' || fulfillFilter !== 'all' || stockFilter !== 'all') && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setSearch('');
+                    setCategoryFilter('all');
+                    setFulfillFilter('all');
+                    setStockFilter('all');
+                  }}
+                >
+                  Clear Filters
+                </button>
+              )}
+            </div>
           </div>
+
+          {tab === 'tracker' && !selectedBrand && brandGroups.length > 0 && (
+            <div className="chip-row" style={{ marginTop: -4 }}>
+              <button
+                type="button"
+                className={`chip${fulfillFilter === 'all' && stockFilter === 'all' ? ' active' : ''}`}
+                onClick={() => { setFulfillFilter('all'); setStockFilter('all'); }}
+              >
+                All Brands <span className="chip-count">{brandGroups.length}</span>
+              </button>
+              <button
+                type="button"
+                className={`chip${fulfillFilter === 'FBA' ? ' active' : ''}`}
+                onClick={() => setFulfillFilter(f => (f === 'FBA' ? 'all' : 'FBA'))}
+              >
+                FBA <span className="chip-count">{brandGroups.filter(b => b.items.some(p => p.fulfillment === 'FBA')).length}</span>
+              </button>
+              <button
+                type="button"
+                className={`chip${fulfillFilter === 'Easy Ship' ? ' active' : ''}`}
+                onClick={() => setFulfillFilter(f => (f === 'Easy Ship' ? 'all' : 'Easy Ship'))}
+              >
+                Easy Ship <span className="chip-count">{brandGroups.filter(b => b.items.some(p => p.fulfillment === 'Easy Ship')).length}</span>
+              </button>
+              <button
+                type="button"
+                className={`chip${stockFilter === 'out_of_stock' ? ' active' : ''}`}
+                onClick={() => setStockFilter(s => (s === 'out_of_stock' ? 'all' : 'out_of_stock'))}
+              >
+                Stock Alerts <span className="chip-count">{brandGroups.filter(b => b.oosCount > 0).length}</span>
+              </button>
+            </div>
+          )}
 
           {loading ? (
             <div className="panel" style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
@@ -978,13 +1044,33 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
             </div>
           ) : tab === 'tracker' && !selectedBrand ? (() => {
             const qBrand = search.trim().toLowerCase();
-            const matchingBrands = qBrand
-              ? brandGroups.filter(b => b.name.toLowerCase().includes(qBrand) || b.items.some(p => p.asin?.toLowerCase().includes(qBrand)))
-              : brandGroups;
+            const matchingBrands = brandGroups
+              .filter(b => {
+                const matchingItems = b.items.filter(p => {
+                  if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
+                  if (fulfillFilter !== 'all' && p.fulfillment !== fulfillFilter) return false;
+                  const oos = isProductOutOfStock(p);
+                  if (stockFilter === 'out_of_stock' && !oos) return false;
+                  if (stockFilter === 'in_stock' && oos) return false;
+                  if (!qBrand) return true;
+                  return (
+                    b.name.toLowerCase().includes(qBrand) ||
+                    p.asin?.toLowerCase().includes(qBrand) ||
+                    p.title?.toLowerCase().includes(qBrand)
+                  );
+                });
+                return matchingItems.length > 0;
+              })
+              .sort((a, b) => {
+                if (brandSort === 'most') return b.total - a.total || a.name.localeCompare(b.name);
+                if (brandSort === 'lqs') return b.avgLqs - a.avgLqs || a.name.localeCompare(b.name);
+                if (brandSort === 'alerts') return b.oosCount - a.oosCount || a.name.localeCompare(b.name);
+                return a.name.localeCompare(b.name);
+              });
             return matchingBrands.length === 0 ? (
               <div className="empty-state">
-                <h3>No brands synced yet</h3>
-                <p>Open any product on <strong>Amazon.in</strong> and click <strong>Save to Eezylife Hub</strong> in the extension to create a brand card automatically.</p>
+                <h3>No matching brands</h3>
+                <p>Try clearing your active filters or sync a brand directly from the Amazon.in Chrome Extension.</p>
               </div>
             ) : (
               <div className="amz-brand-grid">
@@ -1008,11 +1094,15 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                       }
                     }}
                   >
-                    <span className="amz-brand-avatar">{brand.name.slice(0, 2).toUpperCase()}</span>
-                    <span className="amz-brand-name-wrap">
-                      <h3>{brand.name}</h3>
-                    </span>
-                    <span className="amz-brand-arrow-pill" aria-hidden="true">&rarr;</span>
+                    <div className="amz-brand-crest">
+                      <span className="amz-brand-avatar">{brand.name.slice(0, 2).toUpperCase()}</span>
+                    </div>
+                    <h3 title={brand.name}>{brand.name}</h3>
+                    <span className="amz-brand-sub">Amazon.in Brand</span>
+                    <div className="amz-brand-cta">
+                      <span>Open Brand</span>
+                      <span className="amz-brand-arrow-pill" aria-hidden="true">&rarr;</span>
+                    </div>
                   </article>
                 ))}
               </div>
