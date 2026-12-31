@@ -75,6 +75,9 @@ const EMPTY_FORM = {
   shippingFee: 65,
   gstPct: 18,
   miscFee: 20,
+  weightSlab: '500g',
+  shippingZone: 'Regional',
+  zeroRefUnder1k: false,
   bsr: 1200,
   bsrCategory: '',
   bsrSubRank: 0,
@@ -107,18 +110,60 @@ function isProductOutOfStock(p) {
   return Number(p.sellingPrice || 0) === 0;
 }
 
+function getAmazonInClosingFee(price, fulfillment = 'FBA') {
+  const p = Number(price) || 0;
+  if (fulfillment === 'FBA') {
+    if (p <= 300) return 27;
+    if (p <= 500) return 23;
+    if (p <= 1000) return 30;
+    return 55;
+  }
+  if (fulfillment === 'Self Ship') {
+    if (p <= 300) return 20;
+    if (p <= 500) return 26;
+    if (p <= 1000) return 51;
+    return 101;
+  }
+  // Easy Ship
+  if (p <= 300) return 2;
+  if (p <= 500) return 23;
+  if (p <= 1000) return 48;
+  return 79;
+}
+
+function getAmazonInShippingFee(fulfillment = 'FBA', weightSlab = '500g', zone = 'Regional') {
+  if (fulfillment === 'Self Ship') return 0;
+  const table = {
+    '500g': { Local: 37, Regional: 50, National: 80 },
+    '1kg': { Local: 45, Regional: 75, National: 120 },
+    '2kg': { Local: 60, Regional: 100, National: 165 },
+    '5kg': { Local: 80, Regional: 135, National: 250 },
+  };
+  const row = table[weightSlab] || table['500g'];
+  return row[zone] ?? row.Regional;
+}
+
+function getAmazonInPickPackFee(fulfillment = 'FBA', weightSlab = '500g') {
+  if (fulfillment !== 'FBA') return 0;
+  return weightSlab === '2kg' || weightSlab === '5kg' ? 25 : 17;
+}
+
 function computeProfit(p) {
   const price = Number(p.sellingPrice) || 0;
   const cogs = Number(p.cogs) || 0;
-  const refPct = Number(p.referralPct) || 0;
+  const effectiveRefPct = p.zeroRefUnder1k && price > 0 && price <= 1000 ? 0 : (Number(p.referralPct) || 0);
   const shipping = Number(p.shippingFee) || 0;
   const misc = Number(p.miscFee) || 0;
   const gstPct = Number(p.gstPct) || 0;
 
-  const referralFee = +(price * (refPct / 100)).toFixed(2);
-  // Tax-inclusive MRP GST component
+  const referralFee = +(price * (effectiveRefPct / 100)).toFixed(2);
+  const amazonFeesExclGst = +(referralFee + shipping + misc).toFixed(2);
+  // sell.amazon.in: mandatory 18% GST on all Amazon marketplace service fees
+  const feeGst = +(amazonFeesExclGst * 0.18).toFixed(2);
+  const amazonSettlement = +(price - amazonFeesExclGst - feeGst).toFixed(2);
+  // Tax-inclusive MRP Product GST component
   const gstAmount = gstPct > 0 ? +(price - price / (1 + gstPct / 100)).toFixed(2) : 0;
-  const totalCosts = +(cogs + referralFee + shipping + misc + gstAmount).toFixed(2);
+  const totalCosts = +(cogs + amazonFeesExclGst + feeGst + gstAmount).toFixed(2);
   const netProfit = +(price - totalCosts).toFixed(2);
   const marginPct = price > 0 ? +((netProfit / price) * 100).toFixed(1) : 0;
   const roiPct = cogs > 0 ? +((netProfit / cogs) * 100).toFixed(1) : 0;
@@ -127,9 +172,13 @@ function computeProfit(p) {
   return {
     price,
     cogs,
+    effectiveRefPct,
     referralFee,
     shipping,
     misc,
+    amazonFeesExclGst,
+    feeGst,
+    amazonSettlement,
     gstAmount,
     totalCosts,
     netProfit,
@@ -1109,7 +1158,19 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                 <label>Fulfillment Type</label>
                 <select
                   value={calcData.fulfillment}
-                  onChange={e => setCalcData(d => ({ ...d, fulfillment: e.target.value }))}
+                  onChange={e => {
+                    const nextFul = e.target.value;
+                    setCalcData(d => {
+                      const w = d.weightSlab || '500g';
+                      const z = d.shippingZone || 'Regional';
+                      return {
+                        ...d,
+                        fulfillment: nextFul,
+                        shippingFee: getAmazonInShippingFee(nextFul, w, z),
+                        miscFee: getAmazonInClosingFee(d.sellingPrice, nextFul) + getAmazonInPickPackFee(nextFul, w),
+                      };
+                    });
+                  }}
                 >
                   <option value="FBA">Amazon FBA</option>
                   <option value="Easy Ship">Amazon Easy Ship</option>
@@ -1120,8 +1181,61 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
 
             <div className="form-row-2">
               <div className="field">
-                <label>Selling Price / MRP (₹)</label>
-                <input type="number" min="0" value={calcData.sellingPrice} onChange={e => setCalcData(d => ({ ...d, sellingPrice: e.target.value }))} />
+                <label>Weight Slab (Actual / Vol.)</label>
+                <select
+                  value={calcData.weightSlab || '500g'}
+                  onChange={e => {
+                    const w = e.target.value;
+                    setCalcData(d => ({
+                      ...d,
+                      weightSlab: w,
+                      shippingFee: getAmazonInShippingFee(d.fulfillment, w, d.shippingZone || 'Regional'),
+                      miscFee: getAmazonInClosingFee(d.sellingPrice, d.fulfillment) + getAmazonInPickPackFee(d.fulfillment, w),
+                    }));
+                  }}
+                >
+                  <option value="500g">Up to 500g</option>
+                  <option value="1kg">501g – 1kg</option>
+                  <option value="2kg">1kg – 2kg</option>
+                  <option value="5kg">2kg – 5kg</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Shipping Zone (Amazon.in)</label>
+                <select
+                  value={calcData.shippingZone || 'Regional'}
+                  onChange={e => {
+                    const z = e.target.value;
+                    setCalcData(d => ({
+                      ...d,
+                      shippingZone: z,
+                      shippingFee: getAmazonInShippingFee(d.fulfillment, d.weightSlab || '500g', z),
+                    }));
+                  }}
+                >
+                  <option value="Local">Local (Intra-city)</option>
+                  <option value="Regional">Regional (Same zone)</option>
+                  <option value="National">National (Pan-India)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="form-row-2">
+              <div className="field">
+                <label>Selling Price / SP (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={calcData.sellingPrice}
+                  onChange={e => {
+                    const sp = e.target.value;
+                    setCalcData(d => ({
+                      ...d,
+                      sellingPrice: sp,
+                      miscFee: getAmazonInClosingFee(sp, d.fulfillment) + getAmazonInPickPackFee(d.fulfillment, d.weightSlab || '500g'),
+                    }));
+                  }}
+                />
               </div>
               <div className="field">
                 <label>Product Cost / COGS (₹)</label>
@@ -1135,14 +1249,14 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                 <input type="number" min="0" max="100" step="0.5" value={calcData.referralPct} onChange={e => setCalcData(d => ({ ...d, referralPct: e.target.value }))} />
               </div>
               <div className="field">
-                <label>FBA / Easy Ship Fee (₹)</label>
+                <label>Weight Handling / Shipping (₹)</label>
                 <input type="number" min="0" value={calcData.shippingFee} onChange={e => setCalcData(d => ({ ...d, shippingFee: e.target.value }))} />
               </div>
             </div>
 
             <div className="form-row-2">
               <div className="field">
-                <label>GST Included in MRP (%)</label>
+                <label>Product GST Included in SP (%)</label>
                 <select value={calcData.gstPct} onChange={e => setCalcData(d => ({ ...d, gstPct: Number(e.target.value) }))}>
                   <option value={0}>0% (Exempt)</option>
                   <option value={5}>5% GST</option>
@@ -1152,9 +1266,36 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                 </select>
               </div>
               <div className="field">
-                <label>Closing / Packaging Fee (₹)</label>
+                <label>Closing {calcData.fulfillment === 'FBA' ? '+ Pick & Pack ' : ''}(₹)</label>
                 <input type="number" min="0" value={calcData.miscFee} onChange={e => setCalcData(d => ({ ...d, miscFee: e.target.value }))} />
               </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '8px 10px', background: '#F2E9FF', border: '1px solid #D1B8FF', borderRadius: 9 }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, color: '#3b0764', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={!!calcData.zeroRefUnder1k}
+                  onChange={e => setCalcData(d => ({ ...d, zeroRefUnder1k: e.target.checked }))}
+                  style={{ width: 15, height: 15, accentColor: '#7c3aed' }}
+                />
+                Apply 0% referral fee if SP ≤ ₹1,000 (sell.amazon.in slab)
+              </label>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setCalcData(d => {
+                  const w = d.weightSlab || '500g';
+                  const z = d.shippingZone || 'Regional';
+                  return {
+                    ...d,
+                    shippingFee: getAmazonInShippingFee(d.fulfillment, w, z),
+                    miscFee: getAmazonInClosingFee(d.sellingPrice, d.fulfillment) + getAmazonInPickPackFee(d.fulfillment, w),
+                  };
+                })}
+              >
+                ↻ Sync Slabs
+              </button>
             </div>
 
             {calcTargetId && (
@@ -1193,13 +1334,18 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
             </div>
 
             <div className="amz-breakdown">
-              <div className="amz-bd-row"><span>Selling Price</span><strong>{fmtInr(liveCalc.price)}</strong></div>
+              <div className="amz-bd-row"><span>Selling Price (Incl. GST)</span><strong>{fmtInr(liveCalc.price)}</strong></div>
+              <div className="amz-bd-row"><span>− Amazon Referral ({liveCalc.effectiveRefPct}%)</span><span>{fmtInr(liveCalc.referralFee)}</span></div>
+              <div className="amz-bd-row"><span>− {calcData.fulfillment} Weight Handling ({calcData.shippingZone || 'Regional'} · {calcData.weightSlab || '500g'})</span><span>{fmtInr(liveCalc.shipping)}</span></div>
+              <div className="amz-bd-row"><span>− Closing {calcData.fulfillment === 'FBA' ? '+ Pick & Pack ' : ''}Fee</span><span>{fmtInr(liveCalc.misc)}</span></div>
+              <div className="amz-bd-row"><span>− 18% GST on Amazon Fees</span><span>{fmtInr(liveCalc.feeGst)}</span></div>
+              <div className="amz-bd-row" style={{ borderTop: '1px dashed var(--border)', paddingTop: 7, fontWeight: 700, color: '#0f172a' }}>
+                <span>= Est. Amazon Bank Settlement</span>
+                <strong>{fmtInr(liveCalc.amazonSettlement)}</strong>
+              </div>
               <div className="amz-bd-row"><span>− Product Cost (COGS)</span><span>{fmtInr(liveCalc.cogs)}</span></div>
-              <div className="amz-bd-row"><span>− Amazon Referral ({calcData.referralPct}%)</span><span>{fmtInr(liveCalc.referralFee)}</span></div>
-              <div className="amz-bd-row"><span>− {calcData.fulfillment} Shipping Fee</span><span>{fmtInr(liveCalc.shipping)}</span></div>
-              <div className="amz-bd-row"><span>− GST Component ({calcData.gstPct}%)</span><span>{fmtInr(liveCalc.gstAmount)}</span></div>
-              <div className="amz-bd-row"><span>− Closing / Packaging</span><span>{fmtInr(liveCalc.misc)}</span></div>
-              <div className="amz-bd-row total"><span>= Net Payout Profit</span><strong>{fmtInr(liveCalc.netProfit)}</strong></div>
+              <div className="amz-bd-row"><span>− Product GST Component ({calcData.gstPct}%)</span><span>{fmtInr(liveCalc.gstAmount)}</span></div>
+              <div className="amz-bd-row total"><span>= Net Profit / Unit</span><strong>{fmtInr(liveCalc.netProfit)}</strong></div>
             </div>
           </div>
         </div>

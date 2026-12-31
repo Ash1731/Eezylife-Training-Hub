@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.35
+// @version      2.0.36
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -247,7 +247,7 @@
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.35', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.36', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -262,7 +262,7 @@
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.35';
+  window.__EEZY_VERSION__ = '2.0.36';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
@@ -281,7 +281,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.35';
+    '2.0.36';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1397,12 +1397,15 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
 
   function calcProfit({ price, cogs, refPct, ship, gstPct, misc }) {
     const refFee = +(price * (refPct / 100)).toFixed(2);
+    const amazonFees = +(refFee + ship + misc).toFixed(2);
+    const feeGst = +(amazonFees * 0.18).toFixed(2);
+    const settlement = +(price - amazonFees - feeGst).toFixed(2);
     const gstAmt = gstPct > 0 ? +(price - price / (1 + gstPct / 100)).toFixed(2) : 0;
-    const net = +(price - (cogs + refFee + ship + misc + gstAmt)).toFixed(2);
+    const net = +(settlement - cogs - gstAmt).toFixed(2);
     const margin = price > 0 ? +((net / price) * 100).toFixed(1) : 0;
     const roi = cogs > 0 ? +((net / cogs) * 100).toFixed(1) : 0;
     const acos = margin > 0 ? margin : 0;
-    return { refFee, gstAmt, net, margin, roi, acos };
+    return { refFee, feeGst, settlement, gstAmt, net, margin, roi, acos };
   }
 
   function downloadCsv(filename, headers, rows) {
@@ -2178,8 +2181,10 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
                 </div>
                 <div style="font-size:12px;color:#475569;display:grid;gap:4px;">
                   <div class="eezy-sc-row"><span>Referral Fee</span><strong id="ep-ref-amt">₹${prof.refFee}</strong></div>
-                  <div class="eezy-sc-row"><span>GST Component</span><strong id="ep-gst-amt">₹${prof.gstAmt}</strong></div>
-                  <div class="eezy-sc-row"><span>Shipping + Pack</span><strong id="ep-ship-amt">₹${profitState.ship + profitState.misc}</strong></div>
+                  <div class="eezy-sc-row"><span>Shipping + Closing</span><strong id="ep-ship-amt">₹${profitState.ship + profitState.misc}</strong></div>
+                  <div class="eezy-sc-row"><span>18% GST on Amazon Fees</span><strong id="ep-feegst-amt">₹${prof.feeGst}</strong></div>
+                  <div class="eezy-sc-row" style="border-top:1px dashed #cbd5e1;padding-top:4px;"><span>Est. Amazon Settlement</span><strong id="ep-settle-amt">₹${prof.settlement}</strong></div>
+                  <div class="eezy-sc-row"><span>Product GST Component</span><strong id="ep-gst-amt">₹${prof.gstAmt}</strong></div>
                 </div>
               </div>
             </div>
@@ -2543,6 +2548,10 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
         if (aEl) aEl.textContent = `${next.acos}%`;
         const refEl = document.getElementById('ep-ref-amt');
         if (refEl) refEl.textContent = `₹${next.refFee}`;
+        const fgEl = document.getElementById('ep-feegst-amt');
+        if (fgEl) fgEl.textContent = `₹${next.feeGst}`;
+        const stEl = document.getElementById('ep-settle-amt');
+        if (stEl) stEl.textContent = `₹${next.settlement}`;
         const gstEl = document.getElementById('ep-gst-amt');
         if (gstEl) gstEl.textContent = `₹${next.gstAmt}`;
         const shipEl = document.getElementById('ep-ship-amt');
