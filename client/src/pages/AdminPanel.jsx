@@ -11,7 +11,10 @@ import AuditLogs from './AuditLogs.jsx';
 import AccountManagers from './AccountManagers.jsx';
 import BrandMeetings from './BrandMeetings.jsx';
 import AmazonSellerHub from './AmazonSellerHub.jsx';
+import AccountAudit from './AccountAudit.jsx';
+import { exportStyledTableWorkbook } from '../utils/excelExport.js';
 import {
+  IconCheckCircle,
   IconCheckSquare,
   IconUsers,
   IconVideo,
@@ -163,6 +166,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     { key: 'accounts', label: 'Account Managers', icon: <IconBriefcase /> },
     { key: 'meetings', label: 'Brand Meetings', icon: <IconCalendar /> },
     { key: 'amazon', label: 'Amazon Seller Hub', icon: <IconTrendingUp /> },
+    { key: 'accountAudit', label: 'Account Audit', icon: <IconCheckCircle /> },
     { key: 'library', label: 'Video Library', icon: <IconVideo /> },
     { key: 'feed', label: 'All Videos Feed', icon: <IconGlobe /> },
     { key: 'create', label: 'Add Training', icon: <IconUpload /> },
@@ -355,10 +359,19 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       toast?.warning('No compliance rows to export.');
       return;
     }
-    const headers = [
-      'Employee Name', 'Email', 'Department', 'Training Title', 'Topic',
-      'Source', 'Scheduled Date', 'Status', 'Quiz Score (%)', 'Points Earned',
-      'Completed At', 'Reminder Sent At',
+    const columns = [
+      { header: 'Employee Name', width: 22, bold: true },
+      { header: 'Email', width: 28 },
+      { header: 'Department', width: 18 },
+      { header: 'Training Title', width: 32, bold: true },
+      { header: 'Topic', width: 20 },
+      { header: 'Source', width: 12, align: 'center' },
+      { header: 'Scheduled Date', width: 20 },
+      { header: 'Status', width: 14, statusBadge: true },
+      { header: 'Quiz Score (%)', width: 14, align: 'right' },
+      { header: 'Points Earned', width: 14, align: 'right' },
+      { header: 'Completed At', width: 20 },
+      { header: 'Reminder Sent At', width: 20 },
     ];
     const rows = filteredCompliance.map(r => [
       r.user?.name || '',
@@ -368,13 +381,22 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       r.training?.topic || '',
       r.training?.provider === 'youtube' ? 'YouTube' : 'OneDrive',
       r.training?.scheduledAt ? new Date(r.training.scheduledAt).toLocaleString() : '',
-      r.status || '',
+      r.status ? r.status.charAt(0).toUpperCase() + r.status.slice(1) : '',
       r.quizScore ?? '',
       r.pointsEarned ?? 0,
       r.completedAt ? new Date(r.completedAt).toLocaleString() : '',
       r.reminderSentAt ? new Date(r.reminderSentAt).toLocaleString() : '',
     ]);
-    downloadCsv(`compliance-${month || 'all'}.csv`, headers, rows);
+    const filename = `compliance-${month || 'all'}.xlsx`;
+    exportStyledTableWorkbook({
+      filename,
+      sheetName: 'Compliance Report',
+      title: `EEZYLIFE SYSTEMS · TRAINING COMPLIANCE REPORT (${month === 'all' ? 'ALL MONTHS' : month})`,
+      subtitle: `Exported: ${new Date().toLocaleString('en-IN')}  |  Total Records: ${rows.length}`,
+      columns,
+      rows,
+    });
+    toast?.success(`Downloaded ${filename}`);
   }
 
   function exportEmployeesCsv() {
@@ -382,9 +404,17 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       toast?.warning('No employees to export.');
       return;
     }
-    const headers = [
-      'Name', 'Email', 'Role', 'Department', 'Assigned Topic',
-      'Training Date', 'Completed', 'Pending', 'Points', 'Account Status',
+    const columns = [
+      { header: 'Name', width: 24, bold: true },
+      { header: 'Email', width: 30 },
+      { header: 'Role', width: 12, align: 'center' },
+      { header: 'Department', width: 20 },
+      { header: 'Assigned Topic', width: 22 },
+      { header: 'Training Date', width: 16, align: 'center' },
+      { header: 'Completed', width: 12, align: 'right' },
+      { header: 'Pending', width: 12, align: 'right' },
+      { header: 'Points', width: 12, align: 'right', bold: true },
+      { header: 'Account Status', width: 15, statusBadge: true },
     ];
     const rows = filteredEmployees.map(e => [
       e.name || '',
@@ -398,7 +428,15 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       e.stats?.points ?? 0,
       e.active ? 'Active' : 'Inactive',
     ]);
-    downloadCsv('employees.csv', headers, rows);
+    exportStyledTableWorkbook({
+      filename: 'employees.xlsx',
+      sheetName: 'Employees',
+      title: 'EEZYLIFE SYSTEMS · EMPLOYEES ROSTER',
+      subtitle: `Exported: ${new Date().toLocaleString('en-IN')}  |  Total Employees: ${rows.length}`,
+      columns,
+      rows,
+    });
+    toast?.success('Downloaded employees.xlsx');
   }
 
   function copyText(value, label) {
@@ -740,10 +778,10 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                 className="btn btn-sm"
                 onClick={exportComplianceCsv}
                 disabled={filteredCompliance.length === 0}
-                title="Download CSV for Excel"
+                title="Download formatted Excel (.xlsx)"
               >
                 <IconDownload size={14} />
-                Export CSV
+                Export Excel
               </button>
               <MonthPicker value={month} onChange={setMonth} />
             </div>
@@ -1115,10 +1153,10 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                 className="btn btn-sm"
                 onClick={exportEmployeesCsv}
                 disabled={filteredEmployees.length === 0}
-                title="Download employees CSV for Excel"
+                title="Download formatted Excel (.xlsx)"
               >
                 <IconDownload size={14} />
-                CSV
+                Excel
               </button>
             </div>
           </div>
@@ -1864,6 +1902,11 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       {visitedSections.has('amazon') && (
         <div style={{ display: section === 'amazon' ? 'block' : 'none' }}>
           <AmazonSellerHub user={user} employees={employees} isAdmin isVisible={section === 'amazon'} />
+        </div>
+      )}
+      {visitedSections.has('accountAudit') && (
+        <div style={{ display: section === 'accountAudit' ? 'block' : 'none' }}>
+          <AccountAudit user={user} employees={employees} isAdmin isVisible={section === 'accountAudit'} />
         </div>
       )}
       {visitedSections.has('audit') && (

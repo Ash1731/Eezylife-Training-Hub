@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
+import { exportSettlementWorkbook, exportStyledTableWorkbook } from '../utils/excelExport.js';
 import {
   IconCheckCircle,
   IconDownload,
@@ -643,35 +644,58 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
 
   function exportCsv() {
     if (!filtered.length) return toast?.warning('No ASINs to export.');
-    const esc = v => {
-      const s = String(v ?? '');
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const headers = [
-      'Brand', 'ASIN', 'Title', 'Category', 'Fulfillment',
-      'Price (INR)', 'COGS (INR)', 'Net Profit (INR)', 'Margin %', 'ROI %',
-      'BSR', 'Rating', 'Reviews', 'LQS Score', 'Keywords',
+    const columns = [
+      { header: 'Brand', width: 18, bold: true },
+      { header: 'ASIN', width: 14, align: 'center', bold: true },
+      { header: 'Product Title', width: 38 },
+      { header: 'Category', width: 20 },
+      { header: 'Fulfillment', width: 13, align: 'center' },
+      { header: 'Stock / Buy Box', width: 15, statusBadge: true },
+      { header: 'MRP (₹)', width: 13, numFmt: '₹#,##0', align: 'right' },
+      { header: 'Selling Price (₹)', width: 16, numFmt: '₹#,##0', align: 'right', bold: true },
+      { header: 'COGS / Yield (₹)', width: 16, numFmt: '₹#,##0', align: 'right' },
+      { header: 'Net Profit (₹)', width: 16, numFmt: '₹#,##0;[Red]-₹#,##0', align: 'right', isPositiveNegative: true },
+      { header: 'Margin %', width: 12, numFmt: '0.0"%"', align: 'right' },
+      { header: 'ROI %', width: 12, numFmt: '0.0"%"', align: 'right' },
+      { header: 'BSR', width: 12, align: 'right' },
+      { header: 'Rating', width: 10, align: 'center' },
+      { header: 'Reviews', width: 10, align: 'right' },
+      { header: 'LQS Score', width: 13, align: 'center', bold: true },
+      { header: 'Keywords', width: 36 },
     ];
     const rows = filtered.map(p => {
       const prof = computeProfit(p);
       const lqs = computeLqs(p);
+      const stockLabel = p.stockStatus === 'out_of_stock' ? 'Out of Stock' : p.stockStatus === 'no_buybox' ? 'No Buy Box' : 'In Stock';
       return [
-        p.brandName, p.asin, p.title, p.category, p.fulfillment,
-        prof.price, prof.cogs, prof.netProfit, `${prof.marginPct}%`, `${prof.roiPct}%`,
-        p.bsr, p.rating, p.reviewCount, `${lqs.score}/100`, (p.keywords || []).join(' | '),
+        p.brandName || '',
+        p.asin || '',
+        p.title || '',
+        p.category || '',
+        p.fulfillment || '',
+        stockLabel,
+        Number(p.mrp) || 0,
+        Number(prof.price) || 0,
+        Number(prof.cogs) || 0,
+        Math.round(prof.netProfit || 0),
+        Number(prof.marginPct) || 0,
+        Number(prof.roiPct) || 0,
+        p.bsr ? `#${Number(p.bsr).toLocaleString('en-IN')}` : '—',
+        p.rating || 0,
+        p.reviewCount || 0,
+        `${lqs.score}/100`,
+        (p.keywords || []).join(' | '),
       ];
     });
-    const csv = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n');
-    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'amazon-in-seller-hub.csv';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    toast?.success('Downloaded amazon-in-seller-hub.csv');
+    exportStyledTableWorkbook({
+      filename: 'amazon-in-seller-hub.xlsx',
+      sheetName: 'Amazon IN Portfolio',
+      title: 'EEZYLIFE SYSTEMS · AMAZON.IN SELLER HUB CATALOG',
+      subtitle: `Exported: ${new Date().toLocaleString('en-IN')}  |  Tracked ASINs: ${rows.length}`,
+      columns,
+      rows,
+    });
+    toast?.success('Downloaded formatted Excel: amazon-in-seller-hub.xlsx');
   }
 
   const extStats = useMemo(() => {
@@ -748,7 +772,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
           </button>
           <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={filtered.length === 0}>
             <IconDownload size={14} />
-            Export CSV
+            Export Excel
           </button>
           <button type="button" className="btn btn-sm btn-primary" onClick={openCreate}>
             <IconPlus size={14} />
@@ -1554,29 +1578,12 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                       type="button"
                       className="btn btn-sm btn-primary"
                       onClick={() => {
-                        const headers = ['S.No', 'Products', 'Source', 'Product Yield', 'MRP', 'Selling Price', 'Referral Fee', 'Closing Fee', 'Shipping', 'Total Charges', '18% GST', 'Total Fee', 'Bank Settlement (inc GST)', 'Advertisement', 'Net Settlement', 'Profit vs Yield'];
-                        const rows = settlementRows.map((r, i) => {
-                          const c = computeProfit(r);
-                          return [i + 1, r.title, r.source, c.cogs, r.mrp, c.price, c.referralFee, c.misc, c.shipping, c.amazonFeesExclGst, c.feeGst, c.totalAmazonFee, c.amazonSettlement, c.adFee, c.netSettlement, c.netProfit];
-                        });
-                        const escCell = v => {
-                          const s = String(v ?? '');
-                          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-                        };
-                        const csv = [headers.map(escCell).join(','), ...rows.map(r => r.map(escCell).join(','))].join('\r\n');
-                        const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `eezylife-settlement-sheet-${new Date().toISOString().slice(0, 10)}.csv`;
-                        document.body.appendChild(a);
-                        a.click();
-                        a.remove();
-                        URL.revokeObjectURL(url);
+                        exportSettlementWorkbook({ rows: settlementRows, computeProfit });
+                        toast?.success('Downloaded formatted Excel Settlement Sheet (.xlsx)!');
                       }}
                     >
                       <IconDownload size={14} />
-                      Export Sheet CSV
+                      Export Sheet (.xlsx)
                     </button>
                     <button type="button" className="btn btn-sm btn-danger" onClick={() => setSettlementRows([])}>
                       Clear Sheet

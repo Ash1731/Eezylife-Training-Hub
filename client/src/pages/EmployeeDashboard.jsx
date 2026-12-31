@@ -8,6 +8,7 @@ import VideoLinkHelp from '../components/VideoLinkHelp.jsx';
 import AccountManagers from './AccountManagers.jsx';
 import BrandMeetings from './BrandMeetings.jsx';
 import AmazonSellerHub from './AmazonSellerHub.jsx';
+import AccountAudit from './AccountAudit.jsx';
 import { Alert, useToast } from '../components/Toast.jsx';
 import {
   IconHome,
@@ -21,6 +22,7 @@ import {
   IconCalendar,
   IconSearch,
   IconTrendingUp,
+  IconCheckCircle,
 } from '../components/Icons.jsx';
 
 function extractYtPreview(url = '') {
@@ -136,6 +138,7 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
     ...(acctData.isLive ? [{ key: 'accounts', label: 'Account Managers', icon: <IconBriefcase /> }] : []),
     { key: 'meetings', label: 'Brand Meetings', icon: <IconCalendar /> },
     { key: 'amazon', label: 'Amazon Seller Hub', icon: <IconTrendingUp /> },
+    { key: 'accountAudit', label: 'Account Audit', icon: <IconCheckCircle /> },
     { key: 'points', label: 'Leaderboard & Points', icon: <IconAward /> },
   ];
 
@@ -669,6 +672,11 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
       {visitedSections.has('amazon') && (
         <div style={{ display: section === 'amazon' ? 'block' : 'none' }}>
           <AmazonSellerHub user={user} isAdmin={false} isVisible={section === 'amazon'} />
+        </div>
+      )}
+      {visitedSections.has('accountAudit') && (
+        <div style={{ display: section === 'accountAudit' ? 'block' : 'none' }}>
+          <AccountAudit user={user} isAdmin={false} isVisible={section === 'accountAudit'} />
         </div>
       )}
 

@@ -9,6 +9,7 @@ import adminRoutes from './routes/admin.js';
 import trainingRoutes from './routes/trainings.js';
 import meetingRoutes from './routes/meetings.js';
 import amazonRoutes from './routes/amazon.js';
+import accountAuditRoutes from './routes/accountAudits.js';
 import { startJobs } from './jobs/scheduler.js';
 
 const app = express();
@@ -35,6 +36,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/trainings', trainingRoutes);
 app.use('/api/meetings', meetingRoutes);
 app.use('/api/amazon', amazonRoutes);
+app.use('/api/account-audits', accountAuditRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, version: '2.0.35', features: ['mrp', 'bsrSubRank', 'bulk-delete', 'stockStatus'], ts: Date.now() });

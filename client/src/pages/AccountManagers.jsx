@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import api from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { IconDownload, IconSearch, IconX, IconEdit } from '../components/Icons.jsx';
+import { exportStyledTableWorkbook } from '../utils/excelExport.js';
 
 const ECOM_PRESETS = ['Amazon', 'Flipkart', 'Meesho', 'Myntra', 'Ajio', 'Nykaa'];
 const QCOM_PRESETS = ['Blinkit', 'Zepto', 'Swiggy Instamart', 'BigBasket'];
@@ -309,11 +310,13 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
       toast?.warning('No account manager rows to export.');
       return;
     }
-    const esc = v => {
-      const s = String(v ?? '');
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const headers = ['Employee', 'Account Name', 'Ecommerce', 'Quick Commerce', 'Other'];
+    const columns = [
+      { header: 'Employee', width: 24, bold: true },
+      { header: 'Account / Brand Name', width: 26, bold: true },
+      { header: 'E-Commerce Channels', width: 32 },
+      { header: 'Quick Commerce Channels', width: 32 },
+      { header: 'Other Channels', width: 24 },
+    ];
     const rows = [];
     for (const emp of filtered) {
       const groups = groupByBrand(emp.managedAccounts || []);
@@ -331,17 +334,15 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
         }
       }
     }
-    const csv = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n');
-    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'account-managers.csv';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    toast?.success('Downloaded account-managers.csv');
+    exportStyledTableWorkbook({
+      filename: 'account-managers.xlsx',
+      sheetName: 'Account Managers',
+      title: 'EEZYLIFE SYSTEMS · ACCOUNT MANAGERS DIRECTORY',
+      subtitle: `Exported: ${new Date().toLocaleString('en-IN')}  |  Rows: ${rows.length}`,
+      columns,
+      rows,
+    });
+    toast?.success('Downloaded account-managers.xlsx');
   }
 
   const pendingPickCount = pickedEcom.length + pickedQcom.length + (otherInput.trim() ? 1 : 0);
@@ -380,7 +381,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
           )}
           <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={filtered.length === 0}>
             <IconDownload size={14} />
-            Export CSV
+            Export Excel
           </button>
         </div>
       </div>

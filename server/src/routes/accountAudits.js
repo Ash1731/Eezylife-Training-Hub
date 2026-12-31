@@ -1,0 +1,176 @@
+import { Router } from 'express';
+import AccountAudit from '../models/AccountAudit.js';
+import { requireAuth } from '../middleware/auth.js';
+import { logAudit } from '../utils/audit.js';
+
+const router = Router();
+router.use(requireAuth);
+
+const SECTION_COUNT = 16;
+const VALID_STATUS = new Set(['Good', 'Needs work', 'Critical']);
+
+function computeStats(sections = {}) {
+  let good = 0;
+  let needsWork = 0;
+  let critical = 0;
+  let screenshotCount = 0;
+  if (sections && typeof sections === 'object') {
+    for (const sec of Object.values(sections)) {
+      if (!sec || typeof sec !== 'object') continue;
+      if (sec.status === 'Good') good += 1;
+      else if (sec.status === 'Needs work') needsWork += 1;
+      else if (sec.status === 'Critical') critical += 1;
+      if (sec.shots && typeof sec.shots === 'object') {
+        for (const arr of Object.values(sec.shots)) {
+          if (Array.isArray(arr)) screenshotCount += arr.length;
+        }
+      }
+    }
+  }
+  const ratedCount = good + needsWork + critical;
+  const healthScore = ratedCount > 0 ? Math.round((good * 100 + needsWork * 50) / ratedCount) : null;
+  return {
+    healthScore,
+    ratedCount,
+    totalSections: SECTION_COUNT,
+    counts: { good, needsWork, critical },
+    screenshotCount,
+  };
+}
+
+function sanitizeSections(raw = {}) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const clean = {};
+  for (const [title, sec] of Object.entries(raw).slice(0, 30)) {
+    if (!sec || typeof sec !== 'object') continue;
+    const status = VALID_STATUS.has(sec.status) ? sec.status : '';
+    const values = {};
+    if (sec.values && typeof sec.values === 'object') {
+      for (const [k, v] of Object.entries(sec.values).slice(0, 20)) {
+        values[String(k).slice(0, 120)] = String(v ?? '').slice(0, 500);
+      }
+    }
+    const shots = {};
+    if (sec.shots && typeof sec.shots === 'object') {
+      for (const [group, list] of Object.entries(sec.shots).slice(0, 10)) {
+        if (!Array.isArray(list)) continue;
+        shots[String(group).slice(0, 80)] = list
+          .filter(item => typeof item === 'string' && item.startsWith('data:image/'))
+          .slice(0, 8);
+      }
+    }
+    clean[String(title).slice(0, 120)] = {
+      status,
+      values,
+      remarks: String(sec.remarks ?? '').slice(0, 2000),
+      owner: String(sec.owner ?? '').slice(0, 120),
+      priority: ['High', 'Medium', 'Low'].includes(sec.priority) ? sec.priority : '',
+      dueDate: String(sec.dueDate ?? '').slice(0, 40),
+      shots,
+    };
+  }
+  return clean;
+}
+
+// Strip heavy base64 screenshots in list view for instant loading
+function stripShots(sections = {}) {
+  const out = {};
+  if (!sections || typeof sections !== 'object') return out;
+  for (const [title, sec] of Object.entries(sections)) {
+    if (!sec || typeof sec !== 'object') continue;
+    const shotCounts = {};
+    if (sec.shots && typeof sec.shots === 'object') {
+      for (const [k, arr] of Object.entries(sec.shots)) {
+        shotCounts[k] = Array.isArray(arr) ? arr.length : 0;
+      }
+    }
+    out[title] = { ...sec, shots: undefined, shotCounts };
+  }
+  return out;
+}
+
+router.get('/', async (req, res) => {
+  const list = await AccountAudit.find()
+    .populate('auditor', 'name email role')
+    .sort({ updatedAt: -1 })
+    .limit(60)
+    .lean();
+  res.json(list.map(doc => ({ ...doc, sections: stripShots(doc.sections) })));
+});
+
+router.get('/:id', async (req, res) => {
+  const doc = await AccountAudit.findById(req.params.id)
+    .populate('auditor', 'name email role')
+    .lean();
+  if (!doc) return res.status(404).json({ message: 'Audit not found' });
+  res.json(doc);
+});
+
+router.post('/', async (req, res) => {
+  try {
+    const accountName = String(req.body.accountName || '').trim().slice(0, 140);
+    if (!accountName) return res.status(400).json({ message: 'Account / brand name is required' });
+    const channels = {
+      ecom: req.body.channels?.ecom !== false,
+      quick: Boolean(req.body.channels?.quick),
+      social: Boolean(req.body.channels?.social),
+    };
+    const sections = sanitizeSections(req.body.sections);
+    const stats = computeStats(sections);
+    const doc = await AccountAudit.create({
+      accountName,
+      auditor: req.user._id,
+      auditorName: String(req.body.auditorName || req.user.name || '').trim().slice(0, 120),
+      channels,
+      sections,
+      ...stats,
+    });
+    logAudit(req, 'create', 'AccountAudit', doc._id, { accountName, healthScore: stats.healthScore });
+    res.status(201).json(doc);
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Failed to save account audit' });
+  }
+});
+
+router.put('/:id', async (req, res) => {
+  try {
+    const existing = await AccountAudit.findById(req.params.id);
+    if (!existing) return res.status(404).json({ message: 'Audit not found' });
+    const accountName = String(req.body.accountName || existing.accountName).trim().slice(0, 140);
+    if (!accountName) return res.status(400).json({ message: 'Account / brand name is required' });
+    if (req.body.channels && typeof req.body.channels === 'object') {
+      existing.channels = {
+        ecom: req.body.channels.ecom !== false,
+        quick: Boolean(req.body.channels.quick),
+        social: Boolean(req.body.channels.social),
+      };
+    }
+    if (req.body.sections && typeof req.body.sections === 'object') {
+      existing.sections = sanitizeSections(req.body.sections);
+    }
+    existing.accountName = accountName;
+    if (req.body.auditorName) {
+      existing.auditorName = String(req.body.auditorName).trim().slice(0, 120);
+    }
+    Object.assign(existing, computeStats(existing.sections));
+    await existing.save();
+    logAudit(req, 'update', 'AccountAudit', existing._id, { accountName, healthScore: existing.healthScore });
+    res.json(existing);
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Failed to update account audit' });
+  }
+});
+
+router.delete('/:id', async (req, res) => {
+  const existing = await AccountAudit.findById(req.params.id);
+  if (!existing) return res.status(404).json({ message: 'Audit not found' });
+  const isOwner = String(existing.auditor) === String(req.user._id);
+  if (req.user.role !== 'admin' && !isOwner) {
+    return res.status(403).json({ message: 'Only the creator or admin can delete this audit' });
+  }
+  await existing.deleteOne();
+  logAudit(req, 'delete', 'AccountAudit', existing._id, { accountName: existing.accountName });
+  res.json({ ok: true });
+});
+
+export default router;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
+import { exportStyledTableWorkbook } from '../utils/excelExport.js';
 import {
   IconCalendar,
   IconCheckCircle,
@@ -581,13 +582,16 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
       toast?.warning('No meetings to export.');
       return;
     }
-    const esc = v => {
-      const s = String(v ?? '');
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const headers = [
-      'Brand Name', 'Account Manager', 'Frequency', 'Meeting Date',
-      'Remark Status', 'Remark / Reason', 'Reminder Sent At', 'Agenda', 'Notes',
+    const columns = [
+      { header: 'Brand Name', width: 24, bold: true },
+      { header: 'Account Manager', width: 22 },
+      { header: 'Frequency', width: 13, align: 'center' },
+      { header: 'Meeting Date', width: 22 },
+      { header: 'Remark Status', width: 15, statusBadge: true },
+      { header: 'Remark / Reason', width: 32 },
+      { header: 'Reminder Sent At', width: 22 },
+      { header: 'Agenda', width: 34 },
+      { header: 'Notes', width: 34 },
     ];
     const rows = filtered.map(m => [
       m.brandName || '',
@@ -600,17 +604,15 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
       m.agenda || '',
       m.notes || '',
     ]);
-    const csv = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n');
-    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'brand-meetings.csv';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    toast?.success('Downloaded brand-meetings.csv');
+    exportStyledTableWorkbook({
+      filename: 'brand-meetings.xlsx',
+      sheetName: 'Brand Meetings',
+      title: 'EEZYLIFE SYSTEMS · BRAND MEETINGS SCHEDULE & REMARKS',
+      subtitle: `Exported: ${new Date().toLocaleString('en-IN')}  |  Meetings: ${rows.length}`,
+      columns,
+      rows,
+    });
+    toast?.success('Downloaded brand-meetings.xlsx');
   }
 
   function renderRemarkBox(m) {
@@ -841,7 +843,7 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={filtered.length === 0}>
             <IconDownload size={14} />
-            Export CSV
+            Export Excel
           </button>
           {isAdmin && (
             <button type="button" className="btn btn-sm btn-primary" onClick={() => openCreate()}>
