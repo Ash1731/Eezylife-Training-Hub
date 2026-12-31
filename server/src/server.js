@@ -37,7 +37,7 @@ app.use('/api/meetings', meetingRoutes);
 app.use('/api/amazon', amazonRoutes);
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, version: '2.0.34', features: ['mrp', 'bulk-delete', 'stockStatus'], ts: Date.now() });
+  res.json({ ok: true, version: '2.0.35', features: ['mrp', 'bsrSubRank', 'bulk-delete', 'stockStatus'], ts: Date.now() });
 });
 
 app.use((err, req, res, next) => {

@@ -287,6 +287,10 @@ router.post('/', async (req, res) => {
       gstPct: Math.min(100, cleanNum(req.body.gstPct, 18)),
       miscFee: cleanNum(req.body.miscFee, 20),
       bsr: cleanNum(req.body.bsr, 0),
+      bsrCategory: String(req.body.bsrCategory || '').trim().slice(0, 120),
+      bsrSubRank: cleanNum(req.body.bsrSubRank, 0),
+      bsrSubCategory: String(req.body.bsrSubCategory || '').trim().slice(0, 120),
+      boughtText: String(req.body.boughtText || '').trim().slice(0, 80),
       rating: Math.min(5, cleanNum(req.body.rating, 4.2)),
       reviewCount: cleanNum(req.body.reviewCount, 0),
       imageCount: Math.min(20, cleanNum(req.body.imageCount, 5)),
@@ -315,6 +319,13 @@ router.post('/', async (req, res) => {
       }
       if (fields.mrp === 0 && Number(existing.mrp) > 0) {
         fields.mrp = existing.mrp;
+      }
+      if (fields.bsrSubRank === 0 && Number(existing.bsrSubRank) > 0) {
+        fields.bsrSubRank = existing.bsrSubRank;
+        fields.bsrSubCategory = existing.bsrSubCategory || fields.bsrSubCategory;
+      }
+      if (!fields.bsrCategory && existing.bsrCategory) {
+        fields.bsrCategory = existing.bsrCategory;
       }
       Object.assign(existing, fields);
       doc = await existing.save();
@@ -392,6 +403,10 @@ router.patch('/:id', async (req, res) => {
     if (req.body.gstPct !== undefined) item.gstPct = Math.min(100, cleanNum(req.body.gstPct, item.gstPct));
     if (req.body.miscFee !== undefined) item.miscFee = cleanNum(req.body.miscFee, item.miscFee);
     if (req.body.bsr !== undefined) item.bsr = cleanNum(req.body.bsr, item.bsr);
+    if (req.body.bsrCategory !== undefined) item.bsrCategory = String(req.body.bsrCategory || '').trim().slice(0, 120);
+    if (req.body.bsrSubRank !== undefined) item.bsrSubRank = cleanNum(req.body.bsrSubRank, item.bsrSubRank);
+    if (req.body.bsrSubCategory !== undefined) item.bsrSubCategory = String(req.body.bsrSubCategory || '').trim().slice(0, 120);
+    if (req.body.boughtText !== undefined) item.boughtText = String(req.body.boughtText || '').trim().slice(0, 80);
     if (req.body.rating !== undefined) item.rating = Math.min(5, cleanNum(req.body.rating, item.rating));
     if (req.body.reviewCount !== undefined) item.reviewCount = cleanNum(req.body.reviewCount, item.reviewCount);
     if (req.body.imageCount !== undefined) item.imageCount = Math.min(20, cleanNum(req.body.imageCount, item.imageCount));

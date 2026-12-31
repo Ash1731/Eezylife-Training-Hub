@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.34';
+    '2.0.35';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1205,6 +1205,10 @@
           gstPct: Number(extra.gstPct) || 18,
           miscFee: Number(extra.misc) || 20,
           bsr: product.bsr || 0,
+          bsrCategory: product.bsrEntries?.[0]?.category || '',
+          bsrSubRank: product.bsrEntries?.[1]?.rank || 0,
+          bsrSubCategory: product.bsrEntries?.[1]?.category || '',
+          boughtText: product.boughtText || '',
           rating: product.rating || 0,
           reviewCount: product.reviewCount || 0,
           imageCount: product.imageCount || 0,

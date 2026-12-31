@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.34
+// @version      2.0.35
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -247,7 +247,7 @@
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.34', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.35', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -262,7 +262,7 @@
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.34';
+  window.__EEZY_VERSION__ = '2.0.35';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
@@ -281,7 +281,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.34';
+    '2.0.35';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1484,6 +1484,10 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
           gstPct: Number(extra.gstPct) || 18,
           miscFee: Number(extra.misc) || 20,
           bsr: product.bsr || 0,
+          bsrCategory: product.bsrEntries?.[0]?.category || '',
+          bsrSubRank: product.bsrEntries?.[1]?.rank || 0,
+          bsrSubCategory: product.bsrEntries?.[1]?.category || '',
+          boughtText: product.boughtText || '',
           rating: product.rating || 0,
           reviewCount: product.reviewCount || 0,
           imageCount: product.imageCount || 0,

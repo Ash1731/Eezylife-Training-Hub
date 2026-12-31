@@ -76,6 +76,10 @@ const EMPTY_FORM = {
   gstPct: 18,
   miscFee: 20,
   bsr: 1200,
+  bsrCategory: '',
+  bsrSubRank: 0,
+  bsrSubCategory: '',
+  boughtText: '',
   rating: 4.3,
   reviewCount: 45,
   imageCount: 6,
@@ -645,7 +649,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
       </div>
 
       {/* Outdated extension / userscript alert if connected user is below 2.0.32 */}
-      {myExt?.version && myExt.version !== '2.0.34' && (
+      {myExt?.version && myExt.version !== '2.0.35' && (
         <div
           className="panel"
           style={{
@@ -662,12 +666,12 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
           <div style={{ fontSize: 13, color: '#92400e' }}>
             <strong>Extension Update Needed:</strong> Your browser synced from{' '}
             <code>v{myExt.version}</code> ({myExt.source === 'extension' ? 'Chrome Extension' : 'Tampermonkey Userscript'}) —{' '}
-            <strong>MRP sync</strong> requires <strong>v2.0.34</strong>.
+            <strong>MRP sync</strong> requires <strong>v2.0.35</strong>.
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <a href="/eezylife-amazon.user.js" className="btn btn-sm btn-primary">
               <IconDownload size={14} />
-              Update Userscript (v2.0.34)
+              Update Userscript (v2.0.35)
             </a>
             <button type="button" className="btn btn-sm" onClick={() => setTab('extension')}>
               Extension Guide
@@ -899,9 +903,22 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                     <div className="amz-highlight-row">
                       <div className="amz-hl-pill rank">
                         <span className="amz-hl-lbl">BSR Rank</span>
-                        <div className="amz-hl-val">
-                          <strong>{p.bsr > 0 ? `#${p.bsr.toLocaleString('en-IN')}` : 'Not listed'}</strong>
-                          {p.bsr > 0 && <span className="amz-hl-sub" style={{ color: '#6b21a8' }}>{est.label}</span>}
+                        <div className="amz-hl-val" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+                          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', width: '100%', gap: 6 }}>
+                            <strong>{p.bsr > 0 ? `#${p.bsr.toLocaleString('en-IN')}` : 'Not listed'}</strong>
+                            {p.boughtText && (
+                              <span className="amz-hl-sub" style={{ color: '#047857', fontSize: 10.5 }}>
+                                {p.boughtText.replace(/bought.*/i, '').trim()}/mo
+                              </span>
+                            )}
+                          </div>
+                          {p.bsr > 0 && (
+                            <span className="amz-hl-sub" style={{ color: '#6b21a8' }}>
+                              {p.bsrSubRank > 0 && p.bsrSubCategory
+                                ? `#${Number(p.bsrSubRank).toLocaleString('en-IN')} ${p.bsrSubCategory}`
+                                : (p.bsrCategory || est.label)}
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -1910,7 +1927,10 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                       </div>
                       <div>
                         <small>BSR Rank</small>
-                        <strong>{ap.bsr > 0 ? `#${ap.bsr.toLocaleString('en-IN')}` : '—'}</strong>
+                        <strong>
+                          {ap.bsr > 0 ? `#${ap.bsr.toLocaleString('en-IN')}` : '—'}
+                          {ap.bsrSubRank > 0 && ap.bsrSubCategory ? ` (#${Number(ap.bsrSubRank).toLocaleString('en-IN')} ${ap.bsrSubCategory})` : ''}
+                        </strong>
                       </div>
                       <div>
                         <small>Rating / Reviews</small>
