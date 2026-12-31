@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import api from '../api.js';
+import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import {
@@ -179,8 +179,8 @@ function fmtInr(n) {
 
 export default function AmazonSellerHub({ user, employees = [], isAdmin = false }) {
   const toast = useToast();
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState(() => getCached('amazon:products', []));
+  const [loading, setLoading] = useState(() => getCached('amazon:products', []).length === 0);
   const [tab, setTab] = useState('tracker'); // tracker | profit | lqs
 
   // Filters
@@ -214,18 +214,20 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
   const [lqsSaving, setLqsSaving] = useState(false);
 
   // Admin-only employee extension usage status
-  const [extStatus, setExtStatus] = useState([]);
+  const [extStatus, setExtStatus] = useState(() => getCached('amazon:ext-status', []));
   const [extStatusLoading, setExtStatusLoading] = useState(false);
   const [extFilter, setExtFilter] = useState('all'); // all | connected | today | pending
   const [extSearch, setExtSearch] = useState('');
-  const [myExt, setMyExt] = useState(null);
+  const [myExt, setMyExt] = useState(() => getCached('amazon:my-ext', null));
 
   async function loadExtStatus(silent = false) {
     if (!isAdmin) return;
-    if (!silent) setExtStatusLoading(true);
+    if (!silent && extStatus.length === 0) setExtStatusLoading(true);
     try {
       const { data } = await api.get('/amazon/ext-status');
-      setExtStatus(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setExtStatus(list);
+      setCached('amazon:ext-status', list);
     } catch (err) {
       if (!silent) {
         const msg = err.response?.status === 404
@@ -238,16 +240,24 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
     }
   }
 
+  useEffect(() => {
+    setCached('amazon:products', products);
+  }, [products]);
+
   async function loadProducts(silent = false) {
-    if (!silent) setLoading(true);
+    if (!silent && products.length === 0) setLoading(true);
     try {
       const [{ data }, myExtRes] = await Promise.all([
         api.get('/amazon'),
         api.get('/amazon/my-ext').catch(() => ({ data: null })),
       ]);
-      if (myExtRes?.data) setMyExt(myExtRes.data);
+      if (myExtRes?.data) {
+        setMyExt(myExtRes.data);
+        setCached('amazon:my-ext', myExtRes.data);
+      }
       const list = Array.isArray(data) ? data : [];
       setProducts(list);
+      setCached('amazon:products', list);
       if (list.length > 0 && !calcTargetId) {
         setCalcTargetId(list[0]._id);
         setCalcData(normalizeProduct(list[0]));

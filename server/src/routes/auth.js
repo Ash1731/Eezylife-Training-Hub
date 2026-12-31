@@ -9,12 +9,17 @@ const router = Router();
 
 router.post('/login', async (req, res) => {
   const { email, password } = req.body;
-  const user = await User.findOne({ email: String(email || '').trim().toLowerCase() });
+  const user = await User.findOne({ email: String(email || '').trim().toLowerCase() })
+    .select('name email role passwordHash active mustChangePassword')
+    .lean();
   if (!user || !(await bcrypt.compare(String(password), user.passwordHash))) {
     return res.status(401).json({ message: 'Invalid email or password' });
   }
   if (!user.active) {
-    await logAudit({
+    res.status(403).json({
+      message: 'Your account has been deactivated. Please contact your administrator.',
+    });
+    logAudit({
       req,
       user,
       action: 'LOGIN_BLOCKED_INACTIVE',
@@ -23,12 +28,12 @@ router.post('/login', async (req, res) => {
       targetLabel: user.email,
       details: `Blocked login attempt for deactivated account (${user.name})`,
     });
-    return res.status(403).json({
-      message: 'Your account has been deactivated. Please contact your administrator.',
-    });
+    return;
   }
   const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '12h' });
-  await logAudit({
+  res.json({ token, user: { id: user._id, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword } });
+
+  logAudit({
     req,
     user,
     action: 'LOGIN',
@@ -37,7 +42,6 @@ router.post('/login', async (req, res) => {
     targetLabel: user.email,
     details: `${user.name} signed in`,
   });
-  res.json({ token, user: { id: user._id, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword } });
 });
 
 router.get('/me', requireAuth, async (req, res) => {
@@ -58,7 +62,8 @@ router.patch('/me', requireAuth, async (req, res) => {
     .select('-passwordHash -tempPassword')
     .lean();
   if (!updated) return res.status(404).json({ message: 'User not found' });
-  await logAudit({
+  res.json(updated);
+  logAudit({
     req,
     user: updated,
     action: 'PROFILE_UPDATED',
@@ -67,7 +72,6 @@ router.patch('/me', requireAuth, async (req, res) => {
     targetLabel: updated.email,
     details: `Updated profile (${updated.name}${updated.department ? `, ${updated.department}` : ''})`,
   });
-  res.json(updated);
 });
 
 router.post('/change-password', requireAuth, async (req, res) => {
@@ -81,13 +85,14 @@ router.post('/change-password', requireAuth, async (req, res) => {
   const updated = await User.findByIdAndUpdate(
     req.user.id,
     {
-      passwordHash: await bcrypt.hash(newPassword, 12),
+      passwordHash: await bcrypt.hash(newPassword, 10),
       mustChangePassword: false,
       tempPassword: '',
     },
     { new: true }
-  );
-  await logAudit({
+  ).select('email name role').lean();
+  res.json({ ok: true });
+  logAudit({
     req,
     user: updated,
     action: 'PASSWORD_CHANGED',
@@ -96,7 +101,6 @@ router.post('/change-password', requireAuth, async (req, res) => {
     targetLabel: updated?.email || req.user.id,
     details: 'Password updated',
   });
-  res.json({ ok: true });
 });
 
 export default router;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../api.js';
+import api, { clearCache, setCached } from '../api.js';
 import { IconEye, IconEyeOff, IconPlay, IconMail, IconCheckCircle, IconClock } from '../components/Icons.jsx';
 import { Alert, useToast } from '../components/Toast.jsx';
 import WaveGrid from '../components/WaveGrid.jsx';
@@ -26,9 +26,23 @@ export default function Login({ onLogin }) {
     setBusy(true);
     try {
       const { data } = await api.post('/auth/login', { email: email.trim(), password });
+      clearCache();
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
       onLogin?.(data.user);
+
+      // Kick off background dashboard prefetch before route transition completes
+      if (data.user.role === 'admin') {
+        api.get('/admin/reports/compliance?month=all').then(r => setCached('admin:compliance:all', r.data)).catch(() => {});
+        api.get('/admin/employees').then(r => setCached('admin:employees', r.data)).catch(() => {});
+        api.get('/admin/trainings').then(r => setCached('admin:trainings', r.data)).catch(() => {});
+      } else {
+        api.get('/trainings/library').then(r => setCached('emp:library', r.data)).catch(() => {});
+        api.get('/trainings/mine').then(r => setCached('emp:mine', r.data)).catch(() => {});
+        api.get('/trainings/leaderboard').then(r => setCached('emp:leaderboard', r.data)).catch(() => {});
+        api.get('/trainings/account-managers').then(r => setCached('emp:acctData', r.data || { isLive: false, items: [] })).catch(() => {});
+      }
+
       toast?.success(`Welcome back, ${data.user.name}.`);
       navigate('/dashboard');
     } catch (err) {

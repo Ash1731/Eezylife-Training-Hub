@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../api.js';
+import api, { clearCache } from '../api.js';
 import { IconSearch, IconLogout, IconEye, IconEyeOff, IconMenu, IconX } from './Icons.jsx';
 import { initialsOf } from './VideoCard.jsx';
 import { Alert, useToast } from './Toast.jsx';
@@ -30,6 +30,7 @@ export default function Layout({
   const inWindow = todayDay >= 1 && todayDay <= 15;
 
   function handleLogout() {
+    clearCache();
     localStorage.clear();
     onLogout?.();
     navigate('/login');

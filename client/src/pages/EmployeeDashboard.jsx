@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../api.js';
+import api, { getCached, setCached } from '../api.js';
 import Layout from '../components/Layout.jsx';
 import VideoCard from '../components/VideoCard.jsx';
 import Countdown from '../components/Countdown.jsx';
@@ -57,18 +57,19 @@ function getTier(points) {
 export default function EmployeeDashboard({ user, onLogout, onPasswordChanged }) {
   const toast = useToast();
   const navigate = useNavigate();
-  const [section, setSection] = useState('home');
+  const [section, setSection] = useState(() => getCached('emp:section', 'home'));
+  const [visitedSections, setVisitedSections] = useState(() => new Set([getCached('emp:section', 'home')]));
   const [search, setSearch] = useState('');
   const [topicFilter, setTopicFilter] = useState('All');
   const [providerFilter, setProviderFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [mineFilter, setMineFilter] = useState('all');
 
-  const [library, setLibrary] = useState([]);
-  const [mine, setMine] = useState([]);
-  const [leaderboard, setLeaderboard] = useState([]);
-  const [acctData, setAcctData] = useState({ isLive: false, items: [] });
-  const [loading, setLoading] = useState(true);
+  const [library, setLibrary] = useState(() => getCached('emp:library', []));
+  const [mine, setMine] = useState(() => getCached('emp:mine', []));
+  const [leaderboard, setLeaderboard] = useState(() => getCached('emp:leaderboard', []));
+  const [acctData, setAcctData] = useState(() => getCached('emp:acctData', { isLive: false, items: [] }));
+  const [loading, setLoading] = useState(() => getCached('emp:library', []).length === 0 && getCached('emp:mine', []).length === 0);
 
   const [form, setForm] = useState({
     title: '',
@@ -95,8 +96,8 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
     reader.readAsDataURL(file);
   }
 
-  async function loadAll() {
-    setLoading(true);
+  async function loadAll(silent = false) {
+    if (!silent && library.length === 0 && mine.length === 0) setLoading(true);
     try {
       const [libRes, mineRes, boardRes, acctRes] = await Promise.all([
         api.get('/trainings/library'),
@@ -104,10 +105,15 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
         api.get('/trainings/leaderboard'),
         api.get('/trainings/account-managers'),
       ]);
+      const nextAcct = acctRes.data || { isLive: false, items: [] };
       setLibrary(libRes.data);
       setMine(mineRes.data);
       setLeaderboard(boardRes.data);
-      setAcctData(acctRes.data || { isLive: false, items: [] });
+      setAcctData(nextAcct);
+      setCached('emp:library', libRes.data);
+      setCached('emp:mine', mineRes.data);
+      setCached('emp:leaderboard', boardRes.data);
+      setCached('emp:acctData', nextAcct);
     } finally {
       setLoading(false);
     }
@@ -116,6 +122,11 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
   useEffect(() => {
     loadAll();
   }, []);
+
+  useEffect(() => {
+    setCached('emp:section', section);
+    setVisitedSections(prev => (prev.has(section) ? prev : new Set([...prev, section])));
+  }, [section]);
 
   const navItems = [
     { key: 'home', label: 'Video Library', icon: <IconHome /> },
@@ -645,11 +656,21 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
         </>
       )}
 
-      {section === 'accounts' && acctData.isLive && (
-        <AccountManagers employees={acctData.items} readOnly />
+      {visitedSections.has('accounts') && acctData.isLive && (
+        <div style={{ display: section === 'accounts' ? 'block' : 'none' }}>
+          <AccountManagers employees={acctData.items} readOnly />
+        </div>
       )}
-      {section === 'meetings' && <BrandMeetings user={user} isAdmin={false} />}
-      {section === 'amazon' && <AmazonSellerHub user={user} isAdmin={false} />}
+      {visitedSections.has('meetings') && (
+        <div style={{ display: section === 'meetings' ? 'block' : 'none' }}>
+          <BrandMeetings user={user} isAdmin={false} />
+        </div>
+      )}
+      {visitedSections.has('amazon') && (
+        <div style={{ display: section === 'amazon' ? 'block' : 'none' }}>
+          <AmazonSellerHub user={user} isAdmin={false} />
+        </div>
+      )}
 
       {section === 'points' && (
         <>

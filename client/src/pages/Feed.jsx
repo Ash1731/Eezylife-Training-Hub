@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import api from '../api.js';
+import api, { getCached, setCached } from '../api.js';
 import Layout from '../components/Layout.jsx';
 import VideoCard, { initialsOf } from '../components/VideoCard.jsx';
 import {
@@ -24,8 +24,8 @@ function videoHref(item) {
 }
 
 export default function Feed({ user, onLogout, onPasswordChanged }) {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState(() => getCached('feed:library', []));
+  const [loading, setLoading] = useState(() => getCached('feed:library', []).length === 0);
   const [search, setSearch] = useState('');
   const [ownerFilter, setOwnerFilter] = useState('all'); // all | mine | admin | team
   const [topicFilter, setTopicFilter] = useState('All');
@@ -34,9 +34,13 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
   const [layoutMode, setLayoutMode] = useState('grid'); // grid | list
 
   useEffect(() => {
-    setLoading(true);
+    if (items.length === 0) setLoading(true);
     api.get('/trainings/library')
-      .then(({ data }) => setItems(Array.isArray(data) ? data : []))
+      .then(({ data }) => {
+        const list = Array.isArray(data) ? data : [];
+        setItems(list);
+        setCached('feed:library', list);
+      })
       .finally(() => setLoading(false));
   }, []);
 

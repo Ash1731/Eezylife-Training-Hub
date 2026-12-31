@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import api from '../api.js';
+import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import { IconTrash } from '../components/Icons.jsx';
@@ -26,24 +26,26 @@ function actionLabel(action = '') {
   return action.replace(/_/g, ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase());
 }
 
+const EMPTY_AUDIT = {
+  items: [],
+  total: 0,
+  page: 1,
+  totalPages: 1,
+  counts: { all: 0, auth: 0, employee: 0, training: 0, compliance: 0 },
+};
+
 export default function AuditLogs({ search = '' }) {
   const toast = useToast();
   const [category, setCategory] = useState('all');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => getCached('audit:default', EMPTY_AUDIT));
+  const [loading, setLoading] = useState(() => (getCached('audit:default', EMPTY_AUDIT)?.items || []).length === 0);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
-  const [data, setData] = useState({
-    items: [],
-    total: 0,
-    page: 1,
-    totalPages: 1,
-    counts: { all: 0, auth: 0, employee: 0, training: 0, compliance: 0 },
-  });
 
   const load = useCallback(async (targetPage = page, targetCat = category, targetLimit = limit, q = search) => {
-    setLoading(true);
+    if (data.items.length === 0) setLoading(true);
     try {
       const params = new URLSearchParams({
         page: String(targetPage),
@@ -53,12 +55,15 @@ export default function AuditLogs({ search = '' }) {
       if (q.trim()) params.set('q', q.trim());
       const res = await api.get(`/admin/audit-logs?${params.toString()}`);
       setData(res.data);
+      if (targetPage === 1 && targetCat === 'all' && targetLimit === 10 && !q.trim()) {
+        setCached('audit:default', res.data);
+      }
     } catch {
       toast?.error('Could not load audit logs.');
     } finally {
       setLoading(false);
     }
-  }, [page, category, limit, search, toast]);
+  }, [page, category, limit, search, toast, data.items.length]);
 
   useEffect(() => {
     setPage(1);

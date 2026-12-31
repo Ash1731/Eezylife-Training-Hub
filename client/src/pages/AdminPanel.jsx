@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../api.js';
+import api, { getCached, setCached } from '../api.js';
 import Layout from '../components/Layout.jsx';
 import Countdown from '../components/Countdown.jsx';
 import { Alert, useToast } from '../components/Toast.jsx';
@@ -61,7 +61,8 @@ function isWithinMonthlyWindow(dateStr) {
 export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
   const toast = useToast();
   const navigate = useNavigate();
-  const [section, setSection] = useState('compliance');
+  const [section, setSection] = useState(() => getCached('admin:section', 'compliance'));
+  const [visitedSections, setVisitedSections] = useState(() => new Set([getCached('admin:section', 'compliance')]));
   const [month, setMonth] = useState('all');
   const [search, setSearch] = useState('');
   const [compStatusFilter, setCompStatusFilter] = useState('all');
@@ -73,9 +74,9 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
   const [libProvider, setLibProvider] = useState('all');
   const [libSort, setLibSort] = useState('newest');
 
-  const [compliance, setCompliance] = useState([]);
-  const [employees, setEmployees] = useState([]);
-  const [trainings, setTrainings] = useState([]);
+  const [compliance, setCompliance] = useState(() => getCached('admin:compliance:all', []));
+  const [employees, setEmployees] = useState(() => getCached('admin:employees', []));
+  const [trainings, setTrainings] = useState(() => getCached('admin:trainings', []));
   const [notice, setNotice] = useState({ type: '', text: '' });
   const [createdCreds, setCreatedCreds] = useState(null);
   const [revealedPw, setRevealedPw] = useState({});
@@ -130,11 +131,21 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     setCompliance(compRes.data);
     setEmployees(empRes.data);
     setTrainings(trRes.data);
+    setCached(`admin:compliance:${targetMonth}`, compRes.data);
+    setCached('admin:employees', empRes.data);
+    setCached('admin:trainings', trRes.data);
   }
 
   useEffect(() => {
+    const cached = getCached(`admin:compliance:${month}`);
+    if (cached) setCompliance(cached);
     loadAll(month);
   }, [month]);
+
+  useEffect(() => {
+    setCached('admin:section', section);
+    setVisitedSections(prev => (prev.has(section) ? prev : new Set([...prev, section])));
+  }, [section]);
 
   useEffect(() => {
     const onKey = e => {
@@ -1840,11 +1851,26 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         </div>
       )}
 
-      {section === 'accounts' && <AccountManagers employees={employees} onReload={() => loadAll(month)} />}
-      {section === 'meetings' && <BrandMeetings user={user} employees={employees} isAdmin />}
-      {section === 'amazon' && <AmazonSellerHub user={user} employees={employees} isAdmin />}
-
-      {section === 'audit' && <AuditLogs search={search} />}
+      {visitedSections.has('accounts') && (
+        <div style={{ display: section === 'accounts' ? 'block' : 'none' }}>
+          <AccountManagers employees={employees} onReload={() => loadAll(month)} />
+        </div>
+      )}
+      {visitedSections.has('meetings') && (
+        <div style={{ display: section === 'meetings' ? 'block' : 'none' }}>
+          <BrandMeetings user={user} employees={employees} isAdmin />
+        </div>
+      )}
+      {visitedSections.has('amazon') && (
+        <div style={{ display: section === 'amazon' ? 'block' : 'none' }}>
+          <AmazonSellerHub user={user} employees={employees} isAdmin />
+        </div>
+      )}
+      {visitedSections.has('audit') && (
+        <div style={{ display: section === 'audit' ? 'block' : 'none' }}>
+          <AuditLogs search={search} />
+        </div>
+      )}
 
       {editingEmp && (
         <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !editSaving) setEditingEmp(null); }}>

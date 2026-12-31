@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import api from '../api.js';
+import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import {
@@ -144,8 +144,8 @@ function presetDateValue(kind) {
 
 export default function BrandMeetings({ user, employees = [], isAdmin = false }) {
   const toast = useToast();
-  const [meetings, setMeetings] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [meetings, setMeetings] = useState(() => getCached('meetings:list', []));
+  const [loading, setLoading] = useState(() => getCached('meetings:list', []).length === 0);
   const [viewMode, setViewMode] = useState('board'); // board | calendar | table
   const [search, setSearch] = useState('');
   const [freqFilter, setFreqFilter] = useState('all'); // all | weekly | monthly
@@ -177,11 +177,17 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
   const [delBusy, setDelBusy] = useState(false);
   const [followUpPrompt, setFollowUpPrompt] = useState(null);
 
-  async function loadMeetings() {
-    setLoading(true);
+  useEffect(() => {
+    setCached('meetings:list', meetings);
+  }, [meetings]);
+
+  async function loadMeetings(silent = false) {
+    if (!silent && meetings.length === 0) setLoading(true);
     try {
       const { data } = await api.get('/meetings');
-      setMeetings(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setMeetings(list);
+      setCached('meetings:list', list);
     } catch (err) {
       toast?.error(err.response?.data?.message || 'Could not load brand meetings.');
     } finally {
