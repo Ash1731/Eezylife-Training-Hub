@@ -45,14 +45,19 @@ const EXTENSION_FEATURES = [
 ];
 
 const CATEGORY_PRESETS = [
-  { name: 'Home & Kitchen', referralPct: 12 },
-  { name: 'Electronics & Appliances', referralPct: 9 },
-  { name: 'Kitchen Appliances', referralPct: 10 },
-  { name: 'Beauty & Personal Care', referralPct: 15 },
-  { name: 'Health & Household', referralPct: 13 },
-  { name: 'Fashion & Apparel', referralPct: 17 },
-  { name: 'Toys & Baby', referralPct: 11 },
-  { name: 'Sports & Fitness', referralPct: 13 },
+  { name: 'Grocery & Gourmet Foods', referralPct: 9, zeroUnder1k: true },
+  { name: 'Home & Kitchen', referralPct: 12, zeroUnder1k: true },
+  { name: 'Kitchen Appliances', referralPct: 9, zeroUnder1k: true },
+  { name: 'Home Furnishing & Decor', referralPct: 11, zeroUnder1k: true },
+  { name: 'Beauty & Personal Care', referralPct: 8, zeroUnder1k: true },
+  { name: 'Health & Household', referralPct: 11, zeroUnder1k: true },
+  { name: 'Electronics & Accessories', referralPct: 10, zeroUnder1k: true },
+  { name: 'Mobile Phones & Laptops', referralPct: 5, zeroUnder1k: false },
+  { name: 'Fashion & Apparel', referralPct: 16.5, zeroUnder1k: true },
+  { name: 'Footwear', referralPct: 12, zeroUnder1k: true },
+  { name: 'Jewellery & Watches', referralPct: 18, zeroUnder1k: true },
+  { name: 'Toys & Baby', referralPct: 9.5, zeroUnder1k: true },
+  { name: 'Sports & Fitness', referralPct: 13, zeroUnder1k: true },
 ];
 
 const EMPTY_FORM = {
@@ -1266,11 +1271,14 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                         ...d,
                         category: e.target.value,
                         referralPct: preset ? preset.referralPct : d.referralPct,
+                        zeroRefUnder1k: preset ? preset.zeroUnder1k : d.zeroRefUnder1k,
                       }));
                     }}
                   >
                     {CATEGORY_PRESETS.map(c => (
-                      <option key={c.name} value={c.name}>{c.name} ({c.referralPct}% ref)</option>
+                      <option key={c.name} value={c.name}>
+                        {c.name} ({c.zeroUnder1k ? `0% ≤₹1k · ${c.referralPct}% >₹1k` : `${c.referralPct}% flat`})
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -1493,6 +1501,14 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                   <strong style={{ color: liveCalc.netProfit >= 0 ? '#047857' : '#b91c1c' }}>{fmtInr(liveCalc.netProfit)}</strong>
                 </div>
               </div>
+
+              {calcData.zeroRefUnder1k && liveCalc.price > 1000 && liveCalc.price <= 1180 && (
+                <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 8, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', fontSize: 12, lineHeight: 1.45 }}>
+                  <strong>₹1,000 Threshold Tip (sell.amazon.in):</strong> Because SP is {fmtInr(liveCalc.price)}, Amazon charges{' '}
+                  <strong>{liveCalc.effectiveRefPct}% Referral Fee ({fmtInr(liveCalc.referralFee)})</strong> + 18% GST. Setting SP to{' '}
+                  <strong>₹999</strong> drops Referral Fee to <strong>₹0</strong>.
+                </div>
+              )}
             </div>
           </div>
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.36
+// @version      2.0.37
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -247,7 +247,7 @@
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.36', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.37', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -262,7 +262,7 @@
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.36';
+  window.__EEZY_VERSION__ = '2.0.37';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
@@ -281,7 +281,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.36';
+    '2.0.37';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1395,17 +1395,21 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     return { score, tier, checks };
   }
 
-  function calcProfit({ price, cogs, refPct, ship, gstPct, misc }) {
-    const refFee = +(price * (refPct / 100)).toFixed(2);
+  function calcProfit({ price, cogs, refPct, ship, gstPct, misc, adPct = 5, zeroRefUnder1k = true }) {
+    const effRef = zeroRefUnder1k && price > 0 && price <= 1000 ? 0 : refPct;
+    const refFee = +(price * (effRef / 100)).toFixed(2);
     const amazonFees = +(refFee + ship + misc).toFixed(2);
     const feeGst = +(amazonFees * 0.18).toFixed(2);
-    const settlement = +(price - amazonFees - feeGst).toFixed(2);
+    const totalFee = +(amazonFees + feeGst).toFixed(2);
+    const settlement = +(price - totalFee).toFixed(2);
+    const adFee = +(price * (adPct / 100)).toFixed(2);
+    const netSettlement = +(settlement - adFee).toFixed(2);
     const gstAmt = gstPct > 0 ? +(price - price / (1 + gstPct / 100)).toFixed(2) : 0;
-    const net = +(settlement - cogs - gstAmt).toFixed(2);
+    const net = +(netSettlement - cogs - gstAmt).toFixed(2);
     const margin = price > 0 ? +((net / price) * 100).toFixed(1) : 0;
     const roi = cogs > 0 ? +((net / cogs) * 100).toFixed(1) : 0;
-    const acos = margin > 0 ? margin : 0;
-    return { refFee, feeGst, settlement, gstAmt, net, margin, roi, acos };
+    const acos = price > 0 ? +(((settlement - cogs - gstAmt) / price) * 100).toFixed(1) : 0;
+    return { effRef, refFee, amazonFees, feeGst, totalFee, settlement, adFee, netSettlement, gstAmt, net, margin, roi, acos: acos > 0 ? acos : 0 };
   }
 
   function downloadCsv(filename, headers, rows) {
@@ -1529,7 +1533,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   let currentLqi = null;
   let customKeywords = [];
   let kwSearch = '';
-  let profitState = { cogs: 350, refPct: 12, ship: 65, gstPct: 18, misc: 20, brandTag: '' };
+  let profitState = { cogs: 350, refPct: 9, ship: 65, gstPct: 0, misc: 2, adPct: 5, zeroRefUnder1k: true, brandTag: '' };
   let deliveryView = 'map'; // 'map' | 'table'
   let selectedStateCode = '';
   let stateOrdersMap = {}; // { [ASIN]: { [stateCode]: unitsSold } }
@@ -2158,32 +2162,42 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
               <div style="display:grid;gap:10px;">
                 <div class="eezy-form-row">
                   <div class="eezy-fld"><label>Selling Price (₹)</label><input id="ep-price" type="number" value="${Math.round(p.sellingPrice)}" /></div>
-                  <div class="eezy-fld"><label>Product COGS (₹)</label><input id="ep-cogs" type="number" value="${profitState.cogs}" /></div>
+                  <div class="eezy-fld"><label>Product Yield / COGS (₹)</label><input id="ep-cogs" type="number" value="${profitState.cogs}" /></div>
                 </div>
                 <div class="eezy-form-row">
-                  <div class="eezy-fld"><label>Referral Fee (%)</label><input id="ep-ref" type="number" step="0.5" value="${profitState.refPct}" /></div>
-                  <div class="eezy-fld"><label>FBA / Easy Ship Fee (₹)</label><input id="ep-ship" type="number" value="${profitState.ship}" /></div>
+                  <div class="eezy-fld"><label>Referral % (&gt; ₹1,000)</label><input id="ep-ref" type="number" step="0.5" value="${profitState.refPct}" /></div>
+                  <div class="eezy-fld"><label>Shipping Fee (₹)</label><input id="ep-ship" type="number" value="${profitState.ship}" /></div>
                 </div>
                 <div class="eezy-form-row">
-                  <div class="eezy-fld"><label>GST % (incl. in MRP)</label><input id="ep-gst" type="number" value="${profitState.gstPct}" /></div>
-                  <div class="eezy-fld"><label>Closing / Pack Fee (₹)</label><input id="ep-misc" type="number" value="${profitState.misc}" /></div>
+                  <div class="eezy-fld"><label>Closing Fee (₹)</label><input id="ep-misc" type="number" value="${profitState.misc}" /></div>
+                  <div class="eezy-fld"><label>Advertisement (%)</label><input id="ep-ad" type="number" step="0.5" value="${profitState.adPct}" /></div>
+                </div>
+                <div class="eezy-form-row">
+                  <div class="eezy-fld"><label>Product GST % (0 = Yield Mode)</label><input id="ep-gst" type="number" value="${profitState.gstPct}" /></div>
+                  <div class="eezy-fld" style="display:flex;align-items:flex-end;padding-bottom:6px;">
+                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:11.5px;">
+                      <input id="ep-zref" type="checkbox" ${profitState.zeroRefUnder1k ? 'checked' : ''} style="width:14px;height:14px;" />
+                      0% Ref ≤ ₹1,000
+                    </label>
+                  </div>
                 </div>
               </div>
               <div style="border:1px solid #dbe4ee;border-radius:12px;padding:16px;background:#f8fafc;display:grid;gap:10px;align-content:start;">
                 <div style="display:flex;justify-content:space-between;align-items:baseline;">
-                  <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;">Net Profit / Unit</span>
+                  <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;">Net Profit vs Yield</span>
                   <strong id="ep-net" style="font-size:28px;color:${prof.net >= 0 ? '#047857' : '#b91c1c'};">₹${prof.net}</strong>
                 </div>
                 <div class="eezy-deliv-kpis" style="grid-template-columns:repeat(3,1fr);">
                   <div class="eezy-dkpi"><small>Margin</small><strong id="ep-margin">${prof.margin}%</strong></div>
-                  <div class="eezy-dkpi"><small>ROI</small><strong id="ep-roi">${prof.roi}%</strong></div>
+                  <div class="eezy-dkpi"><small>Net Settle</small><strong id="ep-nsettle">₹${prof.netSettlement}</strong></div>
                   <div class="eezy-dkpi"><small>Break-even ACoS</small><strong id="ep-acos">${prof.acos}%</strong></div>
                 </div>
                 <div style="font-size:12px;color:#475569;display:grid;gap:4px;">
-                  <div class="eezy-sc-row"><span>Referral Fee</span><strong id="ep-ref-amt">₹${prof.refFee}</strong></div>
-                  <div class="eezy-sc-row"><span>Shipping + Closing</span><strong id="ep-ship-amt">₹${profitState.ship + profitState.misc}</strong></div>
+                  <div class="eezy-sc-row"><span>Referral (${prof.effRef}%)</span><strong id="ep-ref-amt">₹${prof.refFee}</strong></div>
+                  <div class="eezy-sc-row"><span>Closing + Shipping</span><strong id="ep-ship-amt">₹${profitState.ship + profitState.misc}</strong></div>
                   <div class="eezy-sc-row"><span>18% GST on Amazon Fees</span><strong id="ep-feegst-amt">₹${prof.feeGst}</strong></div>
-                  <div class="eezy-sc-row" style="border-top:1px dashed #cbd5e1;padding-top:4px;"><span>Est. Amazon Settlement</span><strong id="ep-settle-amt">₹${prof.settlement}</strong></div>
+                  <div class="eezy-sc-row" style="border-top:1px dashed #cbd5e1;padding-top:4px;"><span>Bank Settlement (inc GST)</span><strong id="ep-settle-amt">₹${prof.settlement}</strong></div>
+                  <div class="eezy-sc-row"><span>Advertisement (${profitState.adPct}%)</span><strong id="ep-ad-amt">₹${prof.adFee}</strong></div>
                   <div class="eezy-sc-row"><span>Product GST Component</span><strong id="ep-gst-amt">₹${prof.gstAmt}</strong></div>
                 </div>
               </div>
@@ -2542,8 +2556,8 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
         }
         const mEl = document.getElementById('ep-margin');
         if (mEl) mEl.textContent = `${next.margin}%`;
-        const rEl = document.getElementById('ep-roi');
-        if (rEl) rEl.textContent = `${next.roi}%`;
+        const nsEl = document.getElementById('ep-nsettle');
+        if (nsEl) nsEl.textContent = `₹${next.netSettlement}`;
         const aEl = document.getElementById('ep-acos');
         if (aEl) aEl.textContent = `${next.acos}%`;
         const refEl = document.getElementById('ep-ref-amt');
@@ -2552,6 +2566,8 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
         if (fgEl) fgEl.textContent = `₹${next.feeGst}`;
         const stEl = document.getElementById('ep-settle-amt');
         if (stEl) stEl.textContent = `₹${next.settlement}`;
+        const adEl = document.getElementById('ep-ad-amt');
+        if (adEl) adEl.textContent = `₹${next.adFee}`;
         const gstEl = document.getElementById('ep-gst-amt');
         if (gstEl) gstEl.textContent = `₹${next.gstAmt}`;
         const shipEl = document.getElementById('ep-ship-amt');
@@ -2575,6 +2591,9 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       bindP('ep-ship', 'ship');
       bindP('ep-gst', 'gstPct');
       bindP('ep-misc', 'misc');
+      bindP('ep-ad', 'adPct');
+      const zEl = document.getElementById('ep-zref');
+      if (zEl) zEl.onchange = () => { profitState.zeroRefUnder1k = !!zEl.checked; updateProfitOutputs(); };
     }
   }
 
@@ -3226,10 +3245,12 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       currentLqi = computeLqi(currentProduct);
       profitState = {
         cogs: Math.round(currentProduct.sellingPrice * 0.35) || 250,
-        refPct: 12,
-        ship: currentProduct.fulfillment === 'FBA' ? 65 : 75,
-        gstPct: 18,
-        misc: 20,
+        refPct: 9,
+        ship: 65,
+        gstPct: 0,
+        misc: currentProduct.sellingPrice <= 300 ? (currentProduct.fulfillment === 'FBA' ? 27 : 2) : (currentProduct.sellingPrice <= 500 ? 23 : (currentProduct.sellingPrice <= 1000 ? (currentProduct.fulfillment === 'FBA' ? 30 : 48) : (currentProduct.fulfillment === 'FBA' ? 55 : 79))),
+        adPct: 5,
+        zeroRefUnder1k: true,
         brandTag: currentProduct.brandName,
       };
       injectProductTopStrip(currentProduct, currentLqi);
