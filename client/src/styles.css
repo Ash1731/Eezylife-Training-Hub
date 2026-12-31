@@ -7803,6 +7803,13 @@ table tbody tr:hover {
   gap: 16px;
 }
 
+:where(.aa-wrap .card) {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 4px 16px -10px rgba(15, 23, 42, 0.14);
+}
+
 .aa-hero {
   position: relative;
   overflow: hidden;
@@ -8106,14 +8113,14 @@ table tbody tr:hover {
 }
 
 .aa-progress-bar {
-  position: sticky;
-  top: calc(var(--header-h) + 8px);
-  z-index: 25;
+  position: static;
   padding: 16px 18px;
   display: grid;
-  gap: 10px;
+  gap: 12px;
+  background: #ffffff;
   border: 1px solid #d1b8ff;
-  box-shadow: 0 10px 26px -14px rgba(76, 29, 149, 0.25);
+  border-radius: 14px;
+  box-shadow: 0 6px 20px -12px rgba(76, 29, 149, 0.18);
 }
 
 .aa-progress-top {
@@ -8238,8 +8245,10 @@ table tbody tr:hover {
   padding: 18px 20px;
   display: grid;
   gap: 14px;
+  background: #ffffff;
   border: 1px solid var(--border);
   border-left: 5px solid #9d71e8;
+  border-radius: 14px;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
@@ -8454,19 +8463,17 @@ table tbody tr:hover {
 }
 
 .aa-bottom-bar {
-  position: sticky;
-  bottom: 12px;
-  z-index: 20;
-  padding: 14px 18px;
+  position: static;
+  padding: 16px 18px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
+  background: #ffffff;
   border: 1px solid #d1b8ff;
-  box-shadow: 0 12px 28px -12px rgba(76, 29, 149, 0.3);
+  border-radius: 14px;
+  box-shadow: 0 8px 22px -12px rgba(76, 29, 149, 0.2);
 }
 
 .aa-report-overlay {
