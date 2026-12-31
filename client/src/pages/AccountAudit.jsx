@@ -263,7 +263,21 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
   const [collapsedSections, setCollapsedSections] = useState({});
   const [showSavedDrawer, setShowSavedDrawer] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
+  const [reportScope, setReportScope] = useState('all'); // 'all' | 'issues' | 'rated'
+  const [hideUnfilledInReport, setHideUnfilledInReport] = useState(false);
   const [lightboxShot, setLightboxShot] = useState(null); // { src, label }
+
+  useEffect(() => {
+    if (!showReportModal && !lightboxShot) return undefined;
+    const onKey = e => {
+      if (e.key === 'Escape') {
+        if (lightboxShot) setLightboxShot(null);
+        else if (showReportModal) setShowReportModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showReportModal, lightboxShot]);
 
   useEffect(() => {
     if (activeId) return;
@@ -1573,14 +1587,43 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
         document.body,
       )}
 
-      {/* Printable Report Preview Portal */}
+      {/* Printable Report Preview Modal */}
       {showReportModal && createPortal(
-        <div className="aa-report-overlay">
-          <div className="aa-report-toolbar noprint">
-            <button type="button" className="btn btn-sm" onClick={() => setShowReportModal(false)}>
-              &larr; Back to Audit Editor
-            </button>
-            <div style={{ display: 'flex', gap: 8 }}>
+        <div className="aa-report-overlay" onClick={() => setShowReportModal(false)}>
+          <div className="aa-report-toolbar noprint" onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-sm" onClick={() => setShowReportModal(false)}>
+                &larr; Back to Editor
+              </button>
+              <div className="aa-report-scope-pills">
+                {[
+                  ['all', `All (${AUDIT_SECTIONS.length})`],
+                  ['rated', `Rated (${summary.rated})`],
+                  ['issues', `Gaps Only (${summary.needsWork + summary.critical})`],
+                ].map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`aa-chip ${reportScope === k ? 'on' : ''}`}
+                    onClick={() => setReportScope(k)}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={`aa-chip ${hideUnfilledInReport ? 'on' : ''}`}
+                  onClick={() => setHideUnfilledInReport(v => !v)}
+                  title="Hide empty fields to keep the PDF clean"
+                >
+                  {hideUnfilledInReport ? 'Filled Only ✓' : 'Hide Empty Fields'}
+                </button>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-sm" onClick={copyClientSummary}>
+                Copy Summary
+              </button>
               <button type="button" className="btn btn-sm aa-excel-btn" onClick={handleExportExcel}>
                 <IconDownload size={14} /> Export Excel (.xlsx)
               </button>
@@ -1590,57 +1633,155 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
             </div>
           </div>
 
-          <div className="aa-report-sheet">
-            <div className="aa-report-header">
+          <div className="aa-report-sheet" onClick={e => e.stopPropagation()}>
+            {/* Report Banner Header */}
+            <div className="aa-report-banner">
               <div>
-                <div className="aa-report-brand">EEZYLIFE SYSTEMS</div>
-                <h1>{accountName}: Account Audit Report</h1>
-                <p>
-                  {new Date().toLocaleDateString('en-IN', { dateStyle: 'long' })} · Auditor: {auditorName || user?.name || 'Eezylife Team'} · Channels: {selectedChannelNames.join(', ')}
+                <div className="aa-report-brand-pill">EEZYLIFE SYSTEMS · ACCOUNT AUDIT REPORT</div>
+                <h1>{accountName}</h1>
+                <p className="aa-report-meta">
+                  {new Date().toLocaleDateString('en-IN', { dateStyle: 'long' })} · Auditor: <strong>{auditorName || user?.name || 'Eezylife Team'}</strong> · Channels: <strong>{selectedChannelNames.join(', ')}</strong>
                 </p>
+                {scoreDelta !== null && (
+                  <div style={{ marginTop: 8 }}>
+                    <span className={`aa-mini-pill ${scoreDelta >= 0 ? 'good' : 'crit'}`}>
+                      {scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta} pts vs previous audit
+                    </span>
+                  </div>
+                )}
               </div>
-              <div className="aa-report-scorebox">
-                <small>HEALTH SCORE</small>
-                <strong>{summary.healthScore !== null ? `${summary.healthScore}/100` : 'N/A'}</strong>
-                <span>{summary.good} Good · {summary.needsWork} Needs work · {summary.critical} Critical</span>
+
+              <div className="aa-report-gauge-box">
+                <svg width="80" height="80" viewBox="0 0 86 86">
+                  <circle cx="43" cy="43" r={ringRadius} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="8" />
+                  <circle
+                    cx="43"
+                    cy="43"
+                    r={ringRadius}
+                    fill="none"
+                    stroke={summary.healthScore === null ? '#cbd5e1' : scorePct >= 75 ? '#4ade80' : scorePct >= 45 ? '#fbbf24' : '#f87171'}
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCirc}
+                    strokeDashoffset={summary.healthScore === null ? ringCirc : ringOffset}
+                    transform="rotate(-90 43 43)"
+                  />
+                  <text x="43" y="42" textAnchor="middle" fill="#ffffff" fontSize="19" fontWeight="800">
+                    {summary.healthScore !== null ? summary.healthScore : '—'}
+                  </text>
+                  <text x="43" y="55" textAnchor="middle" fill="#e9d5ff" fontSize="9.5" fontWeight="700">
+                    / 100
+                  </text>
+                </svg>
+                <div className="aa-report-counts-col">
+                  <span className="aa-report-count-row"><i style={{ background: '#4ade80' }} /> {summary.good} Good</span>
+                  <span className="aa-report-count-row"><i style={{ background: '#fbbf24' }} /> {summary.needsWork} Needs work</span>
+                  <span className="aa-report-count-row"><i style={{ background: '#f87171' }} /> {summary.critical} Critical</span>
+                  <small>{summary.rated}/{summary.total} Sections Rated</small>
+                </div>
               </div>
             </div>
 
+            {/* 4-Pillar Scorecard */}
             <div className="aa-report-pillars">
               {summary.pillarScores.map(p => (
                 <div key={p.key} className="aa-report-pillar">
-                  <small>{p.label}</small>
-                  <strong style={{ color: p.color }}>{p.score !== null ? `${p.score}%` : `${p.rated}/${p.total} rated`}</strong>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <small>{p.label}</small>
+                    <strong style={{ color: p.color }}>{p.score !== null ? `${p.score}%` : `${p.rated}/${p.total}`}</strong>
+                  </div>
+                  <div className="aa-pillar-track">
+                    <div className="aa-pillar-fill" style={{ width: `${p.score ?? Math.round((p.rated / p.total) * 100)}%`, background: p.color }} />
+                  </div>
                 </div>
               ))}
             </div>
 
+            {/* Seller Hub Snapshot */}
             {brandSnapshot && (
               <div className="aa-report-hub-box">
                 <strong>Live Amazon.in Seller Hub Snapshot ({brandSnapshot.totalAsins} Tracked ASINs):</strong> Avg Rating {brandSnapshot.avgRating}★ ({brandSnapshot.totalReviews.toLocaleString('en-IN')} reviews) · Avg LQS {brandSnapshot.avgLqs}/100 · A+ {brandSnapshot.aPlusPct}% · Video {brandSnapshot.videoPct}% · FBA {brandSnapshot.fbaSharePct}%
               </div>
             )}
 
-            {AUDIT_SECTIONS.map(sec => {
+            {/* Executive Priority Action Plan Table */}
+            {actionPlanItems.length > 0 && (
+              <div className="aa-report-plan-wrap">
+                <h2 className="aa-report-subhead">Priority Action Plan ({actionPlanItems.length})</h2>
+                <table className="aa-report-table">
+                  <thead>
+                    <tr>
+                      <th>Priority</th>
+                      <th>Area</th>
+                      <th>Status</th>
+                      <th>Action / Remarks</th>
+                      <th>Owner &amp; Due</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {actionPlanItems.map(({ sec, entry, st, priority }) => (
+                      <tr key={sec.title}>
+                        <td>
+                          <span className={`aa-mini-pill ${priority === 'High' ? 'crit' : priority === 'Medium' ? 'warn' : 'good'}`}>
+                            {priority}
+                          </span>
+                        </td>
+                        <td><strong>{sec.title}</strong></td>
+                        <td>
+                          <span className={`aa-mini-pill ${st === 'Critical' ? 'crit' : st === 'Needs work' ? 'warn' : 'good'}`}>
+                            {st || 'Flagged'}
+                          </span>
+                        </td>
+                        <td>{entry.remarks || RECOMMENDED_ACTIONS[sec.title]}</td>
+                        <td>
+                          {entry.owner || 'Team'}
+                          {entry.dueDate ? ` · ${entry.dueDate}` : ''}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Detailed Sections */}
+            <h2 className="aa-report-subhead">Detailed Section Breakdown</h2>
+            {AUDIT_SECTIONS.filter(sec => {
+              const st = sectionData[sec.title]?.status;
+              if (reportScope === 'rated') return Boolean(st);
+              if (reportScope === 'issues') return st === 'Critical' || st === 'Needs work' || analyzeSection(sec, sectionData[sec.title] || {}).length > 0;
+              return true;
+            }).map(sec => {
+              const secIdx = AUDIT_SECTIONS.findIndex(x => x.title === sec.title) + 1;
               const entry = sectionData[sec.title] || {};
               const findings = analyzeSection(sec, entry);
+              const fieldsToShow = hideUnfilledInReport
+                ? sec.fields.filter(([fName]) => String(entry.values?.[fName] || '').trim())
+                : sec.fields;
               return (
                 <section key={sec.title} className="aa-report-sec" data-s={entry.status || ''}>
                   <div className="aa-report-sec-head">
-                    <h2>{sec.title}</h2>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span className="aa-sec-num">{String(secIdx).padStart(2, '0')}</span>
+                      <h2>{sec.title}</h2>
+                      <span className="aa-pillar-tag">{sec.pillar}</span>
+                    </div>
                     <span className="aa-report-status" data-s={entry.status || ''}>
                       {entry.status || 'Not rated'}
                     </span>
                   </div>
-                  <div className="aa-report-fields">
-                    {sec.fields.map(([fName]) => (
-                      <div key={fName}>
-                        <strong>{fName}:</strong> {entry.values?.[fName] || 'Not filled'}
-                      </div>
-                    ))}
-                  </div>
+                  {fieldsToShow.length > 0 && (
+                    <div className="aa-report-fields">
+                      {fieldsToShow.map(([fName]) => (
+                        <div key={fName} className="aa-report-kv">
+                          <span>{fName}</span>
+                          <strong>{entry.values?.[fName] || 'Not filled'}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {findings.length > 0 && (
-                    <p className="aa-report-flags"><strong>Findings:</strong> {findings.join(' ')}</p>
+                    <p className="aa-report-flags"><strong>Auto-Detected Flags:</strong> {findings.join(' ')}</p>
                   )}
                   {(entry.remarks || (entry.status && entry.status !== 'Good')) && (
                     <p className="aa-report-action">
@@ -1649,19 +1790,26 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                       {entry.dueDate ? `${entry.owner ? ', ' : ' ('}Due: ${entry.dueDate})` : entry.owner ? ')' : ''}
                     </p>
                   )}
-                  <div className="aa-report-shots">
-                    {Object.entries(entry.shots || {}).map(([group, arr]) =>
-                      (arr || []).map((src, i) => (
-                        <figure key={`${group}-${i}`}>
-                          <img src={src} alt={`${group} ${i + 1}`} />
-                          <figcaption>{group} #{i + 1}</figcaption>
-                        </figure>
-                      )),
-                    )}
-                  </div>
+                  {Object.values(entry.shots || {}).some(a => a?.length > 0) && (
+                    <div className="aa-report-shots">
+                      {Object.entries(entry.shots || {}).map(([group, arr]) =>
+                        (arr || []).map((src, i) => (
+                          <figure key={`${group}-${i}`}>
+                            <img src={src} alt={`${group} ${i + 1}`} />
+                            <figcaption>{group} #{i + 1}</figcaption>
+                          </figure>
+                        )),
+                      )}
+                    </div>
+                  )}
                 </section>
               );
             })}
+
+            <div className="aa-report-footer">
+              <span>Generated by Eezylife Systems Seller Portal</span>
+              <span>{accountName} · {new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span>
+            </div>
           </div>
         </div>,
         document.body,
