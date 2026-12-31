@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.37';
+    '2.0.38';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -2690,25 +2690,75 @@
       const imgEl = card.querySelector('img.s-image');
       const imageUrl = (imgEl?.getAttribute('src') || '').trim();
 
-      // Amazon Business & standard SP / MRP extraction
+      const priceZone = card.querySelector('[data-cy="price-recipe"], .s-price-instructions-style') || card;
+      const priceZoneText = cleanNodeText(priceZone);
+
+      // Amazon Business & standard SP extraction (skip per-unit rates like ₹138/100 g)
+      const isUnitPrice = el => {
+        const parentTxt = (el?.parentElement?.textContent || '').trim();
+        return /\/\s*(?:100\s*g|kg|g|ml|l|count|unit|pack)\b/i.test(parentTxt);
+      };
+
       let price = 0;
-      const inclM = cardText.match(/(?:₹|Rs\.?|\()\s*([\d,]+(?:\.\d{1,2})?)\s*incl\.?\s*GST/i);
+      const inclM = priceZoneText.match(/(?:₹|Rs\.?|\()\s*([\d,]+(?:\.\d{1,2})?)\s*incl\.?\s*GST/i);
       if (inclM) price = Math.round(parseNumber(inclM[1]));
       if (!price) {
-        const offEl = card.querySelector('.a-price:not(.a-text-price) .a-offscreen');
-        if (offEl) price = Math.round(parseNumber(offEl.textContent));
+        const offEls = Array.from(priceZone.querySelectorAll('.a-price:not(.a-text-price):not([data-a-strike="true"]) .a-offscreen'));
+        for (const el of offEls) {
+          if (isUnitPrice(el.parentElement)) continue;
+          const v = Math.round(parseNumber(el.textContent));
+          if (v > 0) { price = v; break; }
+        }
       }
       if (!price) {
-        const priceStr = card.querySelector('.a-price:not(.a-text-price) .a-price-whole')?.textContent || '';
-        price = Math.round(parseNumber(priceStr));
+        const wholeEls = Array.from(priceZone.querySelectorAll('.a-price:not(.a-text-price):not([data-a-strike="true"]) .a-price-whole'));
+        for (const el of wholeEls) {
+          if (isUnitPrice(el.parentElement)) continue;
+          const v = Math.round(parseNumber(el.textContent));
+          if (v > 0) { price = v; break; }
+        }
       }
 
+      // MRP extraction (strictly > SP; never show SP as MRP)
       let mrp = 0;
-      const mrpEl = card.querySelector('.a-price.a-text-price .a-offscreen, span.a-text-price .a-offscreen');
-      if (mrpEl) mrp = Math.round(parseNumber(mrpEl.textContent));
+      const mrpSelectors = [
+        '.a-price.a-text-price .a-offscreen',
+        'span.a-price[data-a-strike="true"] .a-offscreen',
+        '.basisPrice .a-offscreen',
+        '.a-price.a-text-price span[aria-hidden="true"]',
+        'span.a-text-price .a-offscreen',
+        'span.a-text-price span[aria-hidden="true"]',
+        'span[data-a-strike="true"]',
+      ];
+      for (const sel of mrpSelectors) {
+        for (const el of priceZone.querySelectorAll(sel)) {
+          if (isUnitPrice(el.parentElement || el)) continue;
+          const v = Math.round(parseNumber(el.textContent));
+          if (v > price) { mrp = v; break; }
+        }
+        if (mrp) break;
+      }
       if (!mrp) {
-        const mrpM = cardText.match(/M\.?R\.?P\.?:?\s*(?:₹|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)/i);
-        if (mrpM) mrp = Math.round(parseNumber(mrpM[1]));
+        const mrpM = priceZoneText.match(/(?:M\.?\s*R\.?\s*P\.?|List\s*Price)\s*:?\s*(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+        if (mrpM) {
+          const v = Math.round(parseNumber(mrpM[1]));
+          if (v > price) mrp = v;
+        }
+      }
+      if (!mrp && price > 0) {
+        const saveM = priceZoneText.match(/Save\s*(?:₹|Rs\.?)\s*([\d,]+)/i);
+        if (saveM) {
+          const sv = Math.round(parseNumber(saveM[1]));
+          if (sv > 0 && sv < price * 10) mrp = price + sv;
+        }
+      }
+      if (!mrp && price > 0) {
+        const offPctM = priceZoneText.match(/\(\s*(\d{1,2})\s*%\s*off\s*\)/i);
+        const pct = offPctM ? Number(offPctM[1]) : 0;
+        if (pct >= 1 && pct <= 90) {
+          const est = Math.round(price / (1 - pct / 100));
+          if (est > price) mrp = est;
+        }
       }
       if (mrp && price && mrp <= price) mrp = 0;
       const discountPct = mrp > price && price > 0 ? Math.round(((mrp - price) / mrp) * 100) : 0;
@@ -2717,13 +2767,23 @@
       const rMatch = rText.match(/([\d.]+)\s+out/i);
       const ratingNum = rMatch ? Number(rMatch[1]) : 0;
       const rating = ratingNum ? String(ratingNum) : '—';
-      const revEl = card.querySelector('a[href*="#customerReviews"] span, span[aria-label*="ratings"]');
-      const reviewCount = Math.round(parseNumber(revEl?.textContent || '0'));
+      const revEl = card.querySelector('a[href*="#customerReviews"] span, [data-cy="reviews-block"] span.a-size-base.s-underline-text, span[aria-label*="ratings"]');
+      const rawRevTxt = (revEl?.textContent || '').trim();
+      let reviewCount = 0;
+      if (/([\d.]+)\s*K\b/i.test(rawRevTxt)) {
+        reviewCount = Math.round(parseFloat(rawRevTxt.replace(/[^\d.]/g, '')) * 1000);
+      } else {
+        reviewCount = Math.round(parseNumber(rawRevTxt || '0'));
+      }
 
+      const isOutOfStock = /\bCurrently unavailable\b|\bOut of stock\b/i.test(cardText);
       const isPrime = !!(
-        card.querySelector('.a-icon-prime, i[aria-label*="Prime"], span[aria-label*="Prime"], .s-prime') ||
-        /\bFulfilled by Amazon\b/i.test(cardText)
+        card.querySelector('.a-icon-prime, i[aria-label*="Prime"], span[aria-label*="Prime"], svg[aria-label*="Prime"], .s-prime, [data-cy="delivery-recipe"] i.a-icon-prime') ||
+        /\bFulfilled by Amazon\b|\bAmazon Prime\b/i.test(cardText)
       );
+      const fulfillmentTag = isOutOfStock ? 'Out of Stock' : isPrime ? 'FBA · Prime' : 'Easy Ship';
+      const tagClass = isOutOfStock ? 'is-oos' : isPrime ? '' : 'is-fbm';
+
       const topZoneText = cleanNodeText(card.querySelector('.puis-sponsored-label-text, .s-sponsored-label-info-icon, .a-row.a-spacing-micro'));
       const isSponsored = !!(
         card.classList.contains('AdHolder') ||
@@ -2732,49 +2792,48 @@
         /^\s*Sponsored\b/i.test(cardText)
       );
       const boughtText = (cardText.match(/\b(\d+[K+]?\+?\s*bought in past month)/i) || [])[1] || '';
-      const delivMatch = cardText.match(/((?:FREE\s+)?delivery\s+(?:Today|Tomorrow|[A-Z][a-z]{2,8},\s*\d{1,2}\s+[A-Z][a-z]{2,8}))\b/i);
+      const delivMatch = cardText.match(/((?:FREE\s+)?delivery\s+(?:Today|Tomorrow|[A-Z][a-z]{2,8},?\s*\d{1,2}\s+[A-Z][a-z]{2,8}))\b/i);
       const delivText = delivMatch ? delivMatch[1].replace(/^(?:FREE\s+)?delivery\s+/i, '').trim() : '';
 
       if (!serpRows.some(r => r.asin === asin)) {
-        serpRows.push({ asin, title, imageUrl, price, mrp, discountPct, ratingNum, rating, reviewCount, boughtText, delivText, isPrime, isSponsored });
+        serpRows.push({ asin, title, imageUrl, price, mrp, discountPct, ratingNum, rating, reviewCount, boughtText, delivText, isPrime, isSponsored, isOutOfStock });
       }
 
       const box = document.createElement('div');
       box.className = 'eezy-serp-card';
       box.innerHTML = `
         <div class="eezy-sc-head">
-          <span style="display:inline-flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;">
+          <div class="eezy-sc-head-top">
             <span class="eezy-logo-pill">${logoImg('eezy-logo-sm')}</span>
+            <span class="eezy-fba-tag ${tagClass}">${fulfillmentTag}</span>
+          </div>
+          <div class="eezy-sc-asin-row">
             <span class="eezy-sc-asin">ASIN: <strong>${asin}</strong> <span class="eezy-sc-copy" data-copy="${asin}">Copy</span></span>
             ${isSponsored ? '<span class="eezy-spon-tag">Sponsored</span>' : ''}
-          </span>
-          <span class="eezy-fba-tag ${isPrime ? '' : 'is-fbm'}">${isPrime ? 'FBA / Prime' : 'Standard'}</span>
+          </div>
         </div>
         <div class="eezy-sc-kpis">
           <div class="eezy-sc-kpi">
             <small>SP</small>
-            <strong>${price ? `₹${price.toLocaleString('en-IN')}` : '—'}</strong>
+            <strong>${price ? `₹${price.toLocaleString('en-IN')}` : (isOutOfStock ? 'Unavailable' : '—')}</strong>
           </div>
           <div class="eezy-sc-kpi">
             <small>MRP</small>
-            <strong>${mrp ? `<span>₹${mrp.toLocaleString('en-IN')}</span>${discountPct ? ` <span style="color:#047857;font-size:11px;font-weight:700;">-${discountPct}%</span>` : ''}` : (price ? `₹${price.toLocaleString('en-IN')}` : '—')}</strong>
+            <strong>${mrp ? `<span>₹${mrp.toLocaleString('en-IN')}</span>${discountPct ? ` <span class="eezy-disc-tag">-${discountPct}%</span>` : ''}` : '—'}</strong>
           </div>
           <div class="eezy-sc-kpi">
             <small>Rating</small>
-            <div class="eezy-rating-inline">${ratingNum ? `<strong>${rating}</strong>${renderAmazonStars(ratingNum, 11)}` : '<strong>—</strong>'}</div>
+            <div class="eezy-rating-inline">${ratingNum ? `<strong>${rating}</strong>${renderAmazonStars(ratingNum, 10)}${reviewCount ? `<span class="eezy-rev-num">(${reviewCount.toLocaleString('en-IN')})</span>` : ''}` : '<strong>—</strong>'}</div>
           </div>
           <div class="eezy-sc-kpi">
             <small>Demand</small>
             <strong>${boughtText ? esc(boughtText.replace(/bought.*/i, '').trim()) : '—'}</strong>
           </div>
-          <div class="eezy-sc-kpi">
-            <small>Delivery</small>
-            <strong>${delivText ? esc(delivText) : '—'}</strong>
-          </div>
+          ${delivText ? `<div class="eezy-sc-kpi is-wide"><small>Delivery</small><strong>${esc(delivText)}</strong></div>` : ''}
         </div>
         <div class="eezy-sc-foot">
-          <button type="button" class="eezy-sc-save-btn" data-save="${asin}">+ Save to Hub</button>
-          <a href="https://www.amazon.in/dp/${asin}" target="_blank" style="color:#1f6fa8;font-weight:800;text-decoration:none;">Full Audit ↗</a>
+          <button type="button" class="eezy-sc-save-btn" data-save="${asin}">+ Save</button>
+          <a href="https://www.amazon.in/dp/${asin}" target="_blank" class="eezy-sc-audit-link">Full Audit ↗</a>
         </div>
       `;
 
@@ -2799,6 +2858,8 @@
           imageUrl,
           brandName: title.split(/\s+/)[0] || 'Client Brand',
           fulfillment: isPrime ? 'FBA' : 'Easy Ship',
+          stockStatus: isOutOfStock ? 'out_of_stock' : 'in_stock',
+          hasBuyBox: !isOutOfStock,
           sellingPrice: price,
           mrp,
           discountPct,
@@ -2813,16 +2874,20 @@
         }, { brandTag: title.split(/\s+/)[0] || 'Client Brand' }, (msg, isErr) => {
           btn.textContent = isErr ? 'Sign in first' : '✓ Saved!';
           btn.style.color = isErr ? '#b91c1c' : '#047857';
-          if (isErr) setTimeout(() => { btn.disabled = false; btn.textContent = '+ Save to Hub'; btn.style.color = ''; }, 2000);
+          if (isErr) setTimeout(() => { btn.disabled = false; btn.textContent = '+ Save'; btn.style.color = ''; }, 2000);
         });
       });
 
-      // Always append at the bottom of the main product card container (never inside narrow swatch/link columns)
+      // Always append at the bottom of the main product card container & ensure height isn't clipped
       const target =
         card.querySelector('.puis-card-container') ||
         card.querySelector('.s-card-container') ||
         card.querySelector('.sg-col-inner') ||
         card;
+      if (target && target.style) {
+        target.style.height = 'auto';
+        target.style.overflow = 'visible';
+      }
       target.appendChild(box);
     }
 

@@ -36,7 +36,7 @@ const extraCss = `
   color: #0b1c2c;
 }
 #eezy-login-card .ezl-head {
-  background: linear-gradient(135deg, #0b1c2c, #163d61);
+  background: linear-gradient(135deg, #2E1A2E 0%, #563054 55%, #7D4A78 100%);
   color: #ffffff;
   padding: 16px 18px;
   display: flex;
@@ -180,7 +180,7 @@ const extraCss = `
 const userscript = `// ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.37
+// @version      2.0.38
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -426,7 +426,7 @@ const userscript = `// ==UserScript==
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.37', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.38', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -441,7 +441,7 @@ const userscript = `// ==UserScript==
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.37';
+  window.__EEZY_VERSION__ = '2.0.38';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
