@@ -16,6 +16,36 @@ import { logAudit } from '../utils/audit.js';
 const router = Router();
 router.use(requireAuth, requireRole('admin'));
 
+// Organizational hierarchy resolver (Director/Manager -> TL -> ATL -> Senior -> E-Commerce Executive -> Trainee)
+function getHierarchyMeta(user = {}) {
+  const raw = String(user.designation || '').trim().toLowerCase();
+  const dept = String(user.department || '').trim().toLowerCase();
+  const text = `${raw} ${dept}`.trim();
+
+  if (/\b(director|founder|co-founder|ceo|cxo|vp|vice president|head)\b/.test(text)) {
+    return { rank: 1, tier: 'director', label: user.designation || 'Director' };
+  }
+  if (/\b(manager|mgr)\b/.test(text) && !/\b(assistant|asst)\b/.test(text)) {
+    return { rank: 2, tier: 'manager', label: user.designation || 'Manager' };
+  }
+  if (/\b(atl|assistant team lead|asst\.?\s*team lead|assistant tl)\b/.test(text)) {
+    return { rank: 4, tier: 'atl', label: user.designation || 'ATL' };
+  }
+  if (/\b(tl|team lead|team leader|lead)\b/.test(text)) {
+    return { rank: 3, tier: 'tl', label: user.designation || 'Team Lead (TL)' };
+  }
+  if (/\b(senior|sr\.?|sr\b)\b/.test(text)) {
+    return { rank: 5, tier: 'senior', label: user.designation || 'Senior Executive' };
+  }
+  if (/\b(trainee|intern|apprentice|fresher)\b/.test(text)) {
+    return { rank: 7, tier: 'trainee', label: user.designation || 'Trainee' };
+  }
+  if (/\b(executive|excutive|exicutive|e-commerce|ecommerce|web dev|developer|designer|analyst|specialist|associate)\b/.test(text)) {
+    return { rank: 6, tier: 'executive', label: user.designation || 'E-Commerce Executive' };
+  }
+  return { rank: 8, tier: 'member', label: user.designation || '' };
+}
+
 function cleanThumbnail(data) {
   if (!data) return '';
   const str = String(data).trim();
@@ -39,7 +69,7 @@ const WINDOW_WARNING = 'Note: Trainings should normally be scheduled between the
 
 // Register an employee; a temporary password is emailed
 router.post('/employees', async (req, res) => {
-  const { name, email, department, assignedTopic, trainingDate } = req.body;
+  const { name, email, department, designation, assignedTopic, trainingDate } = req.body;
   if (!name || !email) {
     return res.status(400).json({ message: 'Name and email are required' });
   }
@@ -61,6 +91,7 @@ router.post('/employees', async (req, res) => {
       name: name.trim(),
       email: email.trim().toLowerCase(),
       department: department?.trim() || '',
+      designation: designation?.trim() || '',
       assignedTopic: assignedTopic?.trim() || '',
       trainingDate: parsedDate,
       passwordHash: await bcrypt.hash(tempPassword, 12),
@@ -142,8 +173,12 @@ router.get('/employees', async (req, res) => {
   const enriched = users.map(u => {
     const list = byUser.get(String(u._id)) || [];
     const sorted = list.sort((a, b) => new Date(b.training.scheduledAt) - new Date(a.training.scheduledAt));
+    const h = getHierarchyMeta(u);
     return {
       ...u,
+      hierarchyRank: h.rank,
+      hierarchyTier: h.tier,
+      hierarchyLabel: h.label,
       stats: {
         total: list.length,
         completed: list.filter(x => x.status === 'completed').length,
@@ -155,6 +190,13 @@ router.get('/employees', async (req, res) => {
     };
   });
 
+  // Sort strictly by organizational hierarchy (Director -> Manager -> TL -> ATL -> Senior -> Executive -> Trainee)
+  enriched.sort((a, b) => {
+    if (a.hierarchyRank !== b.hierarchyRank) return a.hierarchyRank - b.hierarchyRank;
+    if (a.role !== b.role) return a.role === 'admin' ? -1 : 1;
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
+
   res.json(enriched);
 });
 
@@ -163,6 +205,7 @@ router.patch('/employees/:id', async (req, res) => {
     const update = {};
     if (req.body.name !== undefined) update.name = String(req.body.name).trim();
     if (req.body.department !== undefined) update.department = String(req.body.department).trim();
+    if (req.body.designation !== undefined) update.designation = String(req.body.designation).trim();
     if (req.body.assignedTopic !== undefined) update.assignedTopic = String(req.body.assignedTopic).trim();
     if (req.body.active !== undefined) update.active = !!req.body.active;
     if (req.body.trainingDate) {

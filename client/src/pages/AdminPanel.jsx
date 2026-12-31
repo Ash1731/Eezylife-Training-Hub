@@ -42,6 +42,51 @@ function currentMonthValue() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+const DESIGNATION_PRESETS = [
+  'Director',
+  'Manager',
+  'Team Lead (TL)',
+  'ATL',
+  'Senior E-Commerce Executive',
+  'E-Commerce Executive',
+  'Trainee',
+];
+
+function getClientHierarchyMeta(emp = {}) {
+  if (emp.hierarchyRank && emp.hierarchyTier) {
+    return {
+      rank: emp.hierarchyRank,
+      tier: emp.hierarchyTier,
+      label: emp.designation || emp.hierarchyLabel || emp.department || 'Team Member',
+    };
+  }
+  const raw = String(emp.designation || '').trim().toLowerCase();
+  const dept = String(emp.department || '').trim().toLowerCase();
+  const text = `${raw} ${dept}`.trim();
+  if (/\b(director|founder|co-founder|ceo|cxo|vp|vice president|head)\b/.test(text)) {
+    return { rank: 1, tier: 'director', label: emp.designation || 'Director' };
+  }
+  if (/\b(manager|mgr)\b/.test(text) && !/\b(assistant|asst)\b/.test(text)) {
+    return { rank: 2, tier: 'manager', label: emp.designation || 'Manager' };
+  }
+  if (/\b(atl|assistant team lead|asst\.?\s*team lead|assistant tl)\b/.test(text)) {
+    return { rank: 4, tier: 'atl', label: emp.designation || 'ATL' };
+  }
+  if (/\b(tl|team lead|team leader|lead)\b/.test(text)) {
+    return { rank: 3, tier: 'tl', label: emp.designation || 'Team Lead (TL)' };
+  }
+  if (/\b(senior|sr\.?|sr\b)\b/.test(text)) {
+    return { rank: 5, tier: 'senior', label: emp.designation || 'Senior Executive' };
+  }
+  if (/\b(trainee|intern|apprentice|fresher)\b/.test(text)) {
+    return { rank: 7, tier: 'trainee', label: emp.designation || 'Trainee' };
+  }
+  if (/\b(executive|excutive|exicutive|e-commerce|ecommerce|web dev|developer|designer|analyst|specialist|associate)\b/.test(text)) {
+    return { rank: 6, tier: 'executive', label: emp.designation || 'E-Commerce Executive' };
+  }
+  return { rank: 8, tier: 'member', label: emp.designation || emp.department || 'Team Member' };
+}
+
 function defaultWindowDatetime() {
   const d = new Date();
   if (d.getDate() > 15) d.setMonth(d.getMonth() + 1, 5);
@@ -92,6 +137,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     name: '',
     email: '',
     department: '',
+    designation: '',
     assignedTopic: '',
     trainingDate: '',
   });
@@ -244,7 +290,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
 
   const filteredEmployees = useMemo(() => {
     const q = empSearch.trim().toLowerCase();
-    return employees.filter(e => {
+    const list = employees.filter(e => {
       if (empRoleFilter !== 'all' && e.role !== empRoleFilter) return false;
       if (empStatusFilter === 'active' && !e.active) return false;
       if (empStatusFilter === 'inactive' && e.active) return false;
@@ -253,9 +299,17 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         e.name?.toLowerCase().includes(q) ||
         e.email?.toLowerCase().includes(q) ||
         e.department?.toLowerCase().includes(q) ||
+        e.designation?.toLowerCase().includes(q) ||
         e.assignedTopic?.toLowerCase().includes(q) ||
         e.role?.toLowerCase().includes(q)
       );
+    });
+    return [...list].sort((a, b) => {
+      const ra = getClientHierarchyMeta(a).rank;
+      const rb = getClientHierarchyMeta(b).rank;
+      if (ra !== rb) return ra - rb;
+      if (a.role !== b.role) return a.role === 'admin' ? -1 : 1;
+      return String(a.name || '').localeCompare(String(b.name || ''));
     });
   }, [employees, empSearch, empRoleFilter, empStatusFilter]);
 
@@ -276,7 +330,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         toast?.success(`Employee registered (${data.email}).`);
       }
       if (data.windowWarning) toast?.warning(data.windowWarning, 6000);
-      setEmpForm({ name: '', email: '', department: '', assignedTopic: '', trainingDate: '' });
+      setEmpForm({ name: '', email: '', department: '', designation: '', assignedTopic: '', trainingDate: '' });
       setShowAddEmp(false);
       await loadAll();
     } catch (err) {
@@ -493,6 +547,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       email: emp.email,
       name: emp.name || '',
       department: emp.department || '',
+      designation: emp.designation || '',
       assignedTopic: emp.assignedTopic || '',
       trainingDate: formattedDate,
     });
@@ -506,6 +561,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       await api.patch(`/admin/employees/${editingEmp._id}`, {
         name: editingEmp.name,
         department: editingEmp.department,
+        designation: editingEmp.designation,
         assignedTopic: editingEmp.assignedTopic,
         trainingDate: editingEmp.trainingDate ? new Date(editingEmp.trainingDate).toISOString() : '',
       });
@@ -1015,11 +1071,27 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   <label htmlFor="emp-dept">Department</label>
                   <input
                     id="emp-dept"
-                    placeholder="e.g. Sales, Operations, Engineering"
+                    placeholder="e.g. Operations, Marketplace, Tech"
                     value={empForm.department}
                     onChange={e => setEmpForm({ ...empForm, department: e.target.value })}
                   />
                 </div>
+                <div className="field">
+                  <label htmlFor="emp-desig">Designation / Role Tier</label>
+                  <input
+                    id="emp-desig"
+                    list="emp-designation-presets"
+                    placeholder="Director, Manager, TL, ATL, Senior, Trainee"
+                    value={empForm.designation}
+                    onChange={e => setEmpForm({ ...empForm, designation: e.target.value })}
+                  />
+                  <datalist id="emp-designation-presets">
+                    {DESIGNATION_PRESETS.map(d => <option key={d} value={d} />)}
+                  </datalist>
+                </div>
+              </div>
+
+              <div className="form-row-2">
                 <div className="field">
                   <label htmlFor="emp-topic">Assigned training topic</label>
                   <input
@@ -1029,9 +1101,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     onChange={e => setEmpForm({ ...empForm, assignedTopic: e.target.value })}
                   />
                 </div>
-              </div>
-
-              <div className="form-row-2">
                 <div className="field">
                   <label htmlFor="emp-date">Training date (optional · 1st–15th guideline)</label>
                   <input
@@ -1041,14 +1110,15 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     onChange={e => setEmpForm({ ...empForm, trainingDate: e.target.value })}
                   />
                 </div>
-                <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 8 }}>
-                  <button type="button" className="btn" onClick={() => setShowAddEmp(false)}>
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-brand">
-                    Register employee
-                  </button>
-                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+                <button type="button" className="btn" onClick={() => setShowAddEmp(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-brand">
+                  Register employee
+                </button>
               </div>
             </form>
           )}
@@ -1106,6 +1176,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               <thead>
                 <tr>
                   <th>Employee</th>
+                  <th>Designation</th>
                   <th>Work Email</th>
                   <th>Account</th>
                   <th>Actions</th>
@@ -1114,7 +1185,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               <tbody>
                 {filteredEmployees.length === 0 ? (
                   <tr>
-                    <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
+                    <td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
                       {employees.length === 0 ? 'No employees registered yet.' : 'No matching employees found.'}
                     </td>
                   </tr>
@@ -1122,39 +1193,46 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   filteredEmployees.map(emp => {
                     const isSelf = String(emp._id) === String(user?.id);
                     const isAdminRole = emp.role === 'admin';
+                    const tierMeta = getClientHierarchyMeta(emp);
                     return (
-                    <tr key={emp._id}>
-                      <td>
+                    <tr key={emp._id} className={isAdminRole ? 'emp-row-is-admin' : ''}>
+                      <td data-label="Employee">
                         <div className="emp-cell-user">
                           <span className={`emp-avatar${isAdminRole ? ' is-admin' : ''}`}>
                             {(emp.name || 'U').trim().split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() || '').join('')}
                           </span>
                           <div style={{ minWidth: 0 }}>
-                            <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                              {emp.name}
-                              {isAdminRole && <span className="badge info">Admin</span>}
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                              <strong className={isAdminRole ? 'emp-name-admin' : 'emp-name-plain'}>{emp.name}</strong>
+                              {isAdminRole && <span className="emp-admin-pill">Admin</span>}
                               {isSelf && <span className="me-tag">You</span>}
-                            </strong>
+                            </div>
                             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                              {emp.department || 'No department'}
+                              {emp.department || 'Eezylife Team'}
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td>
-                        <div style={{ fontSize: 12.5, fontWeight: 500 }}>{emp.email}</div>
+                      <td data-label="Designation">
+                        <span className={`emp-tier-badge tier-${tierMeta.tier}`}>
+                          <span className="emp-tier-dot" />
+                          {tierMeta.label}
+                        </span>
                       </td>
-                      <td>
+                      <td data-label="Work Email">
+                        <div style={{ fontSize: 13, fontWeight: 500 }}>{emp.email}</div>
+                      </td>
+                      <td data-label="Account">
                         <span className={`badge ${emp.active ? 'completed' : 'missed'}`}>
                           {emp.active ? 'Active' : 'Inactive'}
                         </span>
                       </td>
-                      <td>
+                      <td data-label="Actions">
                         <div className="emp-row-actions">
                           {!isSelf && (
                             <button
                               type="button"
-                              className={`btn btn-sm${isAdminRole ? '' : ' btn-brand'}`}
+                              className={`btn btn-sm ${isAdminRole ? 'btn-admin-remove' : 'btn-admin-aurora'}`}
                               onClick={() => toggleRole(emp)}
                               title={isAdminRole ? 'Remove admin role' : 'Promote to admin'}
                             >
@@ -1833,13 +1911,25 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   />
                 </div>
               </div>
-              <div className="field">
-                <label htmlFor="edit-topic">Assigned training topic</label>
-                <input
-                  id="edit-topic"
-                  value={editingEmp.assignedTopic}
-                  onChange={e => setEditingEmp({ ...editingEmp, assignedTopic: e.target.value })}
-                />
+              <div className="form-row-2">
+                <div className="field">
+                  <label htmlFor="edit-desig">Designation (sets hierarchy order)</label>
+                  <input
+                    id="edit-desig"
+                    list="emp-designation-presets"
+                    placeholder="Director, Manager, TL, ATL, Senior, Trainee"
+                    value={editingEmp.designation}
+                    onChange={e => setEditingEmp({ ...editingEmp, designation: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="edit-topic">Assigned training topic</label>
+                  <input
+                    id="edit-topic"
+                    value={editingEmp.assignedTopic}
+                    onChange={e => setEditingEmp({ ...editingEmp, assignedTopic: e.target.value })}
+                  />
+                </div>
               </div>
               <div className="field">
                 <label htmlFor="edit-date">Training date (optional, 1st–15th schedule)</label>
