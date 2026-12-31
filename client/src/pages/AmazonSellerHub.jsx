@@ -902,34 +902,29 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
 
                     <div className="amz-highlight-row">
                       <div className="amz-hl-pill rank">
-                        <span className="amz-hl-lbl">BSR Rank</span>
-                        <div className="amz-hl-val" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
-                          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', width: '100%', gap: 6 }}>
-                            <strong>{p.bsr > 0 ? `#${p.bsr.toLocaleString('en-IN')}` : 'Not listed'}</strong>
-                            {p.boughtText && (
-                              <span className="amz-hl-sub" style={{ color: '#047857', fontSize: 10.5 }}>
-                                {p.boughtText.replace(/bought.*/i, '').trim()}/mo
-                              </span>
-                            )}
-                          </div>
-                          {p.bsr > 0 && (
-                            <span className="amz-hl-sub" style={{ color: '#6b21a8' }}>
-                              {p.bsrSubRank > 0 && p.bsrSubCategory
+                        <span className="amz-hl-lbl">BSR RANK</span>
+                        <div className="amz-hl-val">
+                          <strong>{p.bsr > 0 ? `#${p.bsr.toLocaleString('en-IN')}` : '—'}</strong>
+                          <span className="amz-hl-sub">
+                            {p.bsr > 0
+                              ? (p.bsrSubRank > 0 && p.bsrSubCategory
                                 ? `#${Number(p.bsrSubRank).toLocaleString('en-IN')} ${p.bsrSubCategory}`
-                                : (p.bsrCategory || est.label)}
-                            </span>
-                          )}
+                                : (p.bsrCategory || p.category || est.label))
+                              : 'Not listed'}
+                          </span>
                         </div>
                       </div>
 
                       <div className={`amz-hl-pill review${Number(p.rating) > 0 && Number(p.rating) < 3.5 ? ' is-poor' : ''}`}>
-                        <span className="amz-hl-lbl">Rating &amp; Reviews</span>
+                        <span className="amz-hl-lbl">CURRENT RATING</span>
                         <div className="amz-hl-val">
-                          <strong>
-                            <span style={{ color: Number(p.rating) > 0 && Number(p.rating) < 3.5 ? '#dc2626' : '#d97706', marginRight: 3 }}>★</span>
-                            {Number(p.rating) > 0 ? Number(p.rating).toFixed(1) : '0.0'}
-                          </strong>
-                          <span className="amz-hl-sub">{Number(p.reviewCount || 0).toLocaleString('en-IN')} reviews</span>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            <strong>{Number(p.rating) > 0 ? Number(p.rating).toFixed(1) : '0.0'}</strong>
+                            <span style={{ color: Number(p.rating) > 0 && Number(p.rating) < 3.5 ? '#dc2626' : '#f59e0b', fontSize: 13, letterSpacing: '1px' }}>
+                              {'★'.repeat(Math.round(Number(p.rating) || 0))}{'☆'.repeat(Math.max(0, 5 - Math.round(Number(p.rating) || 0)))}
+                            </span>
+                          </div>
+                          <span className="amz-hl-sub">({Number(p.reviewCount || 0).toLocaleString('en-IN')} ratings)</span>
                         </div>
                       </div>
                     </div>
