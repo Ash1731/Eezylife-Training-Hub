@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.31';
+    '2.0.32';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -342,18 +342,28 @@
     if (!mrp) {
       const mrpSelectors = [
         '#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen',
+        '#corePriceDisplay_desktop_feature_div .basisPrice',
         '#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen',
+        '#corePriceDisplay_desktop_feature_div span[data-a-strike="true"] .a-offscreen',
+        '#corePriceDisplay_desktop_feature_div span[data-a-strike="true"]',
         '#corePrice_feature_div .basisPrice .a-offscreen',
+        '#corePrice_feature_div .basisPrice',
         '#corePrice_feature_div span[data-a-strike="true"] .a-offscreen',
+        '#corePrice_feature_div span[data-a-strike="true"]',
         '#corePrice_desktop span.priceBlockStrikePriceString',
         '#corePrice_desktop .a-text-strike',
         '#apex_offerDisplay_desktop .basisPrice .a-offscreen',
+        '#apex_offerDisplay_desktop .basisPrice',
         '#apex_offerDisplay_desktop span[data-a-strike="true"] .a-offscreen',
+        '#apex_offerDisplay_desktop span[data-a-strike="true"]',
         '#apex_desktop .basisPrice .a-offscreen',
+        '#apex_desktop .basisPrice',
         '#apex_desktop span[data-a-strike="true"] .a-offscreen',
+        '#apex_desktop span[data-a-strike="true"]',
         '#unifiedPrice_feature_div .a-text-strike',
         '#price table.a-lineitem .a-text-strike',
         '#centerCol .basisPrice .a-offscreen',
+        '#centerCol .basisPrice',
         '#centerCol .a-text-strike',
         'span.priceBlockStrikePriceString',
       ];
@@ -1202,7 +1212,13 @@
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Save failed');
-      statusCb(`✓ Saved ${product.asin} to Eezylife Seller Hub!`, false);
+      const savedSp = Number(data?.sellingPrice ?? product.sellingPrice ?? 0);
+      const savedMrp = Number(data?.mrp ?? product.mrp ?? 0);
+      const savedEtaCnt = Array.isArray(data?.deliveryTimelines) ? data.deliveryTimelines.length : deliveryTimelines.length;
+      statusCb(
+        `✓ Saved ${product.asin} · SP ${savedSp ? `₹${savedSp.toLocaleString('en-IN')}` : '—'} · MRP ${savedMrp ? `₹${savedMrp.toLocaleString('en-IN')}` : 'Not on listing'} · ETA ${savedEtaCnt}/5`,
+        false
+      );
     } catch (err) {
       statusCb(err.message || 'Could not save ASIN.', true);
     }
@@ -2916,8 +2932,8 @@
       startVariationWatcher();
       sendExtensionPing(currentProduct.asin, true);
 
-      // Re-scrape once after 1.6s in case Amazon Business lazy-loaded BSR / Sold By / Price / A+ / Brand Story
-      if (!currentProduct.bsr || !currentProduct.sellingPrice || currentProduct.soldBy === 'Not shown' || !currentProduct.hasAPlus || !currentProduct.hasBrandStory) {
+      // Re-scrape once after 1.6s in case Amazon Business lazy-loaded BSR / Sold By / Price / MRP / A+ / Brand Story
+      if (!currentProduct.bsr || !currentProduct.sellingPrice || !currentProduct.mrp || currentProduct.soldBy === 'Not shown' || !currentProduct.hasAPlus || !currentProduct.hasBrandStory) {
         setTimeout(() => {
           if (!suiteMounted) return;
           refreshProductData();

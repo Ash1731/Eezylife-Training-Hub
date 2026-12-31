@@ -80,6 +80,22 @@ router.post('/ext-ping', async (req, res) => {
   }
 });
 
+// Current logged-in user's extension/userscript status & version
+router.get('/my-ext', async (req, res) => {
+  try {
+    const u = await User.findById(req.user.id).select('extensionStatus').lean();
+    const ext = u?.extensionStatus || {};
+    res.json({
+      connected: !!(ext.connected || ext.lastSeenAt),
+      version: ext.version || '',
+      source: ext.source || '',
+      lastSeenAt: ext.lastSeenAt || null,
+    });
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Could not load extension status' });
+  }
+});
+
 // Admin-only: see which employees are signed in & actively using the Amazon extension
 router.get('/ext-status', async (req, res) => {
   if (req.user.role !== 'admin') {

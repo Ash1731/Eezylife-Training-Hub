@@ -218,6 +218,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
   const [extStatusLoading, setExtStatusLoading] = useState(false);
   const [extFilter, setExtFilter] = useState('all'); // all | connected | today | pending
   const [extSearch, setExtSearch] = useState('');
+  const [myExt, setMyExt] = useState(null);
 
   async function loadExtStatus(silent = false) {
     if (!isAdmin) return;
@@ -240,7 +241,11 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
   async function loadProducts() {
     setLoading(true);
     try {
-      const { data } = await api.get('/amazon');
+      const [{ data }, myExtRes] = await Promise.all([
+        api.get('/amazon'),
+        api.get('/amazon/my-ext').catch(() => ({ data: null })),
+      ]);
+      if (myExtRes?.data) setMyExt(myExtRes.data);
       const list = Array.isArray(data) ? data : [];
       setProducts(list);
       if (list.length > 0 && !calcTargetId) {
@@ -620,6 +625,38 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
           <div className="stat-value" style={{ color: '#059669' }}>{stats.optimized}</div>
         </div>
       </div>
+
+      {/* Outdated extension / userscript alert if connected user is below 2.0.32 */}
+      {myExt?.version && myExt.version !== '2.0.32' && (
+        <div
+          className="panel"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+            padding: '10px 14px',
+            background: '#fffbeb',
+            borderColor: '#f59e0b',
+          }}
+        >
+          <div style={{ fontSize: 13, color: '#92400e' }}>
+            <strong>Extension Update Needed:</strong> Your browser synced from{' '}
+            <code>v{myExt.version}</code> ({myExt.source === 'extension' ? 'Chrome Extension' : 'Tampermonkey Userscript'}) —{' '}
+            <strong>MRP &amp; 5-entry Delivery ETA sync</strong> require <strong>v2.0.32</strong>.
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <a href="/eezylife-amazon.user.js" className="btn btn-sm btn-primary">
+              <IconDownload size={14} />
+              Update Userscript (v2.0.32)
+            </a>
+            <button type="button" className="btn btn-sm" onClick={() => setTab('extension')}>
+              Extension Guide
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Workspace Tabs */}
       <div className="tab-bar" style={{ marginBottom: 2 }}>
