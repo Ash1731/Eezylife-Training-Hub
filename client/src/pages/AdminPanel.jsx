@@ -1197,7 +1197,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                           {!isSelf && (
                             <button
                               type="button"
-                              className={`btn btn-xs${isAdminRole ? '' : ' btn-brand'}`}
+                              className={`btn btn-sm${isAdminRole ? '' : ' btn-brand'}`}
                               onClick={() => toggleRole(emp)}
                               title={isAdminRole ? 'Remove admin role' : 'Promote to admin'}
                             >
@@ -1206,25 +1206,26 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                           )}
                           <button
                             type="button"
-                            className="btn btn-xs"
+                            className="btn btn-sm"
                             onClick={() => openEditEmployee(emp)}
                             title="Edit employee"
                             aria-label={`Edit ${emp.name}`}
                           >
                             <IconEdit size={13} />
+                            Edit
                           </button>
-                          <button type="button" className="btn btn-xs" onClick={() => resetEmployeePassword(emp)}>
+                          <button type="button" className="btn btn-sm" onClick={() => resetEmployeePassword(emp)}>
                             Reset pass
                           </button>
                           {!isSelf && (
-                            <button type="button" className="btn btn-xs" onClick={() => toggleActive(emp)}>
+                            <button type="button" className="btn btn-sm" onClick={() => toggleActive(emp)}>
                               {emp.active ? 'Deactivate' : 'Activate'}
                             </button>
                           )}
                           {!isSelf && (
                             <button
                               type="button"
-                              className="btn btn-danger btn-xs"
+                              className="btn btn-danger btn-sm"
                               onClick={() => deleteEmployee(emp)}
                               title="Delete employee"
                               aria-label={`Delete ${emp.name}`}

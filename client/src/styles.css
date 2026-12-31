@@ -10042,20 +10042,208 @@ html, body {
   background: transparent;
 }
 
-/* Single-Row Compact Employee Action Buttons */
+/* ============================================================================
+   GLOBAL TABLE SYSTEM REDESIGN — SPACIOUS, READABLE & RESPONSIVE ALL SCREENS
+   ============================================================================ */
+.table-wrap {
+  width: 100%;
+  border: 1.5px solid #e7d5e8;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 12px 30px -16px rgba(46, 26, 46, 0.22);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #d2a7c8 #faf4fa;
+}
+
+.table-wrap::-webkit-scrollbar {
+  height: 8px;
+}
+
+.table-wrap::-webkit-scrollbar-track {
+  background: #faf4fa;
+  border-radius: 0 0 14px 14px;
+}
+
+.table-wrap::-webkit-scrollbar-thumb {
+  background: #d2a7c8;
+  border-radius: 999px;
+}
+
+.table-wrap table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: #2e1a2e;
+}
+
+.table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 15px 18px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+  color: #2e1a2e;
+  background: linear-gradient(180deg, #faf3fa 0%, #f2e4f3 100%);
+  border-bottom: 2px solid #d2a7c8;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.table-wrap thead th:first-child {
+  border-top-left-radius: 14px;
+}
+
+.table-wrap thead th:last-child {
+  border-top-right-radius: 14px;
+}
+
+.table-wrap tbody td {
+  padding: 16px 18px;
+  border-bottom: 1px solid #f0e4f2;
+  vertical-align: middle;
+  color: #2e1a2e;
+  transition: background 0.16s ease;
+}
+
+.table-wrap tbody tr:nth-child(even) td {
+  background: #fcf9fd;
+}
+
+.table-wrap tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-wrap tbody tr:hover td {
+  background: #f5eaf6;
+}
+
+/* Comfortable breathing room for Employee, Compliance, Meetings & Audit cells */
+.emp-cell-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 215px;
+}
+
+.emp-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #2e1a2e 0%, #7d4a78 100%);
+  color: #f2e4f3;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px -4px rgba(86, 48, 84, 0.45);
+}
+
+.emp-avatar.is-admin {
+  background: linear-gradient(135deg, #563054 0%, #a56b9f 100%);
+  border: 1.5px solid #f2e4f3;
+}
+
+.table-progress {
+  min-width: 136px;
+  display: grid;
+  gap: 6px;
+}
+
+.table-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #563054;
+}
+
+.table-progress-track {
+  height: 7px;
+  background: #f2e4f3;
+}
+
+.table-progress-fill {
+  background: linear-gradient(90deg, #563054 0%, #a56b9f 60%, #10b981 100%);
+}
+
+.table-pts {
+  padding: 5px 12px;
+  background: #f2e4f3;
+  border: 1px solid #d2a7c8;
+  color: #563054;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
 .emp-row-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   flex-wrap: nowrap;
   white-space: nowrap;
 }
 
-.btn-xs {
-  padding: 4px 9px;
-  font-size: 11.5px;
-  border-radius: 7px;
-  min-height: 28px;
+/* Multi-Screen Responsive Table Adaptation */
+@media (max-width: 1024px) {
+  .table-wrap thead th {
+    padding: 13px 14px;
+  }
+  .table-wrap tbody td {
+    padding: 14px 14px;
+  }
+}
+
+@media (max-width: 820px) {
+  .table-wrap tbody td:first-child,
+  .table-wrap thead th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    box-shadow: 4px 0 10px -6px rgba(46, 26, 46, 0.14);
+  }
+  .table-wrap thead th:first-child {
+    z-index: 6;
+  }
+  .table-wrap tbody tr td:first-child {
+    background: #ffffff;
+  }
+  .table-wrap tbody tr:nth-child(even) td:first-child {
+    background: #fcf9fd;
+  }
+  .table-wrap tbody tr:hover td:first-child {
+    background: #f5eaf6;
+  }
+}
+
+@media (max-width: 640px) {
+  .table-wrap {
+    border-radius: 12px;
+  }
+  .table-wrap table {
+    font-size: 13px;
+  }
+  .table-wrap thead th {
+    padding: 12px;
+    font-size: 10.5px;
+  }
+  .table-wrap tbody td {
+    padding: 12px;
+  }
+  .emp-cell-user {
+    min-width: 175px;
+  }
+  .emp-row-actions .btn {
+    min-height: 36px;
+  }
 }
 
 /* ---- Global Multi-Device Responsive Breakpoints (320px Mobile -> 2560px+ Ultrawide) ---- */
