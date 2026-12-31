@@ -238,8 +238,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
     }
   }
 
-  async function loadProducts() {
-    setLoading(true);
+  async function loadProducts(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const [{ data }, myExtRes] = await Promise.all([
         api.get('/amazon'),
@@ -374,14 +374,16 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
 
   async function handleBulkDelete() {
     if (selectedIds.length === 0) return;
+    const idsToDelete = [...selectedIds];
+    const idSet = new Set(idsToDelete);
     setBulkDeleting(true);
     try {
-      const res = await api.post('/amazon/bulk-delete', { ids: selectedIds });
-      const count = res.data?.deletedCount || selectedIds.length;
-      toast?.success(`Deleted ${count} ASIN${count === 1 ? '' : 's'}.`);
-      setSelectedIds([]);
+      const res = await api.post('/amazon/bulk-delete', { ids: idsToDelete });
+      const count = res.data?.deletedCount || idsToDelete.length;
+      setProducts(prev => prev.filter(p => !idSet.has(p._id)));
+      setSelectedIds(prev => prev.filter(id => !idSet.has(id)));
       setBulkConfirmOpen(false);
-      await loadProducts();
+      toast?.success(`Deleted ${count} ASIN${count === 1 ? '' : 's'}.`);
     } catch (err) {
       toast?.error(err.response?.data?.message || 'Could not delete selected ASINs.');
     } finally {
@@ -420,14 +422,18 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         bullets: (form.bullets || []).map(b => b.trim()).filter(Boolean),
       };
       if (editing) {
-        await api.patch(`/amazon/${editing._id}`, payload);
+        const { data } = await api.patch(`/amazon/${editing._id}`, payload);
+        setProducts(prev => prev.map(p => (p._id === data._id ? data : p)));
         toast?.success(`Updated ${payload.asin} (${payload.brandName}).`);
       } else {
-        await api.post('/amazon', payload);
+        const { data } = await api.post('/amazon', payload);
+        setProducts(prev => {
+          const exists = prev.some(p => p._id === data._id);
+          return exists ? prev.map(p => (p._id === data._id ? data : p)) : [data, ...prev];
+        });
         toast?.success(`Added ${payload.asin} (${payload.brandName}).`);
       }
       setModalOpen(false);
-      await loadProducts();
     } catch (err) {
       toast?.error(err.response?.data?.message || 'Could not save ASIN.');
     } finally {
@@ -437,12 +443,14 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
 
   async function handleConfirmDelete() {
     if (!confirmDel) return;
+    const target = confirmDel;
     setDelBusy(true);
     try {
-      await api.delete(`/amazon/${confirmDel._id}`);
-      toast?.success(`Removed ${confirmDel.asin}.`);
+      await api.delete(`/amazon/${target._id}`);
+      setProducts(prev => prev.filter(p => p._id !== target._id));
+      setSelectedIds(prev => prev.filter(id => id !== target._id));
       setConfirmDel(null);
-      await loadProducts();
+      toast?.success(`Removed ${target.asin}.`);
     } catch (err) {
       toast?.error(err.response?.data?.message || 'Could not delete ASIN.');
     } finally {
@@ -454,7 +462,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
     if (!calcTargetId) return;
     setCalcSaving(true);
     try {
-      await api.patch(`/amazon/${calcTargetId}`, {
+      const { data } = await api.patch(`/amazon/${calcTargetId}`, {
         category: calcData.category,
         fulfillment: calcData.fulfillment,
         sellingPrice: Number(calcData.sellingPrice) || 0,
@@ -464,8 +472,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         gstPct: Number(calcData.gstPct) || 0,
         miscFee: Number(calcData.miscFee) || 0,
       });
+      setProducts(prev => prev.map(p => (p._id === data._id ? data : p)));
       toast?.success('Saved updated pricing & fees to ASIN.');
-      await loadProducts();
     } catch (err) {
       toast?.error(err.response?.data?.message || 'Could not save pricing.');
     } finally {
@@ -477,7 +485,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
     if (!lqsTargetId) return;
     setLqsSaving(true);
     try {
-      await api.patch(`/amazon/${lqsTargetId}`, {
+      const { data } = await api.patch(`/amazon/${lqsTargetId}`, {
         title: lqsData.title,
         imageCount: Number(lqsData.imageCount) || 0,
         hasAPlus: !!lqsData.hasAPlus,
@@ -487,8 +495,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         description: lqsData.description,
         keywords: lqsData.keywords || [],
       });
+      setProducts(prev => prev.map(p => (p._id === data._id ? data : p)));
       toast?.success('Saved SEO audit & keywords to ASIN.');
-      await loadProducts();
     } catch (err) {
       toast?.error(err.response?.data?.message || 'Could not save listing audit.');
     } finally {

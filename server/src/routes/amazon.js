@@ -168,18 +168,19 @@ router.post('/bulk-delete', async (req, res) => {
     const result = await AmazonProduct.deleteMany({ _id: { $in: allowedIds } });
     const skippedCount = docs.length - allowed.length;
 
-    const actor = await User.findById(req.user.id).select('name email role').lean();
-    await logAudit({
-      req,
-      user: actor,
-      action: 'AMAZON_ASIN_BULK_DELETED',
-      category: 'amazon',
-      targetType: 'AmazonProduct',
-      targetLabel: `${allowed.length} ASINs`,
-      details: `Bulk deleted ${allowed.length} ASINs: ${allowed.slice(0, 10).map(d => d.asin).join(', ')}${allowed.length > 10 ? '…' : ''}`,
-    });
-
     res.json({ ok: true, deletedCount: result.deletedCount || allowed.length, skippedCount });
+
+    User.findById(req.user.id).select('name email role').lean().then(actor =>
+      logAudit({
+        req,
+        user: actor,
+        action: 'AMAZON_ASIN_BULK_DELETED',
+        category: 'amazon',
+        targetType: 'AmazonProduct',
+        targetLabel: `${allowed.length} ASINs`,
+        details: `Bulk deleted ${allowed.length} ASINs: ${allowed.slice(0, 10).map(d => d.asin).join(', ')}${allowed.length > 10 ? '…' : ''}`,
+      })
+    ).catch(() => {});
   } catch (err) {
     res.status(400).json({ message: err.message || 'Could not delete selected ASINs' });
   }
@@ -326,18 +327,19 @@ router.post('/', async (req, res) => {
       .populate('owner', 'name department designation role')
       .lean();
 
-    const actor = await User.findById(req.user.id).select('name email role').lean();
-    await logAudit({
-      req,
-      user: actor,
-      action: isUpdate ? 'AMAZON_ASIN_UPDATED' : 'AMAZON_ASIN_ADDED',
-      category: 'amazon',
-      targetType: 'AmazonProduct',
-      targetLabel: `${brandName} (${asin})`,
-      details: isUpdate ? `Re-synced Amazon.in ASIN ${asin} for ${brandName}` : `Added Amazon.in ASIN ${asin} for ${brandName}`,
-    });
-
     res.status(isUpdate ? 200 : 201).json(populated);
+
+    User.findById(req.user.id).select('name email role').lean().then(actor =>
+      logAudit({
+        req,
+        user: actor,
+        action: isUpdate ? 'AMAZON_ASIN_UPDATED' : 'AMAZON_ASIN_ADDED',
+        category: 'amazon',
+        targetType: 'AmazonProduct',
+        targetLabel: `${brandName} (${asin})`,
+        details: isUpdate ? `Re-synced Amazon.in ASIN ${asin} for ${brandName}` : `Added Amazon.in ASIN ${asin} for ${brandName}`,
+      })
+    ).catch(() => {});
   } catch (err) {
     res.status(400).json({ message: err.message || 'Could not add ASIN' });
   }
@@ -414,18 +416,19 @@ router.patch('/:id', async (req, res) => {
       .populate('owner', 'name department designation role')
       .lean();
 
-    const actor = await User.findById(req.user.id).select('name email role').lean();
-    await logAudit({
-      req,
-      user: actor,
-      action: 'AMAZON_ASIN_UPDATED',
-      category: 'amazon',
-      targetType: 'AmazonProduct',
-      targetLabel: `${item.brandName} (${item.asin})`,
-      details: `Updated Amazon.in ASIN ${item.asin}`,
-    });
-
     res.json(populated);
+
+    User.findById(req.user.id).select('name email role').lean().then(actor =>
+      logAudit({
+        req,
+        user: actor,
+        action: 'AMAZON_ASIN_UPDATED',
+        category: 'amazon',
+        targetType: 'AmazonProduct',
+        targetLabel: `${item.brandName} (${item.asin})`,
+        details: `Updated Amazon.in ASIN ${item.asin}`,
+      })
+    ).catch(() => {});
   } catch (err) {
     res.status(400).json({ message: err.message || 'Could not update ASIN' });
   }
@@ -444,18 +447,19 @@ router.delete('/:id', async (req, res) => {
   const label = `${item.brandName} (${item.asin})`;
   await item.deleteOne();
 
-  const actor = await User.findById(req.user.id).select('name email role').lean();
-  await logAudit({
-    req,
-    user: actor,
-    action: 'AMAZON_ASIN_DELETED',
-    category: 'amazon',
-    targetType: 'AmazonProduct',
-    targetLabel: label,
-    details: `Deleted Amazon.in ASIN ${item.asin}`,
-  });
-
   res.json({ ok: true });
+
+  User.findById(req.user.id).select('name email role').lean().then(actor =>
+    logAudit({
+      req,
+      user: actor,
+      action: 'AMAZON_ASIN_DELETED',
+      category: 'amazon',
+      targetType: 'AmazonProduct',
+      targetLabel: label,
+      details: `Deleted Amazon.in ASIN ${item.asin}`,
+    })
+  ).catch(() => {});
 });
 
 export default router;
