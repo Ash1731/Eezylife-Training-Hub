@@ -13,6 +13,8 @@ import {
   IconEye,
   IconX,
   IconEdit,
+  IconSearch,
+  IconTrendingUp,
 } from '../components/Icons.jsx';
 import { exportAccountAuditWorkbook } from '../utils/excelExport.js';
 
@@ -25,20 +27,31 @@ const CHANNELS = [
 const YES_NO_PARTLY = ['Yes', 'No', 'Partly'];
 const RATINGS = ['Good', 'Needs work', 'Critical'];
 
+const PILLARS = [
+  { key: 'Compliance', label: 'Compliance & Payments', color: '#6d28d9' },
+  { key: 'Catalog', label: 'Catalog & Brand Assets', color: '#1f6fa8' },
+  { key: 'CX', label: 'Fulfilment & CX', color: '#047857' },
+  { key: 'Growth', label: 'Growth & Advertising', color: '#b45309' },
+];
+
 const AUDIT_SECTIONS = [
   {
+    pillar: 'Compliance',
     title: 'Account health',
     fields: [['Account health rating'], ['Policy violations'], ['Late shipment rate / ODR']],
   },
   {
+    pillar: 'Compliance',
     title: 'Performance notifications',
     fields: [['Open notifications'], ['Action pending', YES_NO_PARTLY]],
   },
   {
+    pillar: 'Compliance',
     title: 'Payment structure',
     fields: [['Settlement cycle'], ['Referral, closing and shipping fees'], ['Pending or held payments']],
   },
   {
+    pillar: 'Catalog',
     title: 'Listing optimization',
     fields: [
       ['Titles optimized', YES_NO_PARTLY],
@@ -48,50 +61,62 @@ const AUDIT_SECTIONS = [
     ],
   },
   {
+    pillar: 'Catalog',
     title: 'Variations',
     fields: [['Variations created correctly', YES_NO_PARTLY], ['Broken or orphan ASINs']],
   },
   {
+    pillar: 'Growth',
     title: 'Competitor analysis',
     fields: [['Top competitors'], ['Price comparison'], ['Gaps found']],
   },
   {
+    pillar: 'Catalog',
     title: 'Brand store',
     fields: [['Brand registry', YES_NO_PARTLY], ['Store live', YES_NO_PARTLY]],
   },
   {
+    pillar: 'Catalog',
     title: 'A+ content and videos',
     fields: [['Proper A+ content', YES_NO_PARTLY], ['Product videos', YES_NO_PARTLY]],
   },
   {
+    pillar: 'CX',
     title: 'Ratings and reviews',
     fields: [['Average rating'], ['Total reviews'], ['Main complaints']],
   },
   {
+    pillar: 'Compliance',
     title: 'Account level',
     fields: [['Current level', ['Basic', 'Standard', 'Advanced', 'Premium']]],
   },
   {
+    pillar: 'CX',
     title: 'Fulfilment',
     fields: [['Products sold through', ['Easy Ship', 'FBA', 'Both', 'Self Ship']], ['FBA share of sales (%)']],
   },
   {
+    pillar: 'CX',
     title: 'Return reasons',
     fields: [['Return rate (%)'], ['Top return reasons']],
   },
   {
+    pillar: 'Catalog',
     title: 'Category check',
     fields: [['Products in correct category', YES_NO_PARTLY], ['Wrongly listed ASINs']],
   },
   {
+    pillar: 'CX',
     title: 'Customer voice',
     fields: [['Poor / very poor listings'], ['Common feedback']],
   },
   {
+    pillar: 'Growth',
     title: 'Ads optimization',
     fields: [['Ad spend'], ['ACoS (%)'], ['ROAS'], ['Wasted keywords']],
   },
   {
+    pillar: 'Growth',
     title: 'Brand metrics',
     fields: [['Awareness'], ['Consideration'], ['Purchased']],
     shots: ['Awareness', 'Consideration', 'Purchased'],
@@ -149,6 +174,20 @@ function analyzeSection(sec, entry = {}) {
 
 const sectionDomId = title => `aa-${title.replace(/\W+/g, '-').toLowerCase()}`;
 
+function computeQuickLqs(p) {
+  let pts = 0;
+  if ((p.title || '').length >= 80) pts += 20;
+  else if ((p.title || '').length >= 40) pts += 10;
+  if ((p.bullets || []).length >= 5) pts += 20;
+  else if ((p.bullets || []).length >= 3) pts += 10;
+  if ((p.imageCount || 0) >= 7) pts += 20;
+  else if ((p.imageCount || 0) >= 5) pts += 12;
+  if (p.hasAPlus) pts += 15;
+  if (p.hasVideo) pts += 15;
+  if ((p.keywords || []).length >= 5) pts += 10;
+  return pts;
+}
+
 function compressImageFile(file) {
   return new Promise(resolve => {
     const reader = new FileReader();
@@ -176,6 +215,7 @@ const DRAFT_KEY = 'eezylife_account_audit_draft_v1';
 export default function AccountAudit({ user, employees = [], isAdmin = false, isVisible = true }) {
   const toast = useToast();
   const [savedList, setSavedList] = useState(() => getCached('account-audits') || []);
+  const [amazonProducts, setAmazonProducts] = useState(() => getCached('amazon-products') || []);
   const [loadingList, setLoadingList] = useState(() => !getCached('account-audits'));
   const [saving, setSaving] = useState(false);
   const [loadingAuditId, setLoadingAuditId] = useState('');
@@ -216,20 +256,21 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
   });
 
   const [step, setStep] = useState(() => (accountName.trim() ? 'audit' : 'setup'));
-  const [sectionFilter, setSectionFilter] = useState('all'); // 'all' | 'issues' | 'unrated'
+  const [workspaceTab, setWorkspaceTab] = useState('checklist'); // 'checklist' | 'action-plan' | 'history'
+  const [sectionFilter, setSectionFilter] = useState('all'); // 'all' | 'issues' | 'unrated' | 'good'
+  const [pillarFilter, setPillarFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [collapsedSections, setCollapsedSections] = useState({});
   const [showSavedDrawer, setShowSavedDrawer] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
+  const [lightboxShot, setLightboxShot] = useState(null); // { src, label }
 
-  // Sync draft to localStorage while working on unsaved/new audit
   useEffect(() => {
     if (activeId) return;
     try {
-      localStorage.setItem(
-        DRAFT_KEY,
-        JSON.stringify({ accountName, auditorName, channels, sectionData }),
-      );
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ accountName, auditorName, channels, sectionData }));
     } catch {
-      // ignore quota errors from large pasted screenshots in localStorage
+      // ignore quota errors
     }
   }, [activeId, accountName, auditorName, channels, sectionData]);
 
@@ -241,24 +282,196 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       setSavedList(arr);
       setCached('account-audits', arr);
     } catch {
-      // keep cached view
+      // keep cached
     } finally {
       setLoadingList(false);
+    }
+  }
+
+  async function fetchAmazonCatalog() {
+    try {
+      const { data } = await api.get('/amazon');
+      if (Array.isArray(data)) {
+        setAmazonProducts(data);
+        setCached('amazon-products', data);
+      }
+    } catch {
+      // optional enrichment
     }
   }
 
   useEffect(() => {
     if (!isVisible) return;
     fetchSavedList(Boolean(getCached('account-audits')));
+    fetchAmazonCatalog();
   }, [isVisible]);
 
-  // Suggest quick brand pills from user/employees department or existing saved brands
+  // Quick brand suggestions combined from Seller Hub ASINs, Saved Audits, & Employees
   const quickBrandSuggestions = useMemo(() => {
-    const set = new Set();
-    savedList.forEach(a => a.accountName && set.add(a.accountName));
-    employees.forEach(e => e.assignedTopic && set.add(e.assignedTopic));
-    return [...set].slice(0, 8);
-  }, [savedList, employees]);
+    const map = new Map();
+    amazonProducts.forEach(p => {
+      const b = String(p.brandName || '').trim();
+      if (b) map.set(b.toLowerCase(), b);
+    });
+    savedList.forEach(a => {
+      const b = String(a.accountName || '').trim();
+      if (b && !map.has(b.toLowerCase())) map.set(b.toLowerCase(), b);
+    });
+    employees.forEach(e => {
+      const b = String(e.assignedTopic || '').trim();
+      if (b && !map.has(b.toLowerCase())) map.set(b.toLowerCase(), b);
+    });
+    return [...map.values()].slice(0, 10);
+  }, [amazonProducts, savedList, employees]);
+
+  // Real-time Amazon Seller Hub snapshot for the current account/brand
+  const brandSnapshot = useMemo(() => {
+    const query = accountName.trim().toLowerCase();
+    if (!query || !amazonProducts.length) return null;
+    const matches = amazonProducts.filter(p => {
+      const b = String(p.brandName || '').toLowerCase();
+      return b === query || (query.length >= 3 && (b.includes(query) || query.includes(b)));
+    });
+    if (!matches.length) return null;
+
+    const totalAsins = matches.length;
+    const avgRating = Number((matches.reduce((s, p) => s + (Number(p.rating) || 0), 0) / totalAsins).toFixed(1));
+    const totalReviews = matches.reduce((s, p) => s + (Number(p.reviewCount) || 0), 0);
+    const lqsScores = matches.map(computeQuickLqs);
+    const avgLqs = Math.round(lqsScores.reduce((s, v) => s + v, 0) / totalAsins);
+    const lowLqsCount = lqsScores.filter(v => v < 65).length;
+
+    const aPlusCount = matches.filter(p => p.hasAPlus).length;
+    const videoCount = matches.filter(p => p.hasVideo).length;
+    const storeCount = matches.filter(p => p.hasBrandStore).length;
+    const fullImgCount = matches.filter(p => (p.imageCount || 0) >= 7).length;
+    const fullBulletsCount = matches.filter(p => (p.bullets || []).length >= 5).length;
+    const keywordsCount = matches.filter(p => (p.keywords || []).length > 0).length;
+    const titleOkCount = matches.filter(p => (p.title || '').length >= 80).length;
+    const fbaCount = matches.filter(p => p.fulfillment === 'FBA').length;
+    const easyShipCount = matches.filter(p => p.fulfillment === 'Easy Ship').length;
+    const selfShipCount = matches.filter(p => p.fulfillment === 'Self Ship').length;
+    const stockIssueAsins = matches.filter(p => p.stockStatus && p.stockStatus !== 'in_stock').map(p => p.asin);
+    const lowRatedAsins = matches.filter(p => Number(p.rating) > 0 && Number(p.rating) < 3.8).map(p => `${p.asin} (${p.rating}★)`);
+    const multiVarCount = matches.filter(p => (p.variations || 1) > 1).length;
+
+    let fulfillmentMode = 'Easy Ship';
+    if (fbaCount === totalAsins) fulfillmentMode = 'FBA';
+    else if (selfShipCount === totalAsins) fulfillmentMode = 'Self Ship';
+    else if (fbaCount > 0 && (easyShipCount > 0 || selfShipCount > 0)) fulfillmentMode = 'Both';
+
+    return {
+      totalAsins,
+      asins: matches.map(m => m.asin),
+      avgRating,
+      totalReviews,
+      avgLqs,
+      lowLqsCount,
+      aPlusPct: Math.round((aPlusCount / totalAsins) * 100),
+      videoPct: Math.round((videoCount / totalAsins) * 100),
+      storePct: Math.round((storeCount / totalAsins) * 100),
+      fbaSharePct: Math.round((fbaCount / totalAsins) * 100),
+      fulfillmentMode,
+      inStockCount: totalAsins - stockIssueAsins.length,
+      stockIssueCount: stockIssueAsins.length,
+      stockIssueAsins,
+      lowRatedAsins,
+      titleRatio: titleOkCount / totalAsins,
+      bulletsRatio: fullBulletsCount / totalAsins,
+      imgRatio: fullImgCount / totalAsins,
+      kwRatio: keywordsCount / totalAsins,
+      aPlusRatio: aPlusCount / totalAsins,
+      videoRatio: videoCount / totalAsins,
+      storeRatio: storeCount / totalAsins,
+      varRatio: multiVarCount / totalAsins,
+    };
+  }, [accountName, amazonProducts]);
+
+  function ratioToYnp(r) {
+    if (r >= 0.8) return 'Yes';
+    if (r > 0) return 'Partly';
+    return 'No';
+  }
+
+  function syncFromSellerHub() {
+    if (!brandSnapshot) return;
+    const s = brandSnapshot;
+    const syncUpdates = {
+      'Listing optimization': {
+        values: {
+          'Titles optimized': ratioToYnp(s.titleRatio),
+          'Bullets and description': ratioToYnp(s.bulletsRatio),
+          'Images as per guidelines': ratioToYnp(s.imgRatio),
+          'Search keywords added': ratioToYnp(s.kwRatio),
+        },
+        status: s.avgLqs >= 75 ? 'Good' : s.avgLqs >= 50 ? 'Needs work' : 'Critical',
+        remarks: `Synced from ${s.totalAsins} Amazon Seller Hub ASINs (Avg LQS ${s.avgLqs}/100, ${s.lowLqsCount} ASINs under 65 LQS).`,
+      },
+      'Variations': {
+        values: {
+          'Variations created correctly': s.varRatio > 0 ? 'Yes' : 'Partly',
+        },
+      },
+      'Brand store': {
+        values: {
+          'Store live': ratioToYnp(s.storeRatio),
+          'Brand registry': s.storePct > 0 || s.aPlusPct > 0 ? 'Yes' : 'Partly',
+        },
+        status: s.storePct >= 80 ? 'Good' : 'Needs work',
+      },
+      'A+ content and videos': {
+        values: {
+          'Proper A+ content': ratioToYnp(s.aPlusRatio),
+          'Product videos': ratioToYnp(s.videoRatio),
+        },
+        status: s.aPlusPct >= 80 && s.videoPct >= 60 ? 'Good' : s.aPlusPct === 0 && s.videoPct === 0 ? 'Critical' : 'Needs work',
+        remarks: `Live Seller Hub coverage: A+ ${s.aPlusPct}%, Product Videos ${s.videoPct}% across ${s.totalAsins} ASINs.`,
+      },
+      'Ratings and reviews': {
+        values: {
+          'Average rating': String(s.avgRating),
+          'Total reviews': s.totalReviews.toLocaleString('en-IN'),
+          ...(s.lowRatedAsins.length ? { 'Main complaints': `Low rated ASINs: ${s.lowRatedAsins.join(', ')}` } : {}),
+        },
+        status: s.avgRating >= 4.0 ? 'Good' : s.avgRating >= 3.5 ? 'Needs work' : 'Critical',
+      },
+      'Fulfilment': {
+        values: {
+          'Products sold through': s.fulfillmentMode,
+          'FBA share of sales (%)': `${s.fbaSharePct}%`,
+        },
+        status: s.fbaSharePct >= 50 ? 'Good' : 'Needs work',
+      },
+      ...(s.stockIssueCount > 0 || s.lowRatedAsins.length > 0
+        ? {
+            'Customer voice': {
+              values: {
+                'Poor / very poor listings': s.lowRatedAsins.join(', ') || 'None detected <3.8★',
+                'Common feedback': s.stockIssueCount
+                  ? `${s.stockIssueCount} ASIN(s) Out of Stock / No Buy Box: ${s.stockIssueAsins.join(', ')}`
+                  : 'Monitor top complaints on low-rated SKUs.',
+              },
+              status: s.stockIssueCount > 0 ? 'Critical' : 'Needs work',
+            },
+          }
+        : {}),
+    };
+
+    setSectionData(prev => {
+      const next = { ...prev };
+      for (const [secTitle, patch] of Object.entries(syncUpdates)) {
+        const cur = next[secTitle] || {};
+        next[secTitle] = {
+          ...cur,
+          status: cur.status || patch.status || '',
+          values: { ...(cur.values || {}), ...patch.values },
+          remarks: cur.remarks || patch.remarks || '',
+        };
+      }
+      return next;
+    });
+    toast?.success(`Synced real Seller Hub metrics from ${s.totalAsins} tracked ASINs (${accountName}).`);
+  }
 
   function updateSection(title, updater) {
     setSectionData(prev => {
@@ -289,7 +502,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     }));
   }
 
-  // Metrics summary
+  // Metrics & Pillar summary
   const summary = useMemo(() => {
     let good = 0;
     let needsWork = 0;
@@ -307,24 +520,69 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     }
     const rated = good + needsWork + critical;
     const healthScore = rated > 0 ? Math.round((good * 100 + needsWork * 50) / rated) : null;
-    return { good, needsWork, critical, rated, total: AUDIT_SECTIONS.length, healthScore, shots };
+
+    const pillarScores = PILLARS.map(p => {
+      const secs = AUDIT_SECTIONS.filter(s => s.pillar === p.key);
+      const rSecs = secs.filter(s => sectionData[s.title]?.status);
+      const pGood = rSecs.filter(s => sectionData[s.title]?.status === 'Good').length;
+      const pWarn = rSecs.filter(s => sectionData[s.title]?.status === 'Needs work').length;
+      const pScore = rSecs.length ? Math.round((pGood * 100 + pWarn * 50) / rSecs.length) : null;
+      return { ...p, total: secs.length, rated: rSecs.length, score: pScore };
+    });
+
+    return { good, needsWork, critical, rated, total: AUDIT_SECTIONS.length, healthScore, shots, pillarScores };
+  }, [sectionData]);
+
+  // Same-brand historical audits for trend & comparison
+  const brandHistory = useMemo(() => {
+    const query = accountName.trim().toLowerCase();
+    if (!query) return [];
+    return savedList
+      .filter(item => String(item.accountName || '').trim().toLowerCase() === query && item._id !== activeId)
+      .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+  }, [savedList, accountName, activeId]);
+
+  const previousAudit = brandHistory[0] || null;
+  const scoreDelta =
+    summary.healthScore !== null && previousAudit?.healthScore !== null && previousAudit?.healthScore !== undefined
+      ? summary.healthScore - previousAudit.healthScore
+      : null;
+
+  const actionPlanItems = useMemo(() => {
+    const order = { Critical: 0, 'Needs work': 1, '': 2, Good: 3 };
+    return AUDIT_SECTIONS
+      .map(sec => {
+        const entry = sectionData[sec.title] || {};
+        const findings = analyzeSection(sec, entry);
+        const st = entry.status || '';
+        const priority = entry.priority || (st === 'Critical' ? 'High' : st === 'Needs work' ? 'Medium' : 'Low');
+        return { sec, entry, findings, st, priority };
+      })
+      .filter(item => item.st === 'Critical' || item.st === 'Needs work' || item.findings.length > 0 || Boolean(item.entry.remarks?.trim()))
+      .sort((a, b) => (order[a.st] ?? 2) - (order[b.st] ?? 2));
   }, [sectionData]);
 
   const channelsAnswered = CHANNELS.every(([k]) => channels[k] !== undefined);
   const selectedChannelNames = CHANNELS.filter(([k]) => channels[k]).map(([, label]) => label);
 
   const visibleSections = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return AUDIT_SECTIONS.filter(sec => {
+      if (pillarFilter !== 'all' && sec.pillar !== pillarFilter) return false;
       const entry = sectionData[sec.title] || {};
       if (sectionFilter === 'issues') {
-        return entry.status === 'Critical' || entry.status === 'Needs work' || analyzeSection(sec, entry).length > 0;
+        const hasIssue = entry.status === 'Critical' || entry.status === 'Needs work' || analyzeSection(sec, entry).length > 0;
+        if (!hasIssue) return false;
+      } else if (sectionFilter === 'unrated' && entry.status) {
+        return false;
+      } else if (sectionFilter === 'good' && entry.status !== 'Good') {
+        return false;
       }
-      if (sectionFilter === 'unrated') {
-        return !entry.status;
-      }
-      return true;
+      if (!q) return true;
+      const haystack = [sec.title, sec.pillar, ...sec.fields.map(([f]) => f), entry.remarks || ''].join(' ').toLowerCase();
+      return haystack.includes(q);
     });
-  }, [sectionData, sectionFilter]);
+  }, [sectionData, sectionFilter, pillarFilter, searchQuery]);
 
   async function saveAudit() {
     if (!accountName.trim()) {
@@ -358,18 +616,18 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     }
   }
 
-  async function openSavedAudit(id) {
+  async function openSavedAudit(id, asDuplicate = false) {
     setLoadingAuditId(id);
     try {
       const { data } = await api.get(`/account-audits/${id}`);
-      setActiveId(data._id);
+      setActiveId(asDuplicate ? null : data._id);
       setAccountName(data.accountName || '');
-      setAuditorName(data.auditorName || data.auditor?.name || '');
+      setAuditorName(asDuplicate ? (user?.name || '') : (data.auditorName || data.auditor?.name || ''));
       setChannels(data.channels || { ecom: true, quick: false, social: false });
       setSectionData(data.sections || {});
       setStep('audit');
       setShowSavedDrawer(false);
-      toast?.info(`Loaded audit for ${data.accountName}`);
+      toast?.info(asDuplicate ? `Started new re-audit cloned from ${data.accountName}` : `Loaded audit for ${data.accountName}`);
     } catch {
       toast?.error('Failed to load audit.');
     } finally {
@@ -399,6 +657,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     setSectionData({});
     localStorage.removeItem(DRAFT_KEY);
     setStep('setup');
+    setWorkspaceTab('checklist');
     setShowSavedDrawer(false);
   }
 
@@ -416,12 +675,47 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
         sectionData,
         analyzeSection,
         recommendedActions: RECOMMENDED_ACTIONS,
+        pillarsMeta: PILLARS,
+        brandSnapshot,
       });
-      toast?.success('Downloaded formatted Excel (.xlsx) Account Audit report!');
+      toast?.success('Downloaded formatted multi-sheet Excel (.xlsx) Account Audit report!');
     } catch (err) {
       toast?.error(err?.message || 'Failed to generate Excel workbook.');
     }
   }
+
+  function copyClientSummary() {
+    const critList = actionPlanItems.filter(i => i.st === 'Critical').map(i => `• [CRITICAL] ${i.sec.title}: ${i.entry.remarks || RECOMMENDED_ACTIONS[i.sec.title]}`);
+    const warnList = actionPlanItems.filter(i => i.st === 'Needs work').map(i => `• [NEEDS WORK] ${i.sec.title}: ${i.entry.remarks || RECOMMENDED_ACTIONS[i.sec.title]}`);
+    const lines = [
+      `*EEZYLIFE SYSTEMS — ACCOUNT AUDIT SUMMARY*`,
+      `Brand: ${accountName}`,
+      `Date: ${new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' })} | Auditor: ${auditorName || user?.name || 'Team'}`,
+      `Health Score: ${summary.healthScore !== null ? `${summary.healthScore}/100` : 'N/A'} (${summary.good} Good, ${summary.needsWork} Needs work, ${summary.critical} Critical)`,
+      brandSnapshot ? `Amazon.in Tracked Catalog: ${brandSnapshot.totalAsins} ASINs | Avg Rating: ${brandSnapshot.avgRating}★ (${brandSnapshot.totalReviews} reviews) | Avg LQS: ${brandSnapshot.avgLqs}/100 | FBA: ${brandSnapshot.fbaSharePct}%` : '',
+      critList.length ? `\n*Critical Priorities:*\n${critList.join('\n')}` : '',
+      warnList.length ? `\n*Needs Work Items:*\n${warnList.join('\n')}` : '',
+    ].filter(Boolean);
+    navigator.clipboard?.writeText(lines.join('\n')).then(
+      () => toast?.success('Copied formatted Client Summary for WhatsApp / Email!'),
+      () => toast?.error('Copy failed.'),
+    );
+  }
+
+  function toggleAllCollapse(collapse) {
+    const next = {};
+    AUDIT_SECTIONS.forEach(s => {
+      next[s.title] = collapse;
+    });
+    setCollapsedSections(next);
+  }
+
+  // SVG Ring math
+  const ringRadius = 34;
+  const ringCirc = 2 * Math.PI * ringRadius;
+  const scorePct = summary.healthScore ?? 0;
+  const ringOffset = ringCirc - (scorePct / 100) * ringCirc;
+  const ringColor = summary.healthScore === null ? '#cbd5e1' : scorePct >= 75 ? '#16a34a' : scorePct >= 45 ? '#d97706' : '#dc2626';
 
   return (
     <div className="aa-wrap">
@@ -430,7 +724,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
         <div className="aa-hero-left">
           <div className="aa-hero-badge">Eezylife Systems · Seller Intelligence</div>
           <h1>Account Audit</h1>
-          <p>Check seller account health across 16 marketplace pillars, detect gaps automatically, attach screenshots, and export formatted Excel &amp; PDF action plans.</p>
+          <p>Check seller account health across 16 marketplace pillars, sync real ASIN metrics from Seller Hub, track action owners, and export formatted multi-sheet Excel &amp; PDF reports.</p>
         </div>
         <div className="aa-hero-actions">
           <button
@@ -440,7 +734,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
           >
             Saved Audits ({savedList.length})
           </button>
-          {activeId && (
+          {(activeId || accountName.trim()) && (
             <button type="button" className="btn btn-sm aa-hero-btn" onClick={startNewAudit}>
               <IconPlus size={14} /> New Audit
             </button>
@@ -480,7 +774,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
           <div className="aa-saved-head">
             <div>
               <h3>Saved Brand Account Audits</h3>
-              <p className="muted">Reopen, update, or export formatted Excel reports for any brand audit saved by the team.</p>
+              <p className="muted">Reopen, clone for a monthly re-audit, or export formatted Excel reports for any saved brand audit.</p>
             </div>
             <button type="button" className="btn btn-sm" onClick={() => setShowSavedDrawer(false)}>
               <IconX size={14} /> Close
@@ -516,9 +810,18 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                     <div className="aa-saved-actions">
                       <button
                         type="button"
+                        className="btn btn-sm"
+                        disabled={loadingAuditId === item._id}
+                        onClick={() => openSavedAudit(item._id, true)}
+                        title="Clone this audit into a fresh re-audit"
+                      >
+                        Re-Audit
+                      </button>
+                      <button
+                        type="button"
                         className="btn btn-sm btn-primary"
                         disabled={loadingAuditId === item._id}
-                        onClick={() => openSavedAudit(item._id)}
+                        onClick={() => openSavedAudit(item._id, false)}
                       >
                         <IconEdit size={13} /> {loadingAuditId === item._id ? 'Loading...' : 'Open'}
                       </button>
@@ -557,12 +860,12 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
               </label>
               {quickBrandSuggestions.length > 0 && (
                 <div className="aa-chip-row">
-                  <span className="muted" style={{ fontSize: 12 }}>Quick pick:</span>
+                  <span className="muted" style={{ fontSize: 12 }}>Tracked brands:</span>
                   {quickBrandSuggestions.map(b => (
                     <button
                       key={b}
                       type="button"
-                      className={`aa-chip ${accountName === b ? 'on' : ''}`}
+                      className={`aa-chip ${accountName.toLowerCase() === b.toLowerCase() ? 'on' : ''}`}
                       onClick={() => setAccountName(b)}
                     >
                       {b}
@@ -583,6 +886,15 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
               </label>
             </div>
           </div>
+
+          {brandSnapshot && (
+            <div className="aa-hub-sync-banner">
+              <div>
+                <strong>Seller Hub Data Found for {accountName}:</strong> {brandSnapshot.totalAsins} tracked ASINs · Avg Rating {brandSnapshot.avgRating}★ ({brandSnapshot.totalReviews.toLocaleString('en-IN')} reviews) · Avg LQS {brandSnapshot.avgLqs}/100 · FBA {brandSnapshot.fbaSharePct}%
+              </div>
+              <span className="badge completed">Ready to auto-sync</span>
+            </div>
+          )}
 
           <div className="aa-channel-list">
             {CHANNELS.map(([key, label]) => (
@@ -606,7 +918,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
 
           {channelsAnswered && (channels.quick || channels.social) && (
             <div className="aa-note">
-              Note: Quick Commerce and Social Media checklists are marked for your roadmap; the 16-section E-Commerce marketplace checklist is ready below.
+              Note: Quick Commerce and Social Media channels are recorded in the export summary; the 16-section E-Commerce marketplace checklist opens next.
             </div>
           )}
           {channelsAnswered && !channels.ecom && (
@@ -631,288 +943,599 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       {/* Main Audit Workspace */}
       {step === 'audit' && (
         <>
-          {/* Sticky Summary & Progress Bar */}
+          {/* Live Executive Scorecard + Pillar Breakdown */}
+          <div className="card aa-exec-board">
+            <div className="aa-exec-gauge">
+              <svg width="86" height="86" viewBox="0 0 86 86" className="aa-ring-svg">
+                <circle cx="43" cy="43" r={ringRadius} fill="none" stroke="#e2e8f0" strokeWidth="8" />
+                <circle
+                  cx="43"
+                  cy="43"
+                  r={ringRadius}
+                  fill="none"
+                  stroke={ringColor}
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCirc}
+                  strokeDashoffset={summary.healthScore === null ? ringCirc : ringOffset}
+                  transform="rotate(-90 43 43)"
+                  style={{ transition: 'stroke-dashoffset 0.4s ease, stroke 0.3s ease' }}
+                />
+                <text x="43" y="42" textAnchor="middle" className="aa-ring-val">
+                  {summary.healthScore !== null ? summary.healthScore : '—'}
+                </text>
+                <text x="43" y="56" textAnchor="middle" className="aa-ring-sub">
+                  / 100
+                </text>
+              </svg>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h2 style={{ margin: 0, fontSize: 19 }}>{accountName}</h2>
+                  {scoreDelta !== null && (
+                    <span className={`badge ${scoreDelta >= 0 ? 'completed' : 'missed'}`}>
+                      {scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta} pts vs last audit
+                    </span>
+                  )}
+                </div>
+                <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+                  Auditor: <strong>{auditorName || user?.name || 'Team'}</strong> · {selectedChannelNames.join(', ')} · {summary.rated}/{summary.total} rated · {summary.shots} screenshots
+                </div>
+                <div className="aa-exec-counts">
+                  <span className="aa-mini-pill good">{summary.good} Good</span>
+                  <span className="aa-mini-pill warn">{summary.needsWork} Needs work</span>
+                  <span className="aa-mini-pill crit">{summary.critical} Critical</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="aa-pillar-grid">
+              {summary.pillarScores.map(p => (
+                <button
+                  key={p.key}
+                  type="button"
+                  className={`aa-pillar-card ${pillarFilter === p.key ? 'active' : ''}`}
+                  onClick={() => {
+                    setWorkspaceTab('checklist');
+                    setPillarFilter(prev => (prev === p.key ? 'all' : p.key));
+                  }}
+                  title="Click to filter checklist by this pillar"
+                >
+                  <div className="aa-pillar-top">
+                    <span>{p.label}</span>
+                    <strong style={{ color: p.color }}>{p.score !== null ? `${p.score}%` : `${p.rated}/${p.total}`}</strong>
+                  </div>
+                  <div className="aa-pillar-track">
+                    <div
+                      className="aa-pillar-fill"
+                      style={{ width: `${p.score ?? Math.round((p.rated / p.total) * 100)}%`, background: p.color }}
+                    />
+                  </div>
+                  <small>{p.rated} of {p.total} sections rated</small>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Seller Hub Live Auto-Sync Strip */}
+          {brandSnapshot && (
+            <div className="card aa-hub-sync-card">
+              <div className="aa-hub-sync-info">
+                <div className="aa-hub-sync-title">
+                  <IconTrendingUp size={16} />
+                  <strong>Amazon.in Seller Hub Live Snapshot ({brandSnapshot.totalAsins} ASINs)</strong>
+                </div>
+                <div className="aa-hub-stats">
+                  <span>Avg Rating: <strong>{brandSnapshot.avgRating}★</strong> ({brandSnapshot.totalReviews.toLocaleString('en-IN')} reviews)</span>
+                  <span>Avg LQS: <strong>{brandSnapshot.avgLqs}/100</strong></span>
+                  <span>A+: <strong>{brandSnapshot.aPlusPct}%</strong></span>
+                  <span>Videos: <strong>{brandSnapshot.videoPct}%</strong></span>
+                  <span>Store Live: <strong>{brandSnapshot.storePct}%</strong></span>
+                  <span>FBA Share: <strong>{brandSnapshot.fbaSharePct}%</strong></span>
+                  {brandSnapshot.stockIssueCount > 0 && (
+                    <span className="aa-hub-alert">{brandSnapshot.stockIssueCount} Stock / Buy Box alert(s)</span>
+                  )}
+                </div>
+              </div>
+              <button type="button" className="btn btn-sm btn-primary" onClick={syncFromSellerHub}>
+                Auto-Fill from Seller Hub
+              </button>
+            </div>
+          )}
+
+          {/* Workspace View Switcher + Filter Controls */}
           <div className="card aa-progress-bar">
             <div className="aa-progress-top">
               <div className="aa-account-info">
                 <button type="button" className="btn btn-sm" onClick={() => setStep('setup')}>
                   &larr; Account Details
                 </button>
-                <div>
-                  <h2 style={{ margin: 0, fontSize: 18 }}>{accountName}</h2>
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    Auditor: <strong>{auditorName || user?.name || 'Team'}</strong> · Channels: {selectedChannelNames.join(', ') || 'E-Commerce'}
+                <div className="aa-view-tabs">
+                  {[
+                    ['checklist', `Audit Checklist (${AUDIT_SECTIONS.length})`],
+                    ['action-plan', `Action Plan Matrix (${actionPlanItems.length})`],
+                    ['history', `History & Compare (${brandHistory.length})`],
+                  ].map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={`aa-view-tab ${workspaceTab === k ? 'on' : ''}`}
+                      onClick={() => setWorkspaceTab(k)}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-sm" onClick={copyClientSummary}>
+                  Copy Client Summary
+                </button>
+                {workspaceTab === 'checklist' && (
+                  <>
+                    <button type="button" className="btn btn-sm" onClick={() => toggleAllCollapse(false)}>
+                      Expand All
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={() => toggleAllCollapse(true)}>
+                      Collapse All
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {workspaceTab === 'checklist' && (
+              <>
+                <div className="aa-meter-row">
+                  <div className="aa-search-box">
+                    <IconSearch size={14} />
+                    <input
+                      placeholder="Search sections, fields, notes..."
+                      value={searchQuery}
+                      onChange={e => setSearchQuery(e.target.value)}
+                    />
+                    {searchQuery && (
+                      <button type="button" className="aa-clear-q" onClick={() => setSearchQuery('')}>
+                        &times;
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="aa-filter-pills">
+                    {[
+                      ['all', `All (${AUDIT_SECTIONS.length})`],
+                      ['issues', `Gaps (${summary.needsWork + summary.critical})`],
+                      ['unrated', `Unrated (${AUDIT_SECTIONS.length - summary.rated})`],
+                      ['good', `Good (${summary.good})`],
+                    ].map(([fKey, fLabel]) => (
+                      <button
+                        key={fKey}
+                        type="button"
+                        className={`aa-chip ${sectionFilter === fKey ? 'on' : ''}`}
+                        onClick={() => setSectionFilter(fKey)}
+                      >
+                        {fLabel}
+                      </button>
+                    ))}
+                    {pillarFilter !== 'all' && (
+                      <button type="button" className="aa-chip on" onClick={() => setPillarFilter('all')}>
+                        Pillar: {pillarFilter} &times;
+                      </button>
+                    )}
                   </div>
                 </div>
-              </div>
 
-              <div className="aa-kpi-strip">
-                <div className="aa-kpi-box">
-                  <small>Health Score</small>
-                  <strong style={{
-                    color: summary.healthScore === null ? '#64748b' : summary.healthScore >= 75 ? '#15803d' : summary.healthScore >= 45 ? '#b45309' : '#b91c1c',
-                  }}>
-                    {summary.healthScore !== null ? `${summary.healthScore}/100` : '—'}
-                  </strong>
-                </div>
-                <div className="aa-kpi-box good">
-                  <small>Good</small>
-                  <strong>{summary.good}</strong>
-                </div>
-                <div className="aa-kpi-box warn">
-                  <small>Needs work</small>
-                  <strong>{summary.needsWork}</strong>
-                </div>
-                <div className="aa-kpi-box crit">
-                  <small>Critical</small>
-                  <strong>{summary.critical}</strong>
-                </div>
-              </div>
-            </div>
+                <progress className="aa-progress" value={summary.rated} max={summary.total} />
 
-            <div className="aa-meter-row">
-              <span><strong>{summary.rated}</strong> of <strong>{summary.total}</strong> sections rated · {summary.shots} screenshots attached</span>
-              <div className="aa-filter-pills">
-                {[
-                  ['all', `All (${AUDIT_SECTIONS.length})`],
-                  ['issues', `Gaps (${summary.needsWork + summary.critical})`],
-                  ['unrated', `Unrated (${AUDIT_SECTIONS.length - summary.rated})`],
-                ].map(([fKey, fLabel]) => (
-                  <button
-                    key={fKey}
-                    type="button"
-                    className={`aa-chip ${sectionFilter === fKey ? 'on' : ''}`}
-                    onClick={() => setSectionFilter(fKey)}
-                  >
-                    {fLabel}
-                  </button>
-                ))}
-              </div>
-            </div>
+                <nav className="aa-jump-nav" aria-label="Jump to section">
+                  {AUDIT_SECTIONS.map(sec => {
+                    const st = sectionData[sec.title]?.status;
+                    return (
+                      <button
+                        key={sec.title}
+                        type="button"
+                        data-s={st || ''}
+                        className="aa-jump-btn"
+                        onClick={() => {
+                          setSectionFilter('all');
+                          setPillarFilter('all');
+                          setSearchQuery('');
+                          setCollapsedSections(prev => ({ ...prev, [sec.title]: false }));
+                          setTimeout(() => {
+                            document.getElementById(sectionDomId(sec.title))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          }, 40);
+                        }}
+                      >
+                        {sec.title}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </>
+            )}
+          </div>
 
-            <progress className="aa-progress" value={summary.rated} max={summary.total} />
+          {/* TAB 1: Audit Checklist (16 Pillars) */}
+          {workspaceTab === 'checklist' && (
+            <div className="aa-sections-list">
+              {visibleSections.length === 0 ? (
+                <div className="card empty-state">
+                  <h3>No sections match these filters</h3>
+                  <p>Clear your search or switch back to All sections.</p>
+                </div>
+              ) : visibleSections.map(sec => {
+                const entry = sectionData[sec.title] || {};
+                const shotGroups = sec.shots || ['Screenshots'];
+                const findings = analyzeSection(sec, entry);
+                const recAction = RECOMMENDED_ACTIONS[sec.title];
+                const showAdvice = (entry.status && entry.status !== 'Good') || findings.length > 0;
+                const filledFields = sec.fields.filter(([f]) => String(entry.values?.[f] || '').trim()).length;
+                const isCollapsed = Boolean(collapsedSections[sec.title]);
+                const secNumber = AUDIT_SECTIONS.findIndex(x => x.title === sec.title) + 1;
 
-            <nav className="aa-jump-nav" aria-label="Jump to section">
-              {AUDIT_SECTIONS.map(sec => {
-                const st = sectionData[sec.title]?.status;
                 return (
-                  <button
+                  <section
                     key={sec.title}
-                    type="button"
-                    data-s={st || ''}
-                    className="aa-jump-btn"
-                    onClick={() => {
-                      if (sectionFilter !== 'all') setSectionFilter('all');
-                      setTimeout(() => {
-                        document.getElementById(sectionDomId(sec.title))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      }, 40);
+                    id={sectionDomId(sec.title)}
+                    data-s={entry.status || ''}
+                    className="card aa-sec-card"
+                    onPaste={e => {
+                      if (!sec.shots && e.clipboardData?.files?.length) {
+                        addShots(sec.title, shotGroups[0], e.clipboardData.files);
+                      }
                     }}
                   >
-                    {sec.title}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-
-          {/* Audit Section Cards */}
-          <div className="aa-sections-list">
-            {visibleSections.length === 0 ? (
-              <div className="card empty-state">
-                <h3>No sections match this filter</h3>
-                <p>Switch back to All Sections to see the full 16-pillar audit.</p>
-              </div>
-            ) : visibleSections.map((sec, idx) => {
-              const entry = sectionData[sec.title] || {};
-              const shotGroups = sec.shots || ['Screenshots'];
-              const findings = analyzeSection(sec, entry);
-              const recAction = RECOMMENDED_ACTIONS[sec.title];
-              const showAdvice = (entry.status && entry.status !== 'Good') || findings.length > 0;
-
-              return (
-                <section
-                  key={sec.title}
-                  id={sectionDomId(sec.title)}
-                  data-s={entry.status || ''}
-                  className="card aa-sec-card"
-                  onPaste={e => {
-                    if (!sec.shots && e.clipboardData?.files?.length) {
-                      addShots(sec.title, shotGroups[0], e.clipboardData.files);
-                    }
-                  }}
-                >
-                  <header className="aa-sec-head">
-                    <div className="aa-sec-title-wrap">
-                      <span className="aa-sec-num">{String(AUDIT_SECTIONS.findIndex(x => x.title === sec.title) + 1).padStart(2, '0')}</span>
-                      <h3>{sec.title}</h3>
-                    </div>
-                    <div className="aa-status-group">
-                      {RATINGS.map(rating => (
+                    <header className="aa-sec-head">
+                      <div className="aa-sec-title-wrap">
+                        <span className="aa-sec-num">{String(secNumber).padStart(2, '0')}</span>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <h3>{sec.title}</h3>
+                            <span className="aa-pillar-tag">{sec.pillar}</span>
+                            <span className="muted" style={{ fontSize: 11.5 }}>{filledFields}/{sec.fields.length} filled</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="aa-status-group">
+                        {RATINGS.map(rating => (
+                          <button
+                            key={rating}
+                            type="button"
+                            data-s={rating}
+                            className={`aa-status-btn ${entry.status === rating ? 'on' : ''}`}
+                            onClick={() => updateSection(sec.title, cur => ({
+                              status: cur.status === rating ? '' : rating,
+                            }))}
+                          >
+                            {rating === 'Good' && <IconCheckCircle size={14} />}
+                            {rating === 'Needs work' && <IconAlertTriangle size={14} />}
+                            {rating === 'Critical' && <IconAlertCircle size={14} />}
+                            {rating}
+                          </button>
+                        ))}
                         <button
-                          key={rating}
                           type="button"
-                          data-s={rating}
-                          className={`aa-status-btn ${entry.status === rating ? 'on' : ''}`}
-                          onClick={() => updateSection(sec.title, cur => ({
-                            status: cur.status === rating ? '' : rating,
-                          }))}
+                          className="btn btn-sm"
+                          onClick={() => setCollapsedSections(prev => ({ ...prev, [sec.title]: !isCollapsed }))}
+                          title={isCollapsed ? 'Expand section' : 'Collapse section'}
                         >
-                          {rating === 'Good' && <IconCheckCircle size={14} />}
-                          {rating === 'Needs work' && <IconAlertTriangle size={14} />}
-                          {rating === 'Critical' && <IconAlertCircle size={14} />}
-                          {rating}
+                          {isCollapsed ? 'Expand' : 'Hide'}
                         </button>
-                      ))}
-                    </div>
-                  </header>
+                      </div>
+                    </header>
 
-                  {/* Parameter Grid */}
-                  <div className="aa-fields-grid">
-                    {sec.fields.map(([fieldName, options]) => {
-                      const value = entry.values?.[fieldName] || '';
-                      const onChange = e => {
-                        const v = e.target.value;
-                        updateSection(sec.title, cur => ({
-                          values: { ...(cur.values || {}), [fieldName]: v },
-                        }));
-                      };
-                      return (
-                        <label key={fieldName} className="aa-field-label">
-                          <span>{fieldName}</span>
-                          {options ? (
-                            <select className="aa-input" value={value} onChange={onChange}>
-                              <option value="">Select</option>
-                              {options.map(opt => (
-                                <option key={opt} value={opt}>{opt}</option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              className="aa-input"
-                              placeholder="Enter observation / metric"
-                              value={value}
-                              onChange={onChange}
-                            />
-                          )}
-                        </label>
-                      );
-                    })}
-                  </div>
-
-                  {/* Auto-detected Gap Warning */}
-                  {showAdvice && (
-                    <div className={`aa-insight-box ${entry.status === 'Critical' ? 'crit' : 'warn'}`}>
-                      {findings.length > 0 && (
-                        <div>
-                          <strong>Auto-detected flags:</strong> {findings.join(' · ')}
+                    {!isCollapsed && (
+                      <>
+                        <div className="aa-fields-grid">
+                          {sec.fields.map(([fieldName, options]) => {
+                            const value = entry.values?.[fieldName] || '';
+                            const onChange = e => {
+                              const v = e.target.value;
+                              updateSection(sec.title, cur => ({
+                                values: { ...(cur.values || {}), [fieldName]: v },
+                              }));
+                            };
+                            return (
+                              <label key={fieldName} className="aa-field-label">
+                                <span>{fieldName}</span>
+                                {options ? (
+                                  <select className="aa-input" value={value} onChange={onChange}>
+                                    <option value="">Select</option>
+                                    {options.map(opt => (
+                                      <option key={opt} value={opt}>{opt}</option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <input
+                                    className="aa-input"
+                                    placeholder="Enter observation / metric"
+                                    value={value}
+                                    onChange={onChange}
+                                  />
+                                )}
+                              </label>
+                            );
+                          })}
                         </div>
-                      )}
-                      {recAction && (
-                        <div>
-                          <strong>Recommended action:</strong> {recAction}
-                        </div>
-                      )}
-                    </div>
-                  )}
 
-                  {/* Remarks & Owner / Priority / Target Date */}
-                  <div className="aa-action-meta">
-                    <label className="aa-field-label aa-remarks-col">
-                      <span>Remarks &amp; Action Plan</span>
-                      <textarea
-                        rows={2}
-                        className="aa-input"
-                        placeholder="Write concrete next steps, ASINs to fix, or observations..."
-                        value={entry.remarks || ''}
-                        onChange={e => {
-                          const v = e.target.value;
-                          updateSection(sec.title, () => ({ remarks: v }));
-                        }}
-                      />
-                    </label>
-                    <label className="aa-field-label">
-                      <span>Priority</span>
-                      <select
-                        className="aa-input"
-                        value={entry.priority || ''}
-                        onChange={e => updateSection(sec.title, () => ({ priority: e.target.value }))}
-                      >
-                        <option value="">Auto ({entry.status === 'Critical' ? 'High' : entry.status === 'Needs work' ? 'Medium' : 'Low'})</option>
-                        <option value="High">High</option>
-                        <option value="Medium">Medium</option>
-                        <option value="Low">Low</option>
-                      </select>
-                    </label>
-                    <label className="aa-field-label">
-                      <span>Owner</span>
-                      <input
-                        className="aa-input"
-                        placeholder="Assignee name"
-                        value={entry.owner || ''}
-                        onChange={e => updateSection(sec.title, () => ({ owner: e.target.value }))}
-                      />
-                    </label>
-                    <label className="aa-field-label">
-                      <span>Target Date</span>
-                      <input
-                        type="date"
-                        className="aa-input"
-                        value={entry.dueDate || ''}
-                        onChange={e => updateSection(sec.title, () => ({ dueDate: e.target.value }))}
-                      />
-                    </label>
-                  </div>
-
-                  {/* Screenshot Dropzones */}
-                  <div className="aa-shots-grid">
-                    {shotGroups.map(group => (
-                      <div key={group}>
-                        <label
-                          className="aa-dropzone"
-                          onDragOver={e => e.preventDefault()}
-                          onDrop={e => {
-                            e.preventDefault();
-                            addShots(sec.title, group, e.dataTransfer.files);
-                          }}
-                        >
-                          <IconUpload size={14} />
-                          <span>
-                            + Upload {sec.shots ? `${group} screenshot` : 'screenshots (or Ctrl+V inside card)'}
-                          </span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            hidden
-                            onChange={e => {
-                              addShots(sec.title, group, e.target.files);
-                              e.target.value = '';
-                            }}
-                          />
-                        </label>
-                        {(entry.shots?.[group]?.length || 0) > 0 && (
-                          <div className="aa-thumbs">
-                            {entry.shots[group].map((src, sIdx) => (
-                              <button
-                                key={sIdx}
-                                type="button"
-                                className="aa-thumb-btn"
-                                title="Click to remove screenshot"
-                                onClick={() => removeShot(sec.title, group, sIdx)}
-                              >
-                                <img src={src} alt={`${group} ${sIdx + 1}`} />
-                                <span className="aa-thumb-remove">&times;</span>
-                              </button>
-                            ))}
+                        {showAdvice && (
+                          <div className={`aa-insight-box ${entry.status === 'Critical' ? 'crit' : 'warn'}`}>
+                            {findings.length > 0 && (
+                              <div>
+                                <strong>Auto-detected flags:</strong> {findings.join(' · ')}
+                              </div>
+                            )}
+                            {recAction && (
+                              <div>
+                                <strong>Recommended action:</strong> {recAction}
+                              </div>
+                            )}
                           </div>
                         )}
+
+                        <div className="aa-action-meta">
+                          <label className="aa-field-label aa-remarks-col">
+                            <span>Remarks &amp; Action Plan</span>
+                            <textarea
+                              rows={2}
+                              className="aa-input"
+                              placeholder="Write concrete next steps, ASINs to fix, or observations..."
+                              value={entry.remarks || ''}
+                              onChange={e => {
+                                const v = e.target.value;
+                                updateSection(sec.title, () => ({ remarks: v }));
+                              }}
+                            />
+                          </label>
+                          <label className="aa-field-label">
+                            <span>Priority</span>
+                            <select
+                              className="aa-input"
+                              value={entry.priority || ''}
+                              onChange={e => updateSection(sec.title, () => ({ priority: e.target.value }))}
+                            >
+                              <option value="">Auto ({entry.status === 'Critical' ? 'High' : entry.status === 'Needs work' ? 'Medium' : 'Low'})</option>
+                              <option value="High">High</option>
+                              <option value="Medium">Medium</option>
+                              <option value="Low">Low</option>
+                            </select>
+                          </label>
+                          <label className="aa-field-label">
+                            <span>Owner</span>
+                            <input
+                              className="aa-input"
+                              placeholder="Assignee name"
+                              value={entry.owner || ''}
+                              onChange={e => updateSection(sec.title, () => ({ owner: e.target.value }))}
+                            />
+                          </label>
+                          <label className="aa-field-label">
+                            <span>Target Date</span>
+                            <input
+                              type="date"
+                              className="aa-input"
+                              value={entry.dueDate || ''}
+                              onChange={e => updateSection(sec.title, () => ({ dueDate: e.target.value }))}
+                            />
+                          </label>
+                        </div>
+
+                        <div className="aa-shots-grid">
+                          {shotGroups.map(group => (
+                            <div key={group}>
+                              <label
+                                className="aa-dropzone"
+                                onDragOver={e => e.preventDefault()}
+                                onDrop={e => {
+                                  e.preventDefault();
+                                  addShots(sec.title, group, e.dataTransfer.files);
+                                }}
+                              >
+                                <IconUpload size={14} />
+                                <span>
+                                  + Upload {sec.shots ? `${group} screenshot` : 'screenshots (or Ctrl+V inside card)'}
+                                </span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  multiple
+                                  hidden
+                                  onChange={e => {
+                                    addShots(sec.title, group, e.target.files);
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                              {(entry.shots?.[group]?.length || 0) > 0 && (
+                                <div className="aa-thumbs">
+                                  {entry.shots[group].map((src, sIdx) => (
+                                    <div key={sIdx} className="aa-thumb-btn">
+                                      <img
+                                        src={src}
+                                        alt={`${group} ${sIdx + 1}`}
+                                        title="Click to zoom"
+                                        onClick={() => setLightboxShot({ src, label: `${sec.title} · ${group} #${sIdx + 1}` })}
+                                      />
+                                      <button
+                                        type="button"
+                                        className="aa-thumb-remove"
+                                        title="Remove screenshot"
+                                        onClick={() => removeShot(sec.title, group, sIdx)}
+                                      >
+                                        &times;
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          )}
+
+          {/* TAB 2: Action Plan Matrix */}
+          {workspaceTab === 'action-plan' && (
+            <div className="card" style={{ padding: 18 }}>
+              <div className="aa-matrix-head">
+                <div>
+                  <h3 style={{ margin: 0 }}>Prioritized Action Plan Matrix</h3>
+                  <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+                    Edit Priority, Owner, Target Date, and Remarks directly here. Changes sync automatically with the checklist and Excel export.
+                  </p>
+                </div>
+                <button type="button" className="btn btn-sm aa-excel-btn" onClick={handleExportExcel}>
+                  <IconDownload size={14} /> Export Action Plan (.xlsx)
+                </button>
+              </div>
+              {actionPlanItems.length === 0 ? (
+                <div className="empty-state" style={{ padding: 28 }}>
+                  <h3>No Critical or Needs Work gaps flagged yet</h3>
+                  <p>Rate sections in the Audit Checklist or enter metrics to auto-populate prioritized action items.</p>
+                </div>
+              ) : (
+                <div className="table-wrap" style={{ marginTop: 12 }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Area &amp; Pillar</th>
+                        <th>Status</th>
+                        <th>Detected / Suggested Fix</th>
+                        <th>Action Plan / Remarks</th>
+                        <th>Priority</th>
+                        <th>Owner</th>
+                        <th>Target Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {actionPlanItems.map(({ sec, entry, findings, st, priority }) => (
+                        <tr key={sec.title}>
+                          <td>
+                            <strong>{sec.title}</strong>
+                            <div className="muted" style={{ fontSize: 11 }}>{sec.pillar}</div>
+                          </td>
+                          <td>
+                            <span className={`aa-mini-pill ${st === 'Critical' ? 'crit' : st === 'Needs work' ? 'warn' : 'good'}`}>
+                              {st || 'Flagged'}
+                            </span>
+                          </td>
+                          <td style={{ maxWidth: 260, fontSize: 12.5 }}>
+                            {findings.length > 0 && <div style={{ color: '#991b1b', fontWeight: 600 }}>{findings.join(' ')}</div>}
+                            <div className="muted">{RECOMMENDED_ACTIONS[sec.title]}</div>
+                          </td>
+                          <td style={{ minWidth: 220 }}>
+                            <textarea
+                              rows={2}
+                              className="aa-input"
+                              style={{ fontSize: 12.5, padding: '6px 8px' }}
+                              placeholder="Enter owner instructions..."
+                              value={entry.remarks || ''}
+                              onChange={e => updateSection(sec.title, () => ({ remarks: e.target.value }))}
+                            />
+                          </td>
+                          <td>
+                            <select
+                              className="aa-input"
+                              style={{ fontSize: 12.5, padding: '5px 8px', width: 96 }}
+                              value={entry.priority || priority}
+                              onChange={e => updateSection(sec.title, () => ({ priority: e.target.value }))}
+                            >
+                              <option value="High">High</option>
+                              <option value="Medium">Medium</option>
+                              <option value="Low">Low</option>
+                            </select>
+                          </td>
+                          <td>
+                            <input
+                              className="aa-input"
+                              style={{ fontSize: 12.5, padding: '5px 8px', width: 125 }}
+                              placeholder="Owner"
+                              value={entry.owner || ''}
+                              onChange={e => updateSection(sec.title, () => ({ owner: e.target.value }))}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="date"
+                              className="aa-input"
+                              style={{ fontSize: 12.5, padding: '5px 8px', width: 132 }}
+                              value={entry.dueDate || ''}
+                              onChange={e => updateSection(sec.title, () => ({ dueDate: e.target.value }))}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: History & Score Comparison */}
+          {workspaceTab === 'history' && (
+            <div className="card" style={{ padding: 18 }}>
+              <h3 style={{ margin: 0 }}>Brand Audit History &amp; Score Comparison ({accountName})</h3>
+              <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+                Compare your current audit score against earlier saved audits for {accountName}.
+              </p>
+              {brandHistory.length === 0 ? (
+                <div className="empty-state" style={{ padding: 28 }}>
+                  <h3>No previous audits saved for {accountName}</h3>
+                  <p>Save this audit now; future re-audits will show month-over-month score improvements and section diffs here.</p>
+                </div>
+              ) : (
+                <div className="aa-history-grid">
+                  {brandHistory.map(prev => {
+                    const delta = summary.healthScore !== null && prev.healthScore !== null ? summary.healthScore - prev.healthScore : null;
+                    return (
+                      <div key={prev._id} className="aa-history-card">
+                        <div className="aa-saved-top">
+                          <strong>{new Date(prev.updatedAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</strong>
+                          <span className="aa-score-pill">
+                            {prev.healthScore ?? '—'}/100
+                            {delta !== null && ` (${delta >= 0 ? `+${delta}` : delta} now)`}
+                          </span>
+                        </div>
+                        <div className="aa-saved-meta">
+                          <span>Auditor: {prev.auditorName || prev.auditor?.name || 'Team'}</span>
+                          <span>Good: {prev.counts?.good || 0}</span>
+                          <span>Needs work: {prev.counts?.needsWork || 0}</span>
+                          <span>Critical: {prev.counts?.critical || 0}</span>
+                        </div>
+                        <div className="aa-diff-list">
+                          {AUDIT_SECTIONS.map(sec => {
+                            const oldSt = prev.sections?.[sec.title]?.status || '—';
+                            const curSt = sectionData[sec.title]?.status || '—';
+                            if (oldSt === curSt) return null;
+                            return (
+                              <div key={sec.title} className="aa-diff-row">
+                                <span>{sec.title}</span>
+                                <span><strong>{oldSt}</strong> &rarr; <strong>{curSt}</strong></span>
+                              </div>
+                            );
+                          }).filter(Boolean)}
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ marginTop: 8 }}
+                          onClick={() => openSavedAudit(prev._id, false)}
+                        >
+                          Open Historical Audit
+                        </button>
                       </div>
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Sticky Bottom Export Bar */}
           <div className="card aa-bottom-bar">
@@ -932,6 +1555,22 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
             </div>
           </div>
         </>
+      )}
+
+      {/* Image Lightbox Modal */}
+      {lightboxShot && createPortal(
+        <div className="aa-lightbox" onClick={() => setLightboxShot(null)}>
+          <div className="aa-lightbox-inner" onClick={e => e.stopPropagation()}>
+            <div className="aa-lightbox-bar">
+              <strong>{lightboxShot.label}</strong>
+              <button type="button" className="btn btn-sm" onClick={() => setLightboxShot(null)}>
+                <IconX size={14} /> Close
+              </button>
+            </div>
+            <img src={lightboxShot.src} alt={lightboxShot.label} />
+          </div>
+        </div>,
+        document.body,
       )}
 
       {/* Printable Report Preview Portal */}
@@ -966,6 +1605,21 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                 <span>{summary.good} Good · {summary.needsWork} Needs work · {summary.critical} Critical</span>
               </div>
             </div>
+
+            <div className="aa-report-pillars">
+              {summary.pillarScores.map(p => (
+                <div key={p.key} className="aa-report-pillar">
+                  <small>{p.label}</small>
+                  <strong style={{ color: p.color }}>{p.score !== null ? `${p.score}%` : `${p.rated}/${p.total} rated`}</strong>
+                </div>
+              ))}
+            </div>
+
+            {brandSnapshot && (
+              <div className="aa-report-hub-box">
+                <strong>Live Amazon.in Seller Hub Snapshot ({brandSnapshot.totalAsins} Tracked ASINs):</strong> Avg Rating {brandSnapshot.avgRating}★ ({brandSnapshot.totalReviews.toLocaleString('en-IN')} reviews) · Avg LQS {brandSnapshot.avgLqs}/100 · A+ {brandSnapshot.aPlusPct}% · Video {brandSnapshot.videoPct}% · FBA {brandSnapshot.fbaSharePct}%
+              </div>
+            )}
 
             {AUDIT_SECTIONS.map(sec => {
               const entry = sectionData[sec.title] || {};

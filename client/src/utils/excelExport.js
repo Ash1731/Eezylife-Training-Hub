@@ -398,6 +398,8 @@ export function exportAccountAuditWorkbook({
   sectionData = {},
   analyzeSection,
   recommendedActions = {},
+  pillarsMeta = [],
+  brandSnapshot = null,
 }) {
   const dateStr = new Date().toLocaleDateString('en-IN', { dateStyle: 'long' });
   const channelLabel = channels.length ? channels.join(', ') : 'E-Commerce';
@@ -408,7 +410,7 @@ export function exportAccountAuditWorkbook({
   const critCount = countOf('Critical');
   const score = rated.length ? Math.round((goodCount * 100 + needsCount * 50) / rated.length) : null;
 
-  // Sheet 1: Executive Summary
+  // Sheet 1: Executive Summary (16-section Scorecard)
   const summaryRows = sectionsMeta.map((sec, idx) => {
     const entry = sectionData[sec.title] || {};
     const findings = analyzeSection ? analyzeSection(sec, entry) : [];
@@ -416,6 +418,7 @@ export function exportAccountAuditWorkbook({
     const shotCount = Object.values(entry.shots || {}).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0);
     return [
       idx + 1,
+      sec.pillar || 'General',
       sec.title,
       entry.status || 'Not rated',
       entry.priority || (entry.status === 'Critical' ? 'High' : entry.status === 'Needs work' ? 'Medium' : 'Low'),
@@ -434,6 +437,7 @@ export function exportAccountAuditWorkbook({
     bannerColor: '1E1035',
     columns: [
       { header: '#', width: 5, align: 'center' },
+      { header: 'Pillar', width: 22, bold: true },
       { header: 'Audit Section', width: 25, bold: true },
       { header: 'Status', width: 15, statusBadge: true },
       { header: 'Priority', width: 12, statusBadge: true },
@@ -446,6 +450,58 @@ export function exportAccountAuditWorkbook({
     ],
     rows: summaryRows,
   });
+
+  // Pillar Breakdown sheet (when pillarsMeta is supplied)
+  const pillarRows = (pillarsMeta || []).map(p => {
+    const secs = sectionsMeta.filter(s => s.pillar === p.key);
+    const rSecs = secs.filter(s => sectionData[s.title]?.status);
+    const pGood = rSecs.filter(s => sectionData[s.title]?.status === 'Good').length;
+    const pWarn = rSecs.filter(s => sectionData[s.title]?.status === 'Needs work').length;
+    const pCrit = rSecs.filter(s => sectionData[s.title]?.status === 'Critical').length;
+    const pScore = rSecs.length ? Math.round((pGood * 100 + pWarn * 50) / rSecs.length) : 0;
+    const pillarBadge = !rSecs.length ? 'Not rated' : pScore >= 75 ? 'Good' : pScore >= 45 ? 'Needs work' : 'Critical';
+    return [
+      p.label,
+      `${rSecs.length} / ${secs.length}`,
+      pGood,
+      pWarn,
+      pCrit,
+      rSecs.length ? `${pScore}%` : '—',
+      pillarBadge,
+      secs.map(s => s.title).join(', '),
+    ];
+  });
+  if (brandSnapshot && brandSnapshot.totalAsins > 0) {
+    pillarRows.push([
+      `Live Amazon.in Hub Snapshot (${brandSnapshot.totalAsins} ASINs)`,
+      `${brandSnapshot.totalAsins} Tracked`,
+      brandSnapshot.inStockCount,
+      brandSnapshot.lowLqsCount,
+      brandSnapshot.stockIssueCount,
+      `Avg LQS ${brandSnapshot.avgLqs}/100`,
+      brandSnapshot.stockIssueCount > 0 ? 'Needs work' : 'Good',
+      `Avg Rating ${brandSnapshot.avgRating}★ (${brandSnapshot.totalReviews} reviews) · FBA ${brandSnapshot.fbaSharePct}% · A+ ${brandSnapshot.aPlusPct}% · Video ${brandSnapshot.videoPct}%`,
+    ]);
+  }
+
+  const wsPillars = pillarRows.length
+    ? buildFormattedSheet({
+        title: `PILLAR HEALTH SCORECARD — ${String(accountName || 'Brand').toUpperCase()}`,
+        subtitle: `Departmental health summary across Compliance, Catalog Quality, Fulfilment & CX, and Growth`,
+        bannerColor: '4C1D95',
+        columns: [
+          { header: 'Health Pillar / Metric', width: 32, bold: true },
+          { header: 'Sections Rated', width: 15, align: 'center' },
+          { header: 'Good', width: 10, align: 'right' },
+          { header: 'Needs Work', width: 12, align: 'right' },
+          { header: 'Critical', width: 10, align: 'right' },
+          { header: 'Pillar Score', width: 14, align: 'center', bold: true },
+          { header: 'Health Status', width: 14, statusBadge: true },
+          { header: 'Included Sections / Live Notes', width: 52 },
+        ],
+        rows: pillarRows,
+      })
+    : null;
 
   // Sheet 2: Detailed Field-Level Audit
   const detailRows = [];
@@ -530,12 +586,14 @@ export function exportAccountAuditWorkbook({
   });
 
   const slug = String(accountName || 'brand').trim().replace(/[^\w -]/g, '').replace(/\s+/g, '-') || 'brand';
+  const sheets = [
+    { name: 'Executive Summary', worksheet: wsSummary },
+    ...(wsPillars ? [{ name: 'Pillar Scorecard', worksheet: wsPillars }] : []),
+    { name: 'Detailed Audit', worksheet: wsDetails },
+    { name: 'Action Plan', worksheet: wsActions },
+  ];
   saveWorkbook(
-    [
-      { name: 'Executive Summary', worksheet: wsSummary },
-      { name: 'Detailed Audit', worksheet: wsDetails },
-      { name: 'Action Plan', worksheet: wsActions },
-    ],
+    sheets,
     `${slug}-Account-Audit-${new Date().toISOString().slice(0, 10)}.xlsx`,
   );
 }
