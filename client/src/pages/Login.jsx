@@ -56,7 +56,7 @@ export default function Login({ onLogin }) {
   return (
     <div className="login-page">
       <div className="login-side">
-        <WaveGrid color="rgba(209, 184, 255, 0.78)" spacing={28} amplitude={10} speed={0.0014} dotSize={1.7} />
+        <WaveGrid color="rgba(210, 167, 200, 0.78)" spacing={28} amplitude={10} speed={0.0014} dotSize={1.7} />
         <div className="login-side-eyebrow">
           <span className="login-side-bar" />
           <span>Eezylife Systems</span>
@@ -118,7 +118,7 @@ export default function Login({ onLogin }) {
       </div>
 
       <div className="login-form-wrap">
-        <WaveGrid color="rgba(47, 134, 195, 0.42)" spacing={26} amplitude={8} speed={0.0011} dotSize={1.45} />
+        <WaveGrid color="rgba(165, 107, 159, 0.35)" spacing={26} amplitude={8} speed={0.0011} dotSize={1.45} />
         <form className="login-card" onSubmit={submit}>
           <div className="login-card-brand">
             <img src="/eezylife-logo.png" alt="Eezylife Systems" className="login-card-logo" />

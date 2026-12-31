@@ -81,8 +81,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
   const [employees, setEmployees] = useState(() => getCached('admin:employees', []));
   const [trainings, setTrainings] = useState(() => getCached('admin:trainings', []));
   const [notice, setNotice] = useState({ type: '', text: '' });
-  const [createdCreds, setCreatedCreds] = useState(null);
-  const [revealedPw, setRevealedPw] = useState({});
   const [editingEmp, setEditingEmp] = useState(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editingTr, setEditingTr] = useState(null);
@@ -270,18 +268,11 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         trainingDate: empForm.trainingDate ? new Date(empForm.trainingDate).toISOString() : undefined,
       };
       const { data } = await api.post('/admin/employees', payload);
-      setCreatedCreds({
-        name: data.name || empForm.name,
-        email: data.email,
-        tempPassword: data.tempPassword,
-        emailSent: !!data.emailSent,
-        warning: data.warning || '',
-      });
       if (data.warning) {
         setNotice({ type: 'warning', text: data.warning });
         toast?.warning('Employee created, but email failed.');
       } else {
-        setNotice({ type: 'success', text: `Employee registered (${data.email}). Login details emailed.` });
+        setNotice({ type: 'success', text: `Employee registered (${data.email}). Login invite emailed.` });
         toast?.success(`Employee registered (${data.email}).`);
       }
       if (data.windowWarning) toast?.warning(data.windowWarning, 6000);
@@ -305,20 +296,12 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         setConfirmBusy(true);
         try {
           const { data } = await api.post(`/admin/employees/${emp._id}/reset-password`);
-          setCreatedCreds({
-            name: emp.name,
-            email: data.email,
-            tempPassword: data.tempPassword,
-            emailSent: !!data.emailSent,
-            warning: data.warning || '',
-          });
-          setRevealedPw(prev => ({ ...prev, [emp._id]: true }));
           if (data.queued) {
             toast?.success(`Password reset! Email sending to ${data.email}.`);
           } else if (data.emailSent) {
-            toast?.success(`New temporary password emailed to ${data.email}.`);
+            toast?.success(`New password reset emailed to ${data.email}.`);
           } else {
-            toast?.warning('New temp password created, but email failed.');
+            toast?.warning('Password reset created, but email delivery failed.');
           }
           setConfirmState(null);
           await loadAll();
@@ -546,7 +529,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         setConfirmBusy(true);
         try {
           await api.delete(`/admin/employees/${emp._id}`);
-          if (createdCreds?.email === emp.email) setCreatedCreds(null);
           toast?.success(`Deleted ${emp.name} (${emp.email}). Email is now free to reuse.`);
           setConfirmState(null);
           await loadAll();
@@ -935,7 +917,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
           <div className="page-header" style={{ marginBottom: 0 }}>
             <div>
               <h1>Employees</h1>
-              <p className="page-subtitle">Manage accounts, roles, login credentials, and assigned monthly trainings.</p>
+              <p className="page-subtitle">Manage team accounts, roles, and assigned monthly trainings.</p>
             </div>
             <button
               type="button"
@@ -1071,48 +1053,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             </form>
           )}
 
-          {createdCreds && (
-            <div className="creds-card">
-              <div className="creds-head">
-                <div>
-                  <strong>Login details for {createdCreds.name}</strong>
-                  <div className="page-subtitle">
-                    {createdCreds.emailSent
-                      ? 'Email sent successfully with temporary password.'
-                      : createdCreds.warning || 'Email could not be sent — share these details manually.'}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => copyText(`Email: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}`, 'Login details')}
-                  >
-                    Copy details
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => setCreatedCreds(null)}
-                    aria-label="Dismiss login details"
-                  >
-                    <IconX size={15} />
-                  </button>
-                </div>
-              </div>
-              <div className="creds-grid">
-                <div>
-                  <span className="creds-label">Login Email</span>
-                  <div className="creds-value">{createdCreds.email}</div>
-                </div>
-                <div>
-                  <span className="creds-label">Temporary Password</span>
-                  <div className="creds-value mono">{createdCreds.tempPassword}</div>
-                </div>
-              </div>
-            </div>
-          )}
-
           <div className="emp-table-toolbar">
             <div className="emp-search-box">
               <IconSearch size={15} />
@@ -1166,7 +1106,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               <thead>
                 <tr>
                   <th>Employee</th>
-                  <th>Login Details</th>
+                  <th>Work Email</th>
                   <th>Assigned Topic</th>
                   <th>Training Date</th>
                   <th>Progress</th>
@@ -1207,34 +1147,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                       </td>
                       <td>
                         <div style={{ fontSize: 12.5, fontWeight: 500 }}>{emp.email}</div>
-                        {emp.tempPassword ? (
-                          <div className="emp-pw-row">
-                            <span className="mono emp-pw-text">
-                              {revealedPw[emp._id] ? emp.tempPassword : '••••••••••'}
-                            </span>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              style={{ padding: '2px 5px' }}
-                              onClick={() => setRevealedPw(p => ({ ...p, [emp._id]: !p[emp._id] }))}
-                              title={revealedPw[emp._id] ? 'Hide password' : 'Show password'}
-                            >
-                              {revealedPw[emp._id] ? <IconEyeOff size={14} /> : <IconEye size={14} />}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              style={{ padding: '2px 6px', fontSize: 11 }}
-                              onClick={() => copyText(emp.tempPassword, 'Temp password')}
-                            >
-                              Copy
-                            </button>
-                          </div>
-                        ) : (
-                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                            {emp.mustChangePassword ? 'No temp pass saved' : 'Password changed by user'}
-                          </div>
-                        )}
                       </td>
                       <td>{emp.assignedTopic || emp.latestAssignment?.training?.topic || '—'}</td>
                       <td>

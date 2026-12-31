@@ -2055,89 +2055,44 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                 </a>
               </div>
             </div>
-            <div className="amz-ext-hero-side">
-              <div className="amz-ext-mark">E</div>
-              <div className="amz-ext-side-copy">
-                <strong>Protected Access</strong>
-                <span>Unsigned users only see a Sign In lock pill on Amazon.in. Click it to log in right on the page.</span>
-                <small>Signed in as: {user?.email || 'Employee'}</small>
-              </div>
-            </div>
           </section>
 
-          <div className="amz-ext-grid">
-            <section className="panel amz-ext-card">
-              <h3>Option 1: Free 1-Click in Chrome / Brave / Edge (₹0)</h3>
-              <p className="amz-ext-card-sub">
-                Works immediately with <strong>no $5 fee</strong>, <strong>no global Developer Mode</strong>, and <strong>auto-updates</strong> whenever Eezylife updates the tool:
-              </p>
-              <ol className="amz-ext-steps">
-                <li>
-                  <span className="amz-ext-step-num">1</span>
-                  <div>
-                    <strong>Add Free Tampermonkey (One Time)</strong>
-                    <p>
-                      Click <strong>Step 1: Add Tampermonkey (Free)</strong> above to open the official Chrome Web Store and click <strong>Add to Chrome</strong>.
-                      On Chrome 138+, open <code>chrome://extensions</code> → Tampermonkey → <strong>Details</strong> → turn ON <strong>Allow User Scripts</strong>.
-                    </p>
-                  </div>
-                </li>
-                <li>
-                  <span className="amz-ext-step-num">2</span>
-                  <div>
-                    <strong>Click &ldquo;Install Free Script&rdquo; Above</strong>
-                    <p>
-                      Tampermonkey opens a confirmation tab for <code>eezylife-amazon.user.js</code>. Click <strong>Install</strong> — it auto-updates from this website.
-                    </p>
-                  </div>
-                </li>
-                <li>
-                  <span className="amz-ext-step-num">3</span>
-                  <div>
-                    <strong>Sign In Directly on Amazon.in</strong>
-                    <p>
-                      Open any <code>amazon.in</code> product or search page, click the <strong>Eezylife Extension · Sign in</strong> pill, and enter your Eezylife work email &amp; password.
-                    </p>
-                  </div>
-                </li>
-              </ol>
-            </section>
-
-            <section className="panel amz-ext-card amz-ext-store-note">
-              <div className="amz-ext-note-head">
-                <IconCheckCircle size={16} />
-                <h3>Option 2: Microsoft Edge Add-ons Store (₹0 Free)</h3>
-              </div>
-              <p className="amz-ext-card-sub">
-                Want a <strong>real official Store link</strong> with zero helper extensions and zero Developer Mode — completely free?{' '}
-                <strong>Microsoft Edge Add-ons charges $0</strong> and uses our exact same extension ZIP:
-              </p>
-              <ul className="amz-ext-checklist">
-                <li>
-                  <IconCheckCircle size={15} />
-                  <span>Sign up free at <strong>partner.microsoft.com/dashboard/microsoftedge</strong> (<strong>$0 fee</strong> — no card needed).</span>
-                </li>
-                <li>
-                  <IconCheckCircle size={15} />
-                  <span>Upload <code>eezylife-amazon-extension.zip</code> and set Visibility to <strong>Hidden / Unlisted</strong> (only Eezylife staff with the link can install).</span>
-                </li>
-                <li>
-                  <IconCheckCircle size={15} />
-                  <span>Add <code>VITE_EXTENSION_STORE_URL=&lt;edge-store-link&gt;</code> in Vercel env vars — the main button above switches to a 1-click Store link.</span>
-                </li>
-              </ul>
-              <div className="amz-ext-status-line">
-                <span className={`badge ${EXTENSION_STORE_URL ? 'completed' : 'pending'}`}>
-                  {EXTENSION_STORE_URL ? 'Store Link Active' : 'Free Script Ready'}
-                </span>
-                <span>
-                  {EXTENSION_STORE_URL
-                    ? 'Employees install in 1 click from the official Extension Store.'
-                    : 'No $5 Chrome Web Store fee needed — both options above are 100% free.'}
-                </span>
-              </div>
-            </section>
-          </div>
+          <section className="panel amz-ext-card">
+            <h3>3-Step Free Setup in Chrome / Brave / Edge</h3>
+            <p className="amz-ext-card-sub">
+              Auto-updates whenever Eezylife publishes improvements — zero Chrome Store fees or Developer Mode required:
+            </p>
+            <ol className="amz-ext-steps">
+              <li>
+                <span className="amz-ext-step-num">1</span>
+                <div>
+                  <strong>Add Free Tampermonkey (One Time)</strong>
+                  <p>
+                    Click <strong>Step 1: Add Tampermonkey (Free)</strong> above and click <strong>Add to Chrome</strong>.
+                    On Chrome 138+, open <code>chrome://extensions</code> → Tampermonkey → <strong>Details</strong> → turn ON <strong>Allow User Scripts</strong>.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <span className="amz-ext-step-num">2</span>
+                <div>
+                  <strong>Click &ldquo;Install Free Script&rdquo; Above</strong>
+                  <p>
+                    Tampermonkey opens a confirmation tab for <code>eezylife-amazon.user.js</code>. Click <strong>Install</strong> to activate live Amazon.in sync.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <span className="amz-ext-step-num">3</span>
+                <div>
+                  <strong>Sign In Directly on Amazon.in</strong>
+                  <p>
+                    Open any <code>amazon.in</code> product or search page, click the <strong>Eezylife Extension</strong> pill, and log in with your Eezylife work email &amp; password.
+                  </p>
+                </div>
+              </li>
+            </ol>
+          </section>
 
           <section className="panel amz-ext-card">
             <div className="amz-ext-feat-head">

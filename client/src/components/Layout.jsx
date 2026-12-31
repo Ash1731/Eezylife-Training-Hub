@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { clearCache } from '../api.js';
-import { IconSearch, IconLogout, IconEye, IconEyeOff, IconMenu, IconX } from './Icons.jsx';
+import { IconSearch, IconLogout, IconEye, IconEyeOff, IconMenu, IconX, IconChevronsLeft, IconChevronsRight } from './Icons.jsx';
 import { initialsOf } from './VideoCard.jsx';
 import { Alert, useToast } from './Toast.jsx';
 import ProfileModal from './ProfileModal.jsx';
@@ -25,6 +25,25 @@ export default function Layout({
   const [pwSaving, setPwSaving] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('ezy_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  function toggleSidebar() {
+    setSidebarCollapsed(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem('ezy_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // ignore storage error
+      }
+      return next;
+    });
+  }
 
   const todayDay = new Date().getDate();
   const inWindow = todayDay >= 1 && todayDay <= 15;
@@ -214,7 +233,7 @@ export default function Layout({
                     else navigate(item.to || '/dashboard');
                   }}
                 >
-                  {item.icon}
+                  <span className="nav-icon-wrap">{item.icon}</span>
                   <span>{item.label}</span>
                 </button>
               ))}
@@ -236,32 +255,60 @@ export default function Layout({
 
       <div className="app-shell">
         {navItems.length > 0 && (
-          <aside className="sidebar" aria-label="Primary navigation">
-            <div className="sidebar-workspace">
-              <span className="sidebar-ws-avatar">{initialsOf(user?.name)}</span>
-              <div className="sidebar-ws-meta">
-                <strong>{user?.name || 'Eezylife Member'}</strong>
-                <span className="sidebar-ws-role">
-                  <span className="sidebar-ws-dot" />
-                  {user?.role === 'admin' ? 'Admin Workspace' : 'Employee Portal'}
-                </span>
+          <aside className={`sidebar${sidebarCollapsed ? ' is-collapsed' : ''}`} aria-label="Primary navigation">
+            <div className="sidebar-top-row">
+              <div className="sidebar-workspace">
+                <span className="sidebar-ws-avatar">{initialsOf(user?.name)}</span>
+                {!sidebarCollapsed && (
+                  <div className="sidebar-ws-meta">
+                    <strong>{user?.name || 'Eezylife Member'}</strong>
+                    <span className="sidebar-ws-role">
+                      <span className="sidebar-ws-dot" />
+                      {user?.role === 'admin' ? 'Admin Workspace' : 'Employee Portal'}
+                    </span>
+                  </div>
+                )}
               </div>
+              <button
+                type="button"
+                className="sidebar-collapse-btn"
+                onClick={toggleSidebar}
+                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'}
+                title={sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'}
+              >
+                {sidebarCollapsed ? <IconChevronsRight size={15} /> : <IconChevronsLeft size={15} />}
+              </button>
             </div>
 
-            <div className="sidebar-label">Navigation</div>
+            {!sidebarCollapsed && <div className="sidebar-label">Navigation</div>}
             <nav className="sidebar-nav-list">
               {navItems.map(item => (
                 <button
                   key={item.key}
                   type="button"
+                  data-tip={item.label}
+                  aria-label={item.label}
+                  title={sidebarCollapsed ? item.label : undefined}
                   className={`nav-item${activeKey === item.key ? ' active' : ''}`}
                   onClick={() => (onSelectNav ? onSelectNav(item.key) : navigate(item.to || '/dashboard'))}
                 >
-                  {item.icon}
-                  <span>{item.label}</span>
+                  <span className="nav-icon-wrap">{item.icon}</span>
+                  <span className="nav-item-label">{item.label}</span>
                 </button>
               ))}
             </nav>
+
+            <div className="sidebar-collapse-foot">
+              <button
+                type="button"
+                className="sidebar-expand-pill"
+                onClick={toggleSidebar}
+                title={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
+              >
+                {sidebarCollapsed ? <IconChevronsRight size={15} /> : <IconChevronsLeft size={15} />}
+                {!sidebarCollapsed && <span>Minimize Sidebar</span>}
+              </button>
+            </div>
           </aside>
         )}
 
@@ -310,17 +357,6 @@ export default function Layout({
               <button type="button" onClick={() => setProfileOpen(true)}>My Profile</button>
               <button type="button" className="aff-signout" onClick={handleLogout}>Sign out</button>
             </nav>
-          </div>
-
-          <div className="aff-col">
-            <div className="aff-col-title">System Status</div>
-            <div className="aff-status-card">
-              <div className="aff-status-row">
-                <span className={`aff-dot ${inWindow ? 'is-open' : 'is-notice'}`} />
-                <span>Training window: <strong>1st–15th</strong></span>
-              </div>
-              <div className="aff-status-sub">Auto meeting reminders · 2× day-before (9 AM &amp; 6 PM)</div>
-            </div>
           </div>
         </div>
 

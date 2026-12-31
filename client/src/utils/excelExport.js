@@ -77,7 +77,7 @@ function estimateRowHeight(rowValues, colWidths) {
 export function buildFormattedSheet({
   title,
   subtitle = '',
-  bannerColor = '1E1035',
+  bannerColor = '2E1A2E',
   columns = [],
   rows = [],
   totalsRow = null,
@@ -176,7 +176,7 @@ export function buildFormattedSheet({
     if (!ws[ref]) ws[ref] = { t: 's', v: '' };
     ws[ref].s = {
       font: { name: 'Calibri', sz: 10.5, bold: true, color: { rgb: 'FFFFFF' } },
-      fill: { fgColor: { rgb: '0E2436' } },
+      fill: { fgColor: { rgb: '563054' } },
       alignment: { vertical: 'center', horizontal: columns[c]?.align || 'center', wrapText: true },
       border: BORDER_HEADER,
     };
@@ -297,7 +297,7 @@ export function exportStyledTableWorkbook({
   sheetName = 'Data',
   title,
   subtitle = '',
-  bannerColor = '1E1035',
+  bannerColor = '2E1A2E',
   columns,
   rows,
   totalsRow = null,
@@ -372,7 +372,7 @@ export function exportSettlementWorkbook({ rows = [], computeProfit, filename })
   const ws = buildFormattedSheet({
     title: 'PRICE LIST & AMAZON.IN SETTLEMENT SHEET — EEZYLIFE SYSTEMS',
     subtitle: `Generated: ${today}  |  Products: ${rows.length}  |  Amazon.in 2026 Referral Slab (<₹1,000 = 0% Referral) + 18% GST on Fees`,
-    bannerColor: '1E1035',
+    bannerColor: '2E1A2E',
     columns,
     rows: sheetRows,
     totalsRow,
@@ -434,7 +434,7 @@ export function exportAccountAuditWorkbook({
   const wsSummary = buildFormattedSheet({
     title: `EEZYLIFE SYSTEMS · ACCOUNT AUDIT — ${String(accountName || 'Brand').toUpperCase()}`,
     subtitle: `Date: ${dateStr}  |  Auditor: ${auditorName || 'Eezylife Team'}  |  Channels: ${channelLabel}  |  Health Score: ${score !== null ? `${score}/100` : 'Not rated'} (${rated.length}/${sectionsMeta.length} rated · Good: ${goodCount}, Needs work: ${needsCount}, Critical: ${critCount})`,
-    bannerColor: '1E1035',
+    bannerColor: '2E1A2E',
     columns: [
       { header: '#', width: 5, align: 'center' },
       { header: 'Pillar', width: 22, bold: true },
@@ -488,7 +488,7 @@ export function exportAccountAuditWorkbook({
     ? buildFormattedSheet({
         title: `PILLAR HEALTH SCORECARD — ${String(accountName || 'Brand').toUpperCase()}`,
         subtitle: `Departmental health summary across Compliance, Catalog Quality, Fulfilment & CX, and Growth`,
-        bannerColor: '4C1D95',
+        bannerColor: '563054',
         columns: [
           { header: 'Health Pillar / Metric', width: 32, bold: true },
           { header: 'Sections Rated', width: 15, align: 'center' },
@@ -525,7 +525,7 @@ export function exportAccountAuditWorkbook({
   const wsDetails = buildFormattedSheet({
     title: `DETAILED CHECKLIST — ${String(accountName || 'Brand').toUpperCase()}`,
     subtitle: `Every parameter audited across all ${sectionsMeta.length} account health pillars  |  Channels: ${channelLabel}`,
-    bannerColor: '0E2436',
+    bannerColor: '2E1A2E',
     columns: [
       { header: 'Sec #', width: 7, align: 'center' },
       { header: 'Section', width: 24, bold: true },
@@ -570,7 +570,7 @@ export function exportAccountAuditWorkbook({
   const wsActions = buildFormattedSheet({
     title: `PRIORITY ACTION PLAN — ${String(accountName || 'Brand').toUpperCase()}`,
     subtitle: `Critical & Needs Work items sorted by urgency  |  Total Action Items: ${actionRows.length}`,
-    bannerColor: '7C2D12',
+    bannerColor: '7D4A78',
     columns: [
       { header: 'Step', width: 7, align: 'center' },
       { header: 'Priority', width: 12, statusBadge: true },
