@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.30
+// @version      2.0.31
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -247,7 +247,7 @@
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.30', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.31', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -262,7 +262,7 @@
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.30';
+  window.__EEZY_VERSION__ = '2.0.31';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
@@ -281,7 +281,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.30';
+    '2.0.31';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1802,6 +1802,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
           <div class="eezy-m-foot">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <span class="eezy-powered">Powered by ${logoImg('eezy-logo-sm')}</span>
+              <span style="font-size:11px;font-weight:700;color:#6d28d9;background:#F2E9FF;border:1px solid #D1B8FF;padding:2px 7px;border-radius:999px;">v${EXT_VERSION}</span>
               <div id="eezy-m-status" style="font-size:12px;font-weight:600;color:#475569;">Real-time data read directly from Amazon.in.</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -2708,6 +2709,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
               : (!p.hasBuyBox
                 ? '<span class="eezy-live-tag" style="background:#fffbeb;color:#b45309;border-color:#fde68a;">● No Buy Box</span>'
                 : '<span class="eezy-live-tag">● Live</span>')}
+            <span style="font-size:10.5px;font-weight:800;color:#6d28d9;background:#F2E9FF;border:1px solid #D1B8FF;padding:2px 7px;border-radius:999px;">v${EXT_VERSION}</span>
           </div>
           <div class="eezy-strip-actions">
             <button type="button" class="eezy-sbtn" id="eezy-s-deliv">🚚 Delivery Timelines</button>

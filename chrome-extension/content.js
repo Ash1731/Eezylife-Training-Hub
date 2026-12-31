@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.30';
+    '2.0.31';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -1523,6 +1523,7 @@
           <div class="eezy-m-foot">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <span class="eezy-powered">Powered by ${logoImg('eezy-logo-sm')}</span>
+              <span style="font-size:11px;font-weight:700;color:#6d28d9;background:#F2E9FF;border:1px solid #D1B8FF;padding:2px 7px;border-radius:999px;">v${EXT_VERSION}</span>
               <div id="eezy-m-status" style="font-size:12px;font-weight:600;color:#475569;">Real-time data read directly from Amazon.in.</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -2429,6 +2430,7 @@
               : (!p.hasBuyBox
                 ? '<span class="eezy-live-tag" style="background:#fffbeb;color:#b45309;border-color:#fde68a;">● No Buy Box</span>'
                 : '<span class="eezy-live-tag">● Live</span>')}
+            <span style="font-size:10.5px;font-weight:800;color:#6d28d9;background:#F2E9FF;border:1px solid #D1B8FF;padding:2px 7px;border-radius:999px;">v${EXT_VERSION}</span>
           </div>
           <div class="eezy-strip-actions">
             <button type="button" class="eezy-sbtn" id="eezy-s-deliv">🚚 Delivery Timelines</button>
