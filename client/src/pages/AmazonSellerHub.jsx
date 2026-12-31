@@ -75,9 +75,10 @@ const EMPTY_FORM = {
   shippingFee: 65,
   gstPct: 18,
   miscFee: 20,
+  adPct: 5,
   weightSlab: '500g',
-  shippingZone: 'Regional',
-  zeroRefUnder1k: false,
+  shippingZone: 'National',
+  zeroRefUnder1k: true,
   bsr: 1200,
   bsrCategory: '',
   bsrSubRank: 0,
@@ -155,19 +156,41 @@ function computeProfit(p) {
   const shipping = Number(p.shippingFee) || 0;
   const misc = Number(p.miscFee) || 0;
   const gstPct = Number(p.gstPct) || 0;
+  const adPct = Number(p.adPct ?? 0) || 0;
 
   const referralFee = +(price * (effectiveRefPct / 100)).toFixed(2);
   const amazonFeesExclGst = +(referralFee + shipping + misc).toFixed(2);
-  // sell.amazon.in: mandatory 18% GST on all Amazon marketplace service fees
+  // sell.amazon.in: mandatory 18% GST on Total Charges (Referral + Closing + Shipping)
   const feeGst = +(amazonFeesExclGst * 0.18).toFixed(2);
-  const amazonSettlement = +(price - amazonFeesExclGst - feeGst).toFixed(2);
-  // Tax-inclusive MRP Product GST component
+  const totalAmazonFee = +(amazonFeesExclGst + feeGst).toFixed(2);
+  // Bank Settlement (inc GST)
+  const amazonSettlement = +(price - totalAmazonFee).toFixed(2);
+  // Advertisement (% of Selling Price)
+  const adFee = +(price * (adPct / 100)).toFixed(2);
+  // Net Settlement (after Ads, before Product Yield / Product GST)
+  const netSettlement = +(amazonSettlement - adFee).toFixed(2);
+  // Optional Tax-inclusive MRP Product GST component
   const gstAmount = gstPct > 0 ? +(price - price / (1 + gstPct / 100)).toFixed(2) : 0;
-  const totalCosts = +(cogs + amazonFeesExclGst + feeGst + gstAmount).toFixed(2);
-  const netProfit = +(price - totalCosts).toFixed(2);
+  const totalCosts = +(cogs + totalAmazonFee + adFee + gstAmount).toFixed(2);
+  const netProfit = +(netSettlement - cogs - gstAmount).toFixed(2);
   const marginPct = price > 0 ? +((netProfit / price) * 100).toFixed(1) : 0;
   const roiPct = cogs > 0 ? +((netProfit / cogs) * 100).toFixed(1) : 0;
-  const breakevenAcos = marginPct > 0 ? marginPct : 0;
+  const breakevenAcos = price > 0 ? +(((amazonSettlement - cogs - gstAmount) / price) * 100).toFixed(1) : 0;
+
+  // Estimate minimum Selling Price required to recover Product Yield (COGS)
+  const feeBase = (misc + shipping) * 1.18;
+  const fixedTake = cogs + feeBase;
+  const gstFrac = gstPct > 0 ? (1 - 1 / (1 + gstPct / 100)) : 0;
+  const varRateUnder1k = (adPct / 100) + gstFrac;
+  let suggestedSp = 0;
+  if (p.zeroRefUnder1k && varRateUnder1k < 0.99) {
+    const spUnder = Math.ceil(fixedTake / (1 - varRateUnder1k));
+    if (spUnder <= 1000) suggestedSp = spUnder;
+  }
+  if (!suggestedSp) {
+    const varRateOver = ((Number(p.referralPct) || 0) * 1.18) / 100 + (adPct / 100) + gstFrac;
+    if (varRateOver < 0.99) suggestedSp = Math.ceil(fixedTake / (1 - varRateOver));
+  }
 
   return {
     price,
@@ -178,13 +201,38 @@ function computeProfit(p) {
     misc,
     amazonFeesExclGst,
     feeGst,
+    totalAmazonFee,
     amazonSettlement,
+    adPct,
+    adFee,
+    netSettlement,
     gstAmount,
     totalCosts,
     netProfit,
     marginPct,
     roiPct,
-    breakevenAcos,
+    breakevenAcos: breakevenAcos > 0 ? breakevenAcos : 0,
+    suggestedSp,
+  };
+}
+
+function makeCustomProductCalc() {
+  return {
+    ...EMPTY_FORM,
+    title: 'Custom Personal Product',
+    brandName: 'Personal',
+    asin: '',
+    fulfillment: 'Easy Ship',
+    cogs: 100,
+    mrp: 200,
+    sellingPrice: 200,
+    referralPct: 9,
+    shippingFee: 65,
+    miscFee: 2,
+    gstPct: 0,
+    adPct: 5,
+    shippingZone: 'National',
+    zeroRefUnder1k: true,
   };
 }
 
@@ -258,8 +306,13 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
 
   // Interactive Calculator & LQS workspaces
   const [calcTargetId, setCalcTargetId] = useState('');
-  const [calcData, setCalcData] = useState(EMPTY_FORM);
+  const [calcData, setCalcData] = useState(() => makeCustomProductCalc());
   const [calcSaving, setCalcSaving] = useState(false);
+  const [settlementRows, setSettlementRows] = useState(() => getCached('amazon:settlementSheet', []));
+
+  useEffect(() => {
+    setCached('amazon:settlementSheet', settlementRows);
+  }, [settlementRows]);
 
   const [lqsTargetId, setLqsTargetId] = useState('');
   const [lqsData, setLqsData] = useState(EMPTY_FORM);
@@ -311,10 +364,6 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
       const list = Array.isArray(data) ? data : [];
       setProducts(list);
       setCached('amazon:products', list);
-      if (list.length > 0 && !calcTargetId) {
-        setCalcTargetId(list[0]._id);
-        setCalcData(normalizeProduct(list[0]));
-      }
       if (list.length > 0 && !lqsTargetId) {
         setLqsTargetId(list[0]._id);
         setLqsData(normalizeProduct(list[0]));
@@ -1113,240 +1162,489 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
       )}
 
       {tab === 'profit' && (
-        <div className="amz-split">
-          <div className="panel" style={{ padding: 20, display: 'grid', gap: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h2 style={{ fontSize: 17 }}>Amazon.in Fee &amp; Profit Inputs</h2>
-              {products.length > 0 && (
-                <select
-                  className="audit-limit-select"
-                  value={calcTargetId}
-                  onChange={e => {
-                    const found = products.find(x => x._id === e.target.value);
-                    setCalcTargetId(e.target.value);
-                    if (found) setCalcData(normalizeProduct(found));
-                  }}
-                >
-                  <option value="">Custom calculation</option>
-                  {products.map(p => (
-                    <option key={p._id} value={p._id}>{p.brandName} · {p.asin}</option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            <div className="form-row-2">
-              <div className="field">
-                <label>Category Preset</label>
-                <select
-                  value={calcData.category}
-                  onChange={e => {
-                    const preset = CATEGORY_PRESETS.find(c => c.name === e.target.value);
-                    setCalcData(d => ({
-                      ...d,
-                      category: e.target.value,
-                      referralPct: preset ? preset.referralPct : d.referralPct,
-                    }));
-                  }}
-                >
-                  {CATEGORY_PRESETS.map(c => (
-                    <option key={c.name} value={c.name}>{c.name} ({c.referralPct}% ref)</option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label>Fulfillment Type</label>
-                <select
-                  value={calcData.fulfillment}
-                  onChange={e => {
-                    const nextFul = e.target.value;
-                    setCalcData(d => {
-                      const w = d.weightSlab || '500g';
-                      const z = d.shippingZone || 'Regional';
-                      return {
-                        ...d,
-                        fulfillment: nextFul,
-                        shippingFee: getAmazonInShippingFee(nextFul, w, z),
-                        miscFee: getAmazonInClosingFee(d.sellingPrice, nextFul) + getAmazonInPickPackFee(nextFul, w),
-                      };
-                    });
-                  }}
-                >
-                  <option value="FBA">Amazon FBA</option>
-                  <option value="Easy Ship">Amazon Easy Ship</option>
-                  <option value="Self Ship">Self Ship</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="form-row-2">
-              <div className="field">
-                <label>Weight Slab (Actual / Vol.)</label>
-                <select
-                  value={calcData.weightSlab || '500g'}
-                  onChange={e => {
-                    const w = e.target.value;
-                    setCalcData(d => ({
-                      ...d,
-                      weightSlab: w,
-                      shippingFee: getAmazonInShippingFee(d.fulfillment, w, d.shippingZone || 'Regional'),
-                      miscFee: getAmazonInClosingFee(d.sellingPrice, d.fulfillment) + getAmazonInPickPackFee(d.fulfillment, w),
-                    }));
-                  }}
-                >
-                  <option value="500g">Up to 500g</option>
-                  <option value="1kg">501g – 1kg</option>
-                  <option value="2kg">1kg – 2kg</option>
-                  <option value="5kg">2kg – 5kg</option>
-                </select>
-              </div>
-              <div className="field">
-                <label>Shipping Zone (Amazon.in)</label>
-                <select
-                  value={calcData.shippingZone || 'Regional'}
-                  onChange={e => {
-                    const z = e.target.value;
-                    setCalcData(d => ({
-                      ...d,
-                      shippingZone: z,
-                      shippingFee: getAmazonInShippingFee(d.fulfillment, d.weightSlab || '500g', z),
-                    }));
-                  }}
-                >
-                  <option value="Local">Local (Intra-city)</option>
-                  <option value="Regional">Regional (Same zone)</option>
-                  <option value="National">National (Pan-India)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="form-row-2">
-              <div className="field">
-                <label>Selling Price / SP (₹)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={calcData.sellingPrice}
-                  onChange={e => {
-                    const sp = e.target.value;
-                    setCalcData(d => ({
-                      ...d,
-                      sellingPrice: sp,
-                      miscFee: getAmazonInClosingFee(sp, d.fulfillment) + getAmazonInPickPackFee(d.fulfillment, d.weightSlab || '500g'),
-                    }));
-                  }}
-                />
-              </div>
-              <div className="field">
-                <label>Product Cost / COGS (₹)</label>
-                <input type="number" min="0" value={calcData.cogs} onChange={e => setCalcData(d => ({ ...d, cogs: e.target.value }))} />
-              </div>
-            </div>
-
-            <div className="form-row-2">
-              <div className="field">
-                <label>Referral Fee (%)</label>
-                <input type="number" min="0" max="100" step="0.5" value={calcData.referralPct} onChange={e => setCalcData(d => ({ ...d, referralPct: e.target.value }))} />
-              </div>
-              <div className="field">
-                <label>Weight Handling / Shipping (₹)</label>
-                <input type="number" min="0" value={calcData.shippingFee} onChange={e => setCalcData(d => ({ ...d, shippingFee: e.target.value }))} />
-              </div>
-            </div>
-
-            <div className="form-row-2">
-              <div className="field">
-                <label>Product GST Included in SP (%)</label>
-                <select value={calcData.gstPct} onChange={e => setCalcData(d => ({ ...d, gstPct: Number(e.target.value) }))}>
-                  <option value={0}>0% (Exempt)</option>
-                  <option value={5}>5% GST</option>
-                  <option value={12}>12% GST</option>
-                  <option value={18}>18% GST</option>
-                  <option value={28}>28% GST</option>
-                </select>
-              </div>
-              <div className="field">
-                <label>Closing {calcData.fulfillment === 'FBA' ? '+ Pick & Pack ' : ''}(₹)</label>
-                <input type="number" min="0" value={calcData.miscFee} onChange={e => setCalcData(d => ({ ...d, miscFee: e.target.value }))} />
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '8px 10px', background: '#F2E9FF', border: '1px solid #D1B8FF', borderRadius: 9 }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, color: '#3b0764', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={!!calcData.zeroRefUnder1k}
-                  onChange={e => setCalcData(d => ({ ...d, zeroRefUnder1k: e.target.checked }))}
-                  style={{ width: 15, height: 15, accentColor: '#7c3aed' }}
-                />
-                Apply 0% referral fee if SP ≤ ₹1,000 (sell.amazon.in slab)
-              </label>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setCalcData(d => {
-                  const w = d.weightSlab || '500g';
-                  const z = d.shippingZone || 'Regional';
-                  return {
-                    ...d,
-                    shippingFee: getAmazonInShippingFee(d.fulfillment, w, z),
-                    miscFee: getAmazonInClosingFee(d.sellingPrice, d.fulfillment) + getAmazonInPickPackFee(d.fulfillment, w),
-                  };
-                })}
-              >
-                ↻ Sync Slabs
-              </button>
-            </div>
-
-            {calcTargetId && (
-              <button type="button" className="btn btn-primary" onClick={saveCalcToAsin} disabled={calcSaving}>
-                {calcSaving ? 'Saving…' : 'Save Pricing to Selected ASIN'}
-              </button>
-            )}
-          </div>
-
-          <div className="panel amz-calc-result">
-            <div className="amz-profit-hero">
-              <div>
-                <div className="stat-label">Net Profit / Unit</div>
-                <div className="amz-profit-big" style={{ color: liveCalc.netProfit >= 0 ? '#047857' : '#b91c1c' }}>
-                  {fmtInr(liveCalc.netProfit)}
+        <div style={{ display: 'grid', gap: 18 }}>
+          <div className="amz-split">
+            <div className="panel" style={{ padding: 20, display: 'grid', gap: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <div>
+                  <h2 style={{ fontSize: 17, margin: 0 }}>Amazon.in Settlement &amp; Profit Calculator</h2>
+                  <p className="page-subtitle" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                    Calculate personal custom SKUs or any fetched ASIN using your exact Settlement Sheet formula.
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className={`btn btn-sm${!calcTargetId ? ' btn-brand' : ''}`}
+                    onClick={() => {
+                      setCalcTargetId('');
+                      setCalcData(makeCustomProductCalc());
+                    }}
+                  >
+                    + Personal Custom Product
+                  </button>
+                  {products.length > 0 && (
+                    <select
+                      className="audit-limit-select"
+                      value={calcTargetId}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setCalcTargetId(val);
+                        if (!val) {
+                          setCalcData(makeCustomProductCalc());
+                        } else {
+                          const found = products.find(x => x._id === val);
+                          if (found) setCalcData(normalizeProduct(found));
+                        }
+                      }}
+                    >
+                      <option value="">Personal Custom Product…</option>
+                      {products.map(p => (
+                        <option key={p._id} value={p._id}>{p.brandName} · {p.asin} (SP ₹{p.sellingPrice || 0})</option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               </div>
-              <span className={`badge ${liveCalc.marginPct >= 15 ? 'completed' : liveCalc.marginPct > 0 ? 'pending' : 'missed'}`}>
-                {liveCalc.marginPct >= 15 ? 'Healthy Margin' : liveCalc.marginPct > 0 ? 'Tight Margin' : 'Loss'}
-              </span>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Product Name / SKU Label</label>
+                  <input
+                    value={calcData.title || ''}
+                    placeholder="e.g. Almond Crisp Cookies"
+                    onChange={e => setCalcData(d => ({ ...d, title: e.target.value }))}
+                  />
+                </div>
+                <div className="field">
+                  <label>MRP (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={calcData.mrp || 0}
+                    onChange={e => setCalcData(d => ({ ...d, mrp: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Selling Price / SP (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={calcData.sellingPrice}
+                    onChange={e => {
+                      const sp = e.target.value;
+                      setCalcData(d => ({
+                        ...d,
+                        sellingPrice: sp,
+                        miscFee: getAmazonInClosingFee(sp, d.fulfillment) + getAmazonInPickPackFee(d.fulfillment, d.weightSlab || '500g'),
+                      }));
+                    }}
+                  />
+                </div>
+                <div className="field">
+                  <label>Product Yield / COGS (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={calcData.cogs}
+                    onChange={e => setCalcData(d => ({ ...d, cogs: e.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Category Preset (Above ₹1,000)</label>
+                  <select
+                    value={calcData.category}
+                    onChange={e => {
+                      const preset = CATEGORY_PRESETS.find(c => c.name === e.target.value);
+                      setCalcData(d => ({
+                        ...d,
+                        category: e.target.value,
+                        referralPct: preset ? preset.referralPct : d.referralPct,
+                      }));
+                    }}
+                  >
+                    {CATEGORY_PRESETS.map(c => (
+                      <option key={c.name} value={c.name}>{c.name} ({c.referralPct}% ref)</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Fulfillment Type</label>
+                  <select
+                    value={calcData.fulfillment}
+                    onChange={e => {
+                      const nextFul = e.target.value;
+                      setCalcData(d => {
+                        const w = d.weightSlab || '500g';
+                        const z = d.shippingZone || 'National';
+                        return {
+                          ...d,
+                          fulfillment: nextFul,
+                          shippingFee: getAmazonInShippingFee(nextFul, w, z),
+                          miscFee: getAmazonInClosingFee(d.sellingPrice, nextFul) + getAmazonInPickPackFee(nextFul, w),
+                        };
+                      });
+                    }}
+                  >
+                    <option value="Easy Ship">Amazon Easy Ship</option>
+                    <option value="FBA">Amazon FBA</option>
+                    <option value="Self Ship">Self Ship</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Weight Slab</label>
+                  <select
+                    value={calcData.weightSlab || '500g'}
+                    onChange={e => {
+                      const w = e.target.value;
+                      setCalcData(d => ({
+                        ...d,
+                        weightSlab: w,
+                        shippingFee: getAmazonInShippingFee(d.fulfillment, w, d.shippingZone || 'National'),
+                        miscFee: getAmazonInClosingFee(d.sellingPrice, d.fulfillment) + getAmazonInPickPackFee(d.fulfillment, w),
+                      }));
+                    }}
+                  >
+                    <option value="500g">Up to 500g</option>
+                    <option value="1kg">501g – 1kg</option>
+                    <option value="2kg">1kg – 2kg</option>
+                    <option value="5kg">2kg – 5kg</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Shipping Zone (National Default ₹65/₹80)</label>
+                  <select
+                    value={calcData.shippingZone || 'National'}
+                    onChange={e => {
+                      const z = e.target.value;
+                      setCalcData(d => ({
+                        ...d,
+                        shippingZone: z,
+                        shippingFee: getAmazonInShippingFee(d.fulfillment, d.weightSlab || '500g', z),
+                      }));
+                    }}
+                  >
+                    <option value="Local">Local (Intra-city)</option>
+                    <option value="Regional">Regional (Same zone)</option>
+                    <option value="National">National (Pan-India)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Referral Fee % (above ₹1,000)</label>
+                  <input type="number" min="0" max="100" step="0.5" value={calcData.referralPct} onChange={e => setCalcData(d => ({ ...d, referralPct: e.target.value }))} />
+                </div>
+                <div className="field">
+                  <label>Shipping Fee (₹)</label>
+                  <input type="number" min="0" value={calcData.shippingFee} onChange={e => setCalcData(d => ({ ...d, shippingFee: e.target.value }))} />
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Closing Fee (₹)</label>
+                  <input type="number" min="0" value={calcData.miscFee} onChange={e => setCalcData(d => ({ ...d, miscFee: e.target.value }))} />
+                </div>
+                <div className="field">
+                  <label>Advertisement (% of SP)</label>
+                  <input type="number" min="0" max="100" step="0.5" value={calcData.adPct ?? 5} onChange={e => setCalcData(d => ({ ...d, adPct: e.target.value }))} />
+                </div>
+              </div>
+
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Product GST in SP (optional ITC/incl. %)</label>
+                  <select value={calcData.gstPct} onChange={e => setCalcData(d => ({ ...d, gstPct: Number(e.target.value) }))}>
+                    <option value={0}>0% (Yield includes GST / Net Settlement mode)</option>
+                    <option value={5}>5% GST</option>
+                    <option value={12}>12% GST</option>
+                    <option value={18}>18% GST</option>
+                    <option value={28}>28% GST</option>
+                  </select>
+                </div>
+                <div className="field" style={{ display: 'flex', alignItems: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ width: '100%', justifyContent: 'center' }}
+                    onClick={() => setCalcData(d => {
+                      const w = d.weightSlab || '500g';
+                      const z = d.shippingZone || 'National';
+                      return {
+                        ...d,
+                        shippingFee: z === 'National' && w === '500g' && d.fulfillment === 'Easy Ship' ? 65 : getAmazonInShippingFee(d.fulfillment, w, z),
+                        miscFee: getAmazonInClosingFee(d.sellingPrice, d.fulfillment) + getAmazonInPickPackFee(d.fulfillment, w),
+                      };
+                    })}
+                  >
+                    ↻ Sync Slabs
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '8px 10px', background: '#F2E9FF', border: '1px solid #D1B8FF', borderRadius: 9 }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, color: '#3b0764', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={!!calcData.zeroRefUnder1k}
+                    onChange={e => setCalcData(d => ({ ...d, zeroRefUnder1k: e.target.checked }))}
+                    style={{ width: 15, height: 15, accentColor: '#7c3aed' }}
+                  />
+                  0.00% Referral Fee for SP ≤ ₹1,000 (sell.amazon.in slab)
+                </label>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-brand"
+                  style={{ flex: 1, justifyContent: 'center' }}
+                  onClick={() => {
+                    const row = {
+                      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                      source: calcTargetId ? (calcData.asin || 'ASIN') : 'Custom',
+                      title: (calcData.title || '').trim() || (calcTargetId ? calcData.asin : 'Custom Product'),
+                      cogs: Number(calcData.cogs) || 0,
+                      mrp: Number(calcData.mrp) || Number(calcData.sellingPrice) || 0,
+                      sellingPrice: Number(calcData.sellingPrice) || 0,
+                      referralPct: Number(calcData.referralPct) || 0,
+                      zeroRefUnder1k: !!calcData.zeroRefUnder1k,
+                      miscFee: Number(calcData.miscFee) || 0,
+                      shippingFee: Number(calcData.shippingFee) || 0,
+                      adPct: Number(calcData.adPct ?? 5) || 0,
+                      gstPct: Number(calcData.gstPct) || 0,
+                    };
+                    setSettlementRows(prev => [...prev, row]);
+                    toast?.success(`Added "${row.title}" to Settlement Sheet.`);
+                  }}
+                >
+                  + Add to Settlement Sheet
+                </button>
+                {calcTargetId && (
+                  <button type="button" className="btn btn-primary" onClick={saveCalcToAsin} disabled={calcSaving}>
+                    {calcSaving ? 'Saving…' : 'Save Pricing to ASIN'}
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="amz-kpi-mini">
-              <div>
-                <span>Profit Margin</span>
-                <strong>{liveCalc.marginPct}%</strong>
+            <div className="panel amz-calc-result">
+              <div className="amz-profit-hero">
+                <div>
+                  <div className="stat-label">Net Settlement (After Ads)</div>
+                  <div className="amz-profit-big" style={{ color: liveCalc.netSettlement >= liveCalc.cogs ? '#047857' : '#b91c1c' }}>
+                    {fmtInr(liveCalc.netSettlement)}
+                  </div>
+                </div>
+                <span className={`badge ${liveCalc.netProfit >= 0 ? 'completed' : 'missed'}`}>
+                  {liveCalc.netProfit >= 0 ? `+${fmtInr(liveCalc.netProfit)} vs Yield` : `${fmtInr(liveCalc.netProfit)} vs Yield`}
+                </span>
               </div>
-              <div>
-                <span>ROI on COGS</span>
-                <strong>{liveCalc.roiPct}%</strong>
+
+              <div className="amz-kpi-mini">
+                <div>
+                  <span>Bank Settlement</span>
+                  <strong>{fmtInr(liveCalc.amazonSettlement)}</strong>
+                </div>
+                <div>
+                  <span>Profit Margin</span>
+                  <strong>{liveCalc.marginPct}%</strong>
+                </div>
+                <div>
+                  <span>Min SP for Yield</span>
+                  <strong>{liveCalc.suggestedSp ? fmtInr(liveCalc.suggestedSp) : '—'}</strong>
+                </div>
               </div>
+
+              <div className="amz-breakdown">
+                <div className="amz-bd-row"><span>MRP / Selling Price</span><strong>{fmtInr(calcData.mrp || liveCalc.price)} / {fmtInr(liveCalc.price)}</strong></div>
+                <div className="amz-bd-row"><span>− Referral Fee ({liveCalc.effectiveRefPct}%)</span><span>{fmtInr(liveCalc.referralFee)}</span></div>
+                <div className="amz-bd-row"><span>− Closing Fee</span><span>{fmtInr(liveCalc.misc)}</span></div>
+                <div className="amz-bd-row"><span>− Shipping ({calcData.shippingZone || 'National'})</span><span>{fmtInr(liveCalc.shipping)}</span></div>
+                <div className="amz-bd-row"><span>= Total Charges</span><strong>{fmtInr(liveCalc.amazonFeesExclGst)}</strong></div>
+                <div className="amz-bd-row"><span>+ 18% GST on Total Charges</span><span>{fmtInr(liveCalc.feeGst)}</span></div>
+                <div className="amz-bd-row"><span>= Total Amazon Fee</span><strong>{fmtInr(liveCalc.totalAmazonFee)}</strong></div>
+                <div className="amz-bd-row" style={{ borderTop: '1px dashed var(--border)', paddingTop: 7, fontWeight: 700, color: '#0f172a' }}>
+                  <span>= Bank Settlement (inc GST)</span>
+                  <strong>{fmtInr(liveCalc.amazonSettlement)}</strong>
+                </div>
+                <div className="amz-bd-row"><span>− Advertisement ({liveCalc.adPct}%)</span><span>{fmtInr(liveCalc.adFee)}</span></div>
+                <div className="amz-bd-row" style={{ fontWeight: 700, color: '#3b0764' }}>
+                  <span>= Net Settlement</span>
+                  <strong>{fmtInr(liveCalc.netSettlement)}</strong>
+                </div>
+                <div className="amz-bd-row"><span>− Product Yield / COGS</span><span>{fmtInr(liveCalc.cogs)}</span></div>
+                {liveCalc.gstAmount > 0 && (
+                  <div className="amz-bd-row"><span>− Product GST ({calcData.gstPct}%)</span><span>{fmtInr(liveCalc.gstAmount)}</span></div>
+                )}
+                <div className="amz-bd-row total">
+                  <span>= Profit Over Yield</span>
+                  <strong style={{ color: liveCalc.netProfit >= 0 ? '#047857' : '#b91c1c' }}>{fmtInr(liveCalc.netProfit)}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Multi-SKU Settlement Sheet Price List Table */}
+          <div className="panel" style={{ padding: 18, display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div>
-                <span>Break-even ACoS</span>
-                <strong>{liveCalc.breakevenAcos}%</strong>
+                <h3 style={{ margin: 0, fontSize: 16 }}>Settlement Sheet · Custom &amp; Fetched Products ({settlementRows.length})</h3>
+                <p className="page-subtitle" style={{ margin: '2px 0 0', fontSize: 12 }}>
+                  Edit Yield, MRP, or Selling Price directly in the sheet, or load all fetched Seller Hub ASINs to compare settlements.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {products.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      const added = products.map(p => ({
+                        id: `${p._id}-${Date.now()}`,
+                        source: p.asin,
+                        title: p.title,
+                        cogs: Number(p.cogs) || 0,
+                        mrp: Number(p.mrp) || Number(p.sellingPrice) || 0,
+                        sellingPrice: Number(p.sellingPrice) || 0,
+                        referralPct: Number(p.referralPct) || 9,
+                        zeroRefUnder1k: true,
+                        miscFee: getAmazonInClosingFee(p.sellingPrice, p.fulfillment),
+                        shippingFee: Number(p.shippingFee) || 65,
+                        adPct: 5,
+                        gstPct: 0,
+                      }));
+                      setSettlementRows(added);
+                      toast?.success(`Loaded ${added.length} fetched ASINs into Settlement Sheet.`);
+                    }}
+                  >
+                    Load All Fetched ASINs ({products.length})
+                  </button>
+                )}
+                {settlementRows.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => {
+                        const headers = ['S.No', 'Products', 'Source', 'Product Yield', 'MRP', 'Selling Price', 'Referral Fee', 'Closing Fee', 'Shipping', 'Total Charges', '18% GST', 'Total Fee', 'Bank Settlement (inc GST)', 'Advertisement', 'Net Settlement', 'Profit vs Yield'];
+                        const rows = settlementRows.map((r, i) => {
+                          const c = computeProfit(r);
+                          return [i + 1, r.title, r.source, c.cogs, r.mrp, c.price, c.referralFee, c.misc, c.shipping, c.amazonFeesExclGst, c.feeGst, c.totalAmazonFee, c.amazonSettlement, c.adFee, c.netSettlement, c.netProfit];
+                        });
+                        const escCell = v => {
+                          const s = String(v ?? '');
+                          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+                        };
+                        const csv = [headers.map(escCell).join(','), ...rows.map(r => r.map(escCell).join(','))].join('\r\n');
+                        const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `eezylife-settlement-sheet-${new Date().toISOString().slice(0, 10)}.csv`;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        URL.revokeObjectURL(url);
+                      }}
+                    >
+                      <IconDownload size={14} />
+                      Export Sheet CSV
+                    </button>
+                    <button type="button" className="btn btn-sm btn-danger" onClick={() => setSettlementRows([])}>
+                      Clear Sheet
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
-            <div className="amz-breakdown">
-              <div className="amz-bd-row"><span>Selling Price (Incl. GST)</span><strong>{fmtInr(liveCalc.price)}</strong></div>
-              <div className="amz-bd-row"><span>− Amazon Referral ({liveCalc.effectiveRefPct}%)</span><span>{fmtInr(liveCalc.referralFee)}</span></div>
-              <div className="amz-bd-row"><span>− {calcData.fulfillment} Weight Handling ({calcData.shippingZone || 'Regional'} · {calcData.weightSlab || '500g'})</span><span>{fmtInr(liveCalc.shipping)}</span></div>
-              <div className="amz-bd-row"><span>− Closing {calcData.fulfillment === 'FBA' ? '+ Pick & Pack ' : ''}Fee</span><span>{fmtInr(liveCalc.misc)}</span></div>
-              <div className="amz-bd-row"><span>− 18% GST on Amazon Fees</span><span>{fmtInr(liveCalc.feeGst)}</span></div>
-              <div className="amz-bd-row" style={{ borderTop: '1px dashed var(--border)', paddingTop: 7, fontWeight: 700, color: '#0f172a' }}>
-                <span>= Est. Amazon Bank Settlement</span>
-                <strong>{fmtInr(liveCalc.amazonSettlement)}</strong>
+            {settlementRows.length === 0 ? (
+              <div className="empty-state" style={{ padding: 24 }}>
+                <h3>No products in your Settlement Sheet yet</h3>
+                <p>Enter a custom product above or select a fetched ASIN and click <strong>+ Add to Settlement Sheet</strong>, or click <strong>Load All Fetched ASINs</strong>.</p>
               </div>
-              <div className="amz-bd-row"><span>− Product Cost (COGS)</span><span>{fmtInr(liveCalc.cogs)}</span></div>
-              <div className="amz-bd-row"><span>− Product GST Component ({calcData.gstPct}%)</span><span>{fmtInr(liveCalc.gstAmount)}</span></div>
-              <div className="amz-bd-row total"><span>= Net Profit / Unit</span><strong>{fmtInr(liveCalc.netProfit)}</strong></div>
-            </div>
+            ) : (
+              <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 10 }}>
+                <table className="emp-table" style={{ width: '100%', fontSize: 12, whiteSpace: 'nowrap' }}>
+                  <thead>
+                    <tr>
+                      <th>S.No</th>
+                      <th>Products</th>
+                      <th>Source</th>
+                      <th>Product Yield</th>
+                      <th>MRP</th>
+                      <th>Selling Price</th>
+                      <th>Referral Fee</th>
+                      <th>Closing</th>
+                      <th>Shipping</th>
+                      <th>Total Charges</th>
+                      <th>18% GST</th>
+                      <th>Total Fee</th>
+                      <th>Bank Settlement</th>
+                      <th>Ads (%)</th>
+                      <th>Net Settlement</th>
+                      <th>vs Yield</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {settlementRows.map((row, idx) => {
+                      const c = computeProfit(row);
+                      const updateRow = (k, v) => {
+                        setSettlementRows(prev => prev.map(r => (r.id === row.id ? { ...r, [k]: v } : r)));
+                      };
+                      return (
+                        <tr key={row.id}>
+                          <td>{idx + 1}</td>
+                          <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}><strong>{row.title}</strong></td>
+                          <td><span className="badge info">{row.source}</span></td>
+                          <td>
+                            <input type="number" min="0" value={row.cogs} onChange={e => updateRow('cogs', Number(e.target.value) || 0)} style={{ width: 68, padding: '3px 6px', border: '1px solid var(--border)', borderRadius: 6 }} />
+                          </td>
+                          <td>
+                            <input type="number" min="0" value={row.mrp} onChange={e => updateRow('mrp', Number(e.target.value) || 0)} style={{ width: 68, padding: '3px 6px', border: '1px solid var(--border)', borderRadius: 6 }} />
+                          </td>
+                          <td>
+                            <input type="number" min="0" value={row.sellingPrice} onChange={e => updateRow('sellingPrice', Number(e.target.value) || 0)} style={{ width: 72, padding: '3px 6px', border: '1px solid var(--border)', borderRadius: 6, fontWeight: 700 }} />
+                          </td>
+                          <td>{fmtInr(c.referralFee)}</td>
+                          <td>{fmtInr(c.misc)}</td>
+                          <td>{fmtInr(c.shipping)}</td>
+                          <td>{fmtInr(c.amazonFeesExclGst)}</td>
+                          <td>{fmtInr(c.feeGst)}</td>
+                          <td><strong>{fmtInr(c.totalAmazonFee)}</strong></td>
+                          <td><strong style={{ color: '#0f172a' }}>{fmtInr(c.amazonSettlement)}</strong></td>
+                          <td>{fmtInr(c.adFee)} ({c.adPct}%)</td>
+                          <td><strong style={{ color: c.netSettlement >= c.cogs ? '#047857' : '#b91c1c' }}>{fmtInr(c.netSettlement)}</strong></td>
+                          <td>
+                            <span className={`badge ${c.netProfit >= 0 ? 'completed' : 'missed'}`}>
+                              {c.netProfit >= 0 ? `+${fmtInr(c.netProfit)}` : fmtInr(c.netProfit)}
+                            </span>
+                          </td>
+                          <td>
+                            <button type="button" className="btn btn-sm btn-danger" onClick={() => setSettlementRows(prev => prev.filter(r => r.id !== row.id))} title="Remove row">
+                              <IconX size={13} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
