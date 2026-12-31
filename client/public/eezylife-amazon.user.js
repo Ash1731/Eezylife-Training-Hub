@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.29
+// @version      2.0.30
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -247,7 +247,7 @@
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.29', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.30', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -262,7 +262,7 @@
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.29';
+  window.__EEZY_VERSION__ = '2.0.30';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
@@ -281,7 +281,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.29';
+    '2.0.30';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -515,11 +515,12 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     let sellingPrice = 0;
 
     // 1. Prefer Amazon Business "incl. GST" price when present (matches real buyer payout price)
+    // Handles both "(1,149.00 incl. GST)" and "₹1,149.00 (₹1,14,900.00 /100 g) incl. GST"
     for (const sel of priceContainers) {
       const root = document.querySelector(sel);
       if (!root) continue;
-      const txt = cleanNodeText(root);
-      const inclMatch = txt.match(/(?:₹|Rs\.?|\()\s*([\d,]+(?:\.\d{1,2})?)\s*incl\.?\s*GST/i);
+      const txt = cleanNodeText(root).replace(/\u00a0/g, ' ');
+      const inclMatch = txt.match(/(?:₹|Rs\.?|\()\s*([\d,]+(?:\.\d{1,2})?)\s*(?:\([^)]*\))?\s*incl\.?\s*GST/i);
       if (inclMatch) {
         const val = parseInr(inclMatch[1]);
         if (val > 0) { sellingPrice = val; break; }
@@ -573,79 +574,38 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       }
     }
 
-    // MRP extraction (standard + Amazon Business + Deal Price; ignores carousels/sponsored)
+    // MRP extraction (strict priority order so Amazon Business "incl. GST" isn't mistaken for MRP)
     const isExcludedCarousel = el =>
       !!el?.closest?.('.a-carousel, .a-carousel-card, #similarities_feature_div, #sp_detail, #sp_detail2, [data-component-type="sp-sponsored-result"], #rhf, #sims-consolidated-1_feature_div, #sims-consolidated-2_feature_div');
 
     let mrp = 0;
-    const mrpSelectors = [
-      '#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen',
-      '#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen',
-      '#corePrice_feature_div .basisPrice .a-offscreen',
-      '#corePrice_feature_div .a-text-price .a-offscreen',
-      '#corePrice_feature_div span[data-a-strike="true"] .a-offscreen',
-      '#corePrice_desktop .a-text-price .a-offscreen',
-      '#corePrice_desktop span.priceBlockStrikePriceString',
-      '#corePrice_desktop .a-text-strike',
-      '#apex_offerDisplay_desktop .basisPrice .a-offscreen',
-      '#apex_offerDisplay_desktop .a-text-price .a-offscreen',
-      '#apex_offerDisplay_desktop span[data-a-strike="true"] .a-offscreen',
-      '#apex_desktop .basisPrice .a-offscreen',
-      '#apex_desktop .a-text-price .a-offscreen',
-      '#apex_desktop span[data-a-strike="true"] .a-offscreen',
-      '#apex_desktop_newAccordionRow .basisPrice .a-offscreen',
-      '#apex_desktop_newAccordionRow .a-text-price .a-offscreen',
-      '#b2b_price_display_feature_div .a-text-price .a-offscreen',
-      '#b2b_price_display_feature_div .a-text-strike',
-      '#businessPriceDisplay_feature_div .a-text-price .a-offscreen',
-      '#businessPriceDisplay_feature_div .a-text-strike',
-      '#unifiedPrice_feature_div .a-text-strike',
-      '#unifiedPrice_feature_div span.priceBlockStrikePriceString',
-      '#price table.a-lineitem .a-text-strike',
-      '#price span.priceBlockStrikePriceString',
-      '#desktop_buybox .basisPrice .a-offscreen',
-      '#desktop_buybox .a-text-price .a-offscreen',
-      '#buybox .basisPrice .a-offscreen',
-      '#buybox .a-text-price .a-offscreen',
-      '#centerCol .basisPrice .a-offscreen',
-      '#centerCol .a-text-strike',
-      '#centerCol span[data-a-strike="true"] .a-offscreen',
-      'span.priceBlockStrikePriceString',
+    const mrpContainers = [
+      '#corePriceDisplay_desktop_feature_div',
+      '#corePrice_feature_div',
+      '#corePrice_desktop',
+      '#apex_offerDisplay_desktop',
+      '#apex_desktop',
+      '#b2b_price_display_feature_div',
+      '#businessPriceDisplay_feature_div',
+      '#unifiedPrice_feature_div',
+      '#price',
+      '#desktop_buybox',
+      '#centerCol',
     ];
-    for (const sel of mrpSelectors) {
-      for (const el of document.querySelectorAll(sel)) {
-        if (isExcludedCarousel(el)) continue;
-        const val = parseInr(el.textContent);
-        if (val > 0 && val >= sellingPrice) { mrp = val; break; }
-      }
-      if (mrp) break;
-    }
-    if (!mrp) {
-      const mrpContainers = [
-        '#corePriceDisplay_desktop_feature_div',
-        '#corePrice_feature_div',
-        '#corePrice_desktop',
-        '#apex_offerDisplay_desktop',
-        '#apex_desktop',
-        '#b2b_price_display_feature_div',
-        '#businessPriceDisplay_feature_div',
-        '#unifiedPrice_feature_div',
-        '#price',
-        '#desktop_buybox',
-        '#centerCol',
-      ];
-      for (const sel of mrpContainers) {
-        const root = document.querySelector(sel);
-        if (!root || isExcludedCarousel(root)) continue;
-        const txt = cleanNodeText(root).replace(/\u00a0/g, ' ');
-        const mrpM = txt.match(/(?:M\.?\s*R\.?\s*P\.?|List\s*Price)\s*:?\s*(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
-        if (mrpM) {
-          const val = parseInr(mrpM[1]);
-          if (val > 0 && val >= sellingPrice) { mrp = val; break; }
-        }
+
+    // Priority 1: Explicit "M.R.P.: ₹1,990" / "List Price: ₹1,990" text
+    for (const sel of mrpContainers) {
+      const root = document.querySelector(sel);
+      if (!root || isExcludedCarousel(root)) continue;
+      const txt = cleanNodeText(root).replace(/\u00a0/g, ' ');
+      const mrpM = txt.match(/(?:M\.?\s*R\.?\s*P\.?|List\s*Price)\s*:?\s*(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      if (mrpM) {
+        const val = parseInr(mrpM[1]);
+        if (val > sellingPrice) { mrp = val; break; }
       }
     }
-    // Fallback: compute MRP from "You Save: ₹2,500" inside main price block
+
+    // Priority 2: Compute from "You Save: ₹841" inside Amazon Business price table (1149 + 841 = 1990)
     if (!mrp && sellingPrice > 0) {
       const priceTbl = document.querySelector('#corePrice_desktop, #unifiedPrice_feature_div, #price, #corePriceDisplay_desktop_feature_div, #apex_offerDisplay_desktop, #centerCol');
       if (priceTbl && !isExcludedCarousel(priceTbl)) {
@@ -656,7 +616,37 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
         }
       }
     }
-    // Fallback: compute MRP from "-28%" savings badge on Amazon.in if still 0
+
+    // Priority 3: Strikethrough MRP elements strictly greater than sellingPrice
+    if (!mrp) {
+      const mrpSelectors = [
+        '#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen',
+        '#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen',
+        '#corePrice_feature_div .basisPrice .a-offscreen',
+        '#corePrice_feature_div span[data-a-strike="true"] .a-offscreen',
+        '#corePrice_desktop span.priceBlockStrikePriceString',
+        '#corePrice_desktop .a-text-strike',
+        '#apex_offerDisplay_desktop .basisPrice .a-offscreen',
+        '#apex_offerDisplay_desktop span[data-a-strike="true"] .a-offscreen',
+        '#apex_desktop .basisPrice .a-offscreen',
+        '#apex_desktop span[data-a-strike="true"] .a-offscreen',
+        '#unifiedPrice_feature_div .a-text-strike',
+        '#price table.a-lineitem .a-text-strike',
+        '#centerCol .basisPrice .a-offscreen',
+        '#centerCol .a-text-strike',
+        'span.priceBlockStrikePriceString',
+      ];
+      for (const sel of mrpSelectors) {
+        for (const el of document.querySelectorAll(sel)) {
+          if (isExcludedCarousel(el)) continue;
+          const val = parseInr(el.textContent);
+          if (val > sellingPrice) { mrp = val; break; }
+        }
+        if (mrp) break;
+      }
+    }
+
+    // Priority 4: Compute MRP from "-42%" savingsPercentage badge if still 0
     if (!mrp && sellingPrice > 0) {
       const pctEl = document.querySelector('#corePriceDisplay_desktop_feature_div .savingsPercentage, #apex_offerDisplay_desktop .savingsPercentage, #centerCol .savingsPercentage');
       if (pctEl && !isExcludedCarousel(pctEl)) {
@@ -2732,7 +2722,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
             <div class="eezy-prod-info">
               <strong>${esc(p.title || p.brandName)}</strong>
               <span>
-                ${esc(p.brandName)} · ${p.fulfillment}${p.isOutOfStock ? ` · <strong style="color:#b91c1c;">Out of Stock (No Buy Box)</strong>` : (!p.hasBuyBox ? ` · <strong style="color:#b45309;">No Buy Box</strong>` : '')}${p.sellingPrice > 0 ? ` · <strong>SP:</strong> ₹${p.sellingPrice.toLocaleString('en-IN')}` : ''}${p.mrp > p.sellingPrice && p.sellingPrice > 0 ? ` · <strong>MRP:</strong> <s style="color:#94a3b8;">₹${p.mrp.toLocaleString('en-IN')}</s> <span style="color:#047857;font-weight:700;">(-${p.discountPct}%)</span>` : (p.mrp > 0 && p.sellingPrice === 0 ? ` · <strong>MRP:</strong> ₹${p.mrp.toLocaleString('en-IN')}` : '')} · Title: <strong style="color:${p.title.length >= 100 && p.title.length <= 210 ? '#047857' : '#d97706'};">${p.title.length} chars</strong>
+                ${esc(p.brandName)} · ${p.fulfillment}${p.isOutOfStock ? ` · <strong style="color:#b91c1c;">Out of Stock (No Buy Box)</strong>` : (!p.hasBuyBox ? ` · <strong style="color:#b45309;">No Buy Box</strong>` : '')}${p.sellingPrice > 0 ? ` · <strong>SP:</strong> ₹${p.sellingPrice.toLocaleString('en-IN')}` : ''}${p.mrp > p.sellingPrice && p.sellingPrice > 0 ? ` · <strong>MRP:</strong> <span>₹${p.mrp.toLocaleString('en-IN')}</span> <span style="color:#047857;font-weight:700;">(-${p.discountPct}%)</span>` : (p.mrp > 0 && p.sellingPrice === 0 ? ` · <strong>MRP:</strong> ₹${p.mrp.toLocaleString('en-IN')}` : '')} · Title: <strong style="color:${p.title.length >= 100 && p.title.length <= 210 ? '#047857' : '#d97706'};">${p.title.length} chars</strong>
               </span>
             </div>
           </div>
@@ -2789,7 +2779,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
         </div>
         ${detailsOpen ? `
           <div class="eezy-details-drawer">
-            <div><span class="eezy-kpi-lbl">SP / MRP</span><div><strong>${p.sellingPrice > 0 ? `SP ₹${p.sellingPrice.toLocaleString('en-IN')}` : 'Not shown'}</strong>${p.mrp > p.sellingPrice && p.sellingPrice > 0 ? ` · <span style="color:#64748b;">MRP</span> <s style="color:#94a3b8;">₹${p.mrp.toLocaleString('en-IN')}</s> <span style="color:#047857;font-weight:700;">(-${p.discountPct}%)</span>` : (p.mrp > 0 ? ` · MRP ₹${p.mrp.toLocaleString('en-IN')}` : '')}</div></div>
+            <div><span class="eezy-kpi-lbl">SP / MRP</span><div><strong>${p.sellingPrice > 0 ? `SP ₹${p.sellingPrice.toLocaleString('en-IN')}` : 'Not shown'}</strong>${p.mrp > p.sellingPrice && p.sellingPrice > 0 ? ` · <span style="color:#64748b;">MRP</span> <strong>₹${p.mrp.toLocaleString('en-IN')}</strong> <span style="color:#047857;font-weight:700;">(-${p.discountPct}%)</span>` : (p.mrp > 0 ? ` · MRP ₹${p.mrp.toLocaleString('en-IN')}` : '')}</div></div>
             <div><span class="eezy-kpi-lbl">Brand</span><div><strong>${esc(p.brandName)}</strong></div></div>
             <div><span class="eezy-kpi-lbl">Variations</span><div><strong>${p.variations || 1}</strong></div></div>
             <div><span class="eezy-kpi-lbl">Stock Status</span><div><strong>${esc(p.stockText.slice(0, 42))}</strong></div></div>
@@ -3026,6 +3016,8 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
           brandName: title.split(/\s+/)[0] || 'Client Brand',
           fulfillment: isPrime ? 'FBA' : 'Easy Ship',
           sellingPrice: price,
+          mrp,
+          discountPct,
           bsr: 0,
           rating: ratingNum,
           reviewCount,
