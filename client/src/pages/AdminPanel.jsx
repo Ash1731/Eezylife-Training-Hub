@@ -1107,10 +1107,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                 <tr>
                   <th>Employee</th>
                   <th>Work Email</th>
-                  <th>Assigned Topic</th>
-                  <th>Training Date</th>
-                  <th>Progress</th>
-                  <th>Points</th>
                   <th>Account</th>
                   <th>Actions</th>
                 </tr>
@@ -1118,7 +1114,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               <tbody>
                 {filteredEmployees.length === 0 ? (
                   <tr>
-                    <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
+                    <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
                       {employees.length === 0 ? 'No employees registered yet.' : 'No matching employees found.'}
                     </td>
                   </tr>
@@ -1147,45 +1143,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                       </td>
                       <td>
                         <div style={{ fontSize: 12.5, fontWeight: 500 }}>{emp.email}</div>
-                      </td>
-                      <td>
-                        {emp.assignedTopic || emp.latestAssignment?.training?.topic ? (
-                          <span className="emp-topic-pill">{emp.assignedTopic || emp.latestAssignment?.training?.topic}</span>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
-                      <td>
-                        {(() => {
-                          const rawDate = emp.trainingDate || emp.latestAssignment?.training?.scheduledAt;
-                          if (!rawDate) return <span style={{ color: 'var(--text-muted)', fontSize: 12.5 }}>—</span>;
-                          const d = new Date(rawDate);
-                          return (
-                            <div className="table-date">
-                              <strong>{d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</strong>
-                              <span>{d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
-                            </div>
-                          );
-                        })()}
-                      </td>
-                      <td>
-                        {(() => {
-                          const pct = emp.stats.total ? Math.round((emp.stats.completed / emp.stats.total) * 100) : 0;
-                          return (
-                            <div className="table-progress">
-                              <div className="table-progress-top">
-                                <span>{emp.stats.completed}/{emp.stats.total} done</span>
-                                <strong>{pct}%</strong>
-                              </div>
-                              <div className="table-progress-track">
-                                <div className="table-progress-fill" style={{ width: `${pct}%` }} />
-                              </div>
-                            </div>
-                          );
-                        })()}
-                      </td>
-                      <td>
-                        <span className="table-pts">{emp.stats.points} pts</span>
                       </td>
                       <td>
                         <span className={`badge ${emp.active ? 'completed' : 'missed'}`}>

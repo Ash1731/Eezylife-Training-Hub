@@ -14,8 +14,32 @@ import {
   IconSearch,
   IconTrash,
   IconTrendingUp,
+  IconUpload,
   IconX,
 } from '../components/Icons.jsx';
+
+function compressBrandLogo(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 240;
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round((img.width || 128) * scale));
+        canvas.height = Math.max(1, Math.round((img.height || 128) * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.onerror = reject;
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
 const EXTENSION_STORE_URL = (import.meta.env.VITE_EXTENSION_STORE_URL || '').trim();
 const EXTENSION_FEATURES = [
@@ -334,6 +358,30 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
   const [extFilter, setExtFilter] = useState('all'); // all | connected | today | pending
   const [extSearch, setExtSearch] = useState('');
   const [myExt, setMyExt] = useState(() => getCached('amazon:my-ext', null));
+  const [brandLogos, setBrandLogos] = useState(() => getCached('amazon:brand-logos', {}));
+
+  async function handleBrandLogoUpload(brandName, file) {
+    if (!file || !file.type?.startsWith('image/')) {
+      toast?.warning('Please choose an image file (PNG, JPG, WebP, SVG).');
+      return;
+    }
+    const cleanName = String(brandName || '').trim();
+    if (!cleanName) return;
+    const key = cleanName.toLowerCase();
+    try {
+      const dataUrl = await compressBrandLogo(file);
+      // Instant optimistic update with zero delay
+      setBrandLogos(prev => {
+        const next = { ...prev, [key]: dataUrl };
+        setCached('amazon:brand-logos', next);
+        return next;
+      });
+      toast?.success(`Updated logo for ${cleanName}`);
+      api.put('/amazon/brand-logo', { brandName: cleanName, logoDataUrl: dataUrl }).catch(() => {});
+    } catch {
+      toast?.error('Could not read logo image.');
+    }
+  }
 
   async function loadExtStatus(silent = false) {
     if (!isAdmin) return;
@@ -362,13 +410,21 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
   async function loadProducts(silent = false) {
     if (!silent && products.length === 0) setLoading(true);
     try {
-      const [{ data }, myExtRes] = await Promise.all([
+      const [{ data }, myExtRes, logoRes] = await Promise.all([
         api.get('/amazon'),
         api.get('/amazon/my-ext').catch(() => ({ data: null })),
+        api.get('/amazon/brand-logos').catch(() => ({ data: null })),
       ]);
       if (myExtRes?.data) {
         setMyExt(myExtRes.data);
         setCached('amazon:my-ext', myExtRes.data);
+      }
+      if (logoRes?.data && typeof logoRes.data === 'object') {
+        setBrandLogos(prev => {
+          const merged = { ...prev, ...logoRes.data };
+          setCached('amazon:brand-logos', merged);
+          return merged;
+        });
       }
       const list = Array.isArray(data) ? data : [];
       setProducts(list);
@@ -897,6 +953,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
       {/* When inside a Brand (or opened Profit/LQS/OOS inside a brand), show brand header + scoped sub-tabs */}
       {tab !== 'extension' && tab !== 'status' && selectedBrand && (() => {
         const curGroup = brandGroups.find(b => b.name.toLowerCase() === selectedBrand.toLowerCase());
+        const brandKey = (curGroup?.name || selectedBrand).toLowerCase();
+        const brandLogo = brandLogos[brandKey];
         const brandOosCount = (curGroup?.items || []).filter(p => isProductOutOfStock(p) || p.hasBuyBox === false).length;
         return (
           <>
@@ -914,7 +972,23 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                 >
                   &larr; All Brands
                 </button>
-                <span className="amz-brand-avatar">{(curGroup?.name || selectedBrand).slice(0, 2).toUpperCase()}</span>
+                <label className="amz-banner-logo-upload" title="Click to upload / change brand logo">
+                  {brandLogo ? (
+                    <img src={brandLogo} alt={curGroup?.name || selectedBrand} className="amz-brand-logo-img" />
+                  ) : (
+                    <span className="amz-brand-avatar">{(curGroup?.name || selectedBrand).slice(0, 2).toUpperCase()}</span>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={e => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) handleBrandLogoUpload(curGroup?.name || selectedBrand, f);
+                    }}
+                  />
+                </label>
                 <div>
                   <h2 style={{ margin: 0, fontSize: 20 }}>{curGroup?.name || selectedBrand}</h2>
                   <div className="muted" style={{ fontSize: 12.5 }}>
@@ -923,10 +997,26 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                   </div>
                 </div>
               </div>
-              <button type="button" className="btn btn-sm aa-excel-btn" onClick={exportCsv} disabled={filtered.length === 0}>
-                <IconDownload size={14} />
-                Export Brand Excel
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+                  <IconUpload size={14} />
+                  {brandLogo ? 'Change Logo' : 'Upload Logo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={e => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) handleBrandLogoUpload(curGroup?.name || selectedBrand, f);
+                    }}
+                  />
+                </label>
+                <button type="button" className="btn btn-sm aa-excel-btn" onClick={exportCsv} disabled={filtered.length === 0}>
+                  <IconDownload size={14} />
+                  Export Brand Excel
+                </button>
+              </div>
             </div>
 
             <div className="tab-bar" style={{ marginBottom: 2 }}>
@@ -954,26 +1044,28 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
               <IconSearch size={15} />
               <input
                 type="search"
-                placeholder={selectedBrand ? `Search ASINs inside ${selectedBrand}…` : 'Search brand name or ASIN…'}
+                placeholder={selectedBrand ? `Search ASINs inside ${selectedBrand}…` : 'Search brand name…'}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
             </div>
 
             <div className="lib-controls">
-              {categoryOptions.length > 0 && (
+              {(selectedBrand || tab === 'oos') && categoryOptions.length > 0 && (
                 <select className="audit-limit-select" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
                   <option value="all">All Categories</option>
                   {categoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               )}
-              <select className="audit-limit-select" value={fulfillFilter} onChange={e => setFulfillFilter(e.target.value)}>
-                <option value="all">All Fulfillment</option>
-                <option value="FBA">FBA</option>
-                <option value="Easy Ship">Easy Ship</option>
-                <option value="Self Ship">Self Ship</option>
-              </select>
-              {tab === 'tracker' && (
+              {(selectedBrand || tab === 'oos') && (
+                <select className="audit-limit-select" value={fulfillFilter} onChange={e => setFulfillFilter(e.target.value)}>
+                  <option value="all">All Fulfillment</option>
+                  <option value="FBA">FBA</option>
+                  <option value="Easy Ship">Easy Ship</option>
+                  <option value="Self Ship">Self Ship</option>
+                </select>
+              )}
+              {(selectedBrand || tab === 'oos') && tab === 'tracker' && (
                 <select className="audit-limit-select" value={stockFilter} onChange={e => setStockFilter(e.target.value)}>
                   <option value="all">All Stock Status</option>
                   <option value="in_stock">In Stock (Buy Box)</option>
@@ -981,12 +1073,27 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                 </select>
               )}
               {tab === 'tracker' && !selectedBrand && (
-                <select className="audit-limit-select" value={brandSort} onChange={e => setBrandSort(e.target.value)}>
-                  <option value="name">Sort: Brand A–Z</option>
-                  <option value="most">Sort: Most ASINs</option>
-                  <option value="lqs">Sort: Highest LQS</option>
-                  <option value="alerts">Sort: Alerts First</option>
-                </select>
+                <>
+                  <button
+                    type="button"
+                    className={`chip${stockFilter === 'all' ? ' active' : ''}`}
+                    onClick={() => setStockFilter('all')}
+                  >
+                    All Brands <span className="chip-count">{brandGroups.length}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`chip${stockFilter === 'out_of_stock' ? ' active' : ''}`}
+                    onClick={() => setStockFilter(s => (s === 'out_of_stock' ? 'all' : 'out_of_stock'))}
+                  >
+                    Brand Alerts <span className="chip-count">{brandGroups.filter(b => b.oosCount > 0).length}</span>
+                  </button>
+                  <select className="audit-limit-select" value={brandSort} onChange={e => setBrandSort(e.target.value)}>
+                    <option value="name">Sort: Brand A–Z</option>
+                    <option value="most">Sort: Most ASINs</option>
+                    <option value="alerts">Sort: Alerts First</option>
+                  </select>
+                </>
               )}
               {(search || categoryFilter !== 'all' || fulfillFilter !== 'all' || stockFilter !== 'all') && (
                 <button
@@ -999,44 +1106,11 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                     setStockFilter('all');
                   }}
                 >
-                  Clear Filters
+                  Clear
                 </button>
               )}
             </div>
           </div>
-
-          {tab === 'tracker' && !selectedBrand && brandGroups.length > 0 && (
-            <div className="chip-row" style={{ marginTop: -4 }}>
-              <button
-                type="button"
-                className={`chip${fulfillFilter === 'all' && stockFilter === 'all' ? ' active' : ''}`}
-                onClick={() => { setFulfillFilter('all'); setStockFilter('all'); }}
-              >
-                All Brands <span className="chip-count">{brandGroups.length}</span>
-              </button>
-              <button
-                type="button"
-                className={`chip${fulfillFilter === 'FBA' ? ' active' : ''}`}
-                onClick={() => setFulfillFilter(f => (f === 'FBA' ? 'all' : 'FBA'))}
-              >
-                FBA <span className="chip-count">{brandGroups.filter(b => b.items.some(p => p.fulfillment === 'FBA')).length}</span>
-              </button>
-              <button
-                type="button"
-                className={`chip${fulfillFilter === 'Easy Ship' ? ' active' : ''}`}
-                onClick={() => setFulfillFilter(f => (f === 'Easy Ship' ? 'all' : 'Easy Ship'))}
-              >
-                Easy Ship <span className="chip-count">{brandGroups.filter(b => b.items.some(p => p.fulfillment === 'Easy Ship')).length}</span>
-              </button>
-              <button
-                type="button"
-                className={`chip${stockFilter === 'out_of_stock' ? ' active' : ''}`}
-                onClick={() => setStockFilter(s => (s === 'out_of_stock' ? 'all' : 'out_of_stock'))}
-              >
-                Stock Alerts <span className="chip-count">{brandGroups.filter(b => b.oosCount > 0).length}</span>
-              </button>
-            </div>
-          )}
 
           {loading ? (
             <div className="panel" style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
@@ -1046,65 +1120,86 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
             const qBrand = search.trim().toLowerCase();
             const matchingBrands = brandGroups
               .filter(b => {
-                const matchingItems = b.items.filter(p => {
-                  if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
-                  if (fulfillFilter !== 'all' && p.fulfillment !== fulfillFilter) return false;
-                  const oos = isProductOutOfStock(p);
-                  if (stockFilter === 'out_of_stock' && !oos) return false;
-                  if (stockFilter === 'in_stock' && oos) return false;
-                  if (!qBrand) return true;
-                  return (
-                    b.name.toLowerCase().includes(qBrand) ||
-                    p.asin?.toLowerCase().includes(qBrand) ||
-                    p.title?.toLowerCase().includes(qBrand)
-                  );
-                });
-                return matchingItems.length > 0;
+                if (stockFilter === 'out_of_stock' && b.oosCount === 0) return false;
+                if (!qBrand) return true;
+                return b.name.toLowerCase().includes(qBrand);
               })
               .sort((a, b) => {
                 if (brandSort === 'most') return b.total - a.total || a.name.localeCompare(b.name);
-                if (brandSort === 'lqs') return b.avgLqs - a.avgLqs || a.name.localeCompare(b.name);
                 if (brandSort === 'alerts') return b.oosCount - a.oosCount || a.name.localeCompare(b.name);
                 return a.name.localeCompare(b.name);
               });
             return matchingBrands.length === 0 ? (
               <div className="empty-state">
                 <h3>No matching brands</h3>
-                <p>Try clearing your active filters or sync a brand directly from the Amazon.in Chrome Extension.</p>
+                <p>Clear filters or save a product from the Amazon.in Chrome Extension to add its brand card.</p>
               </div>
             ) : (
               <div className="amz-brand-grid">
-                {matchingBrands.map(brand => (
-                  <article
-                    key={brand.key}
-                    className="amz-brand-card"
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      setSelectedBrand(brand.name);
-                      setSelectedIds([]);
-                      setSearch('');
-                    }}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
+                {matchingBrands.map(brand => {
+                  const logoSrc = brandLogos[brand.key];
+                  return (
+                    <article
+                      key={brand.key}
+                      className="amz-brand-card"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
                         setSelectedBrand(brand.name);
                         setSelectedIds([]);
                         setSearch('');
-                      }
-                    }}
-                  >
-                    <div className="amz-brand-crest">
-                      <span className="amz-brand-avatar">{brand.name.slice(0, 2).toUpperCase()}</span>
-                    </div>
-                    <h3 title={brand.name}>{brand.name}</h3>
-                    <span className="amz-brand-sub">Amazon.in Brand</span>
-                    <div className="amz-brand-cta">
-                      <span>Open Brand</span>
-                      <span className="amz-brand-arrow-pill" aria-hidden="true">&rarr;</span>
-                    </div>
-                  </article>
-                ))}
+                        setStockFilter('all');
+                        setFulfillFilter('all');
+                        setCategoryFilter('all');
+                      }}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedBrand(brand.name);
+                          setSelectedIds([]);
+                          setSearch('');
+                          setStockFilter('all');
+                          setFulfillFilter('all');
+                          setCategoryFilter('all');
+                        }
+                      }}
+                    >
+                      <div className="amz-brand-crest-wrap">
+                        <div className="amz-brand-crest">
+                          {logoSrc ? (
+                            <img src={logoSrc} alt={brand.name} className="amz-brand-logo-img" />
+                          ) : (
+                            <span className="amz-brand-avatar">{brand.name.slice(0, 2).toUpperCase()}</span>
+                          )}
+                        </div>
+                        <label
+                          className="amz-logo-upload-btn"
+                          title="Upload / change brand logo"
+                          onClick={e => e.stopPropagation()}
+                        >
+                          <IconUpload size={12} />
+                          <span>{logoSrc ? 'Logo' : '+ Logo'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            hidden
+                            onChange={e => {
+                              const f = e.target.files?.[0];
+                              e.target.value = '';
+                              if (f) handleBrandLogoUpload(brand.name, f);
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <h3 title={brand.name}>{brand.name}</h3>
+                      <span className="amz-brand-sub">Amazon.in Brand</span>
+                      <div className="amz-brand-cta">
+                        <span>Open Brand</span>
+                        <span className="amz-brand-arrow-pill" aria-hidden="true">&rarr;</span>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             );
           })() : filtered.length === 0 ? (

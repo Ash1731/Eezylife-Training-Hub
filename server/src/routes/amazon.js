@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import AmazonProduct from '../models/AmazonProduct.js';
+import AmazonBrand from '../models/AmazonBrand.js';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { logAudit } from '../utils/audit.js';
@@ -475,6 +476,37 @@ router.delete('/:id', async (req, res) => {
       details: `Deleted Amazon.in ASIN ${item.asin}`,
     })
   ).catch(() => {});
+});
+
+// List all custom uploaded Brand Logos (keyed by lowercase brandKey)
+router.get('/brand-logos', async (req, res) => {
+  const rows = await AmazonBrand.find().select('brandKey brandName logoDataUrl updatedAt').lean();
+  const map = {};
+  for (const r of rows) {
+    if (r.brandKey && r.logoDataUrl) map[r.brandKey] = r.logoDataUrl;
+  }
+  res.json(map);
+});
+
+// Upload or update a Brand Logo (instant sync across team)
+router.put('/brand-logo', async (req, res) => {
+  try {
+    const brandName = String(req.body.brandName || '').trim().slice(0, 120);
+    if (!brandName) return res.status(400).json({ message: 'Brand name is required' });
+    const brandKey = brandName.toLowerCase();
+    const logoDataUrl = String(req.body.logoDataUrl || '').trim();
+    if (logoDataUrl && !logoDataUrl.startsWith('data:image/')) {
+      return res.status(400).json({ message: 'Invalid image format' });
+    }
+    const doc = await AmazonBrand.findOneAndUpdate(
+      { brandKey },
+      { brandKey, brandName, logoDataUrl, updatedBy: req.user._id || req.user.id },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    ).lean();
+    res.json({ brandKey: doc.brandKey, brandName: doc.brandName, logoDataUrl: doc.logoDataUrl });
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Could not save brand logo' });
+  }
 });
 
 export default router;
