@@ -873,15 +873,28 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                       <div style={{ minWidth: 0, display: 'grid', gap: 4 }}>
                         <h3 className="amz-card-title">{p.title}</h3>
                         <div className="amz-card-sub">
-                          <span>{p.category}</span>
-                          <span>·</span>
-                          <span>★ {p.rating} ({p.reviewCount})</span>
-                          {p.bsr > 0 && (
-                            <>
-                              <span>·</span>
-                              <span>BSR #{p.bsr.toLocaleString('en-IN')} ({est.label})</span>
-                            </>
-                          )}
+                          <span style={{ fontWeight: 600 }}>{p.category}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="amz-highlight-row">
+                      <div className="amz-hl-pill rank">
+                        <span className="amz-hl-lbl">BSR Rank</span>
+                        <div className="amz-hl-val">
+                          <strong>{p.bsr > 0 ? `#${p.bsr.toLocaleString('en-IN')}` : 'Not listed'}</strong>
+                          {p.bsr > 0 && <span className="amz-hl-sub" style={{ color: '#6b21a8' }}>{est.label}</span>}
+                        </div>
+                      </div>
+
+                      <div className={`amz-hl-pill review${Number(p.rating) > 0 && Number(p.rating) < 3.5 ? ' is-poor' : ''}`}>
+                        <span className="amz-hl-lbl">Rating &amp; Reviews</span>
+                        <div className="amz-hl-val">
+                          <strong>
+                            <span style={{ color: Number(p.rating) > 0 && Number(p.rating) < 3.5 ? '#dc2626' : '#d97706', marginRight: 3 }}>★</span>
+                            {Number(p.rating) > 0 ? Number(p.rating).toFixed(1) : '0.0'}
+                          </strong>
+                          <span className="amz-hl-sub">{Number(p.reviewCount || 0).toLocaleString('en-IN')} reviews</span>
                         </div>
                       </div>
                     </div>
@@ -889,13 +902,13 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                     <div className="amz-metrics-row" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
                       <div>
                         <small>MRP</small>
-                        <strong>
+                        <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           {p.mrp > 0 ? (
                             <>
-                              {fmtInr(p.mrp)}
+                              <span>{fmtInr(p.mrp)}</span>
                               {p.mrp > prof.price && prof.price > 0 && (
-                                <span style={{ fontSize: 11, color: '#047857', fontWeight: 700, marginLeft: 6 }}>
-                                  -{Math.round(((p.mrp - prof.price) / p.mrp) * 100)}%
+                                <span style={{ fontSize: 11, color: '#047857', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 999, padding: '1px 7px', fontWeight: 700 }}>
+                                  -{Math.round(((p.mrp - prof.price) / p.mrp) * 100)}% OFF
                                 </span>
                               )}
                             </>
@@ -920,7 +933,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                         <strong>{lqs.score}/100 · {lqs.tier.label}</strong>
                       </div>
                       <div className="mtg-progress-track">
-                        <div className="mtg-progress-fill" style={{ width: `${lqs.score}%` }} />
+                        <div className="mtg-progress-fill" style={{ width: `${lqs.score}%`, background: 'linear-gradient(90deg, #9D71E8 0%, #10b981 100%)' }} />
                       </div>
                     </div>
 
