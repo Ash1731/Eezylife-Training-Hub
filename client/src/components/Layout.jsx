@@ -25,24 +25,10 @@ export default function Layout({
   const [pwSaving, setPwSaving] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem('ezy_sidebar_collapsed') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
 
   function toggleSidebar() {
-    setSidebarCollapsed(prev => {
-      const next = !prev;
-      try {
-        localStorage.setItem('ezy_sidebar_collapsed', next ? '1' : '0');
-      } catch {
-        // ignore storage error
-      }
-      return next;
-    });
+    setSidebarCollapsed(prev => !prev);
   }
 
   const todayDay = new Date().getDate();
@@ -288,7 +274,6 @@ export default function Layout({
                   type="button"
                   data-tip={item.label}
                   aria-label={item.label}
-                  title={sidebarCollapsed ? item.label : undefined}
                   className={`nav-item${activeKey === item.key ? ' active' : ''}`}
                   onClick={() => (onSelectNav ? onSelectNav(item.key) : navigate(item.to || '/dashboard'))}
                 >
@@ -297,18 +282,6 @@ export default function Layout({
                 </button>
               ))}
             </nav>
-
-            <div className="sidebar-collapse-foot">
-              <button
-                type="button"
-                className="sidebar-expand-pill"
-                onClick={toggleSidebar}
-                title={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}
-              >
-                {sidebarCollapsed ? <IconChevronsRight size={15} /> : <IconChevronsLeft size={15} />}
-                {!sidebarCollapsed && <span>Minimize Sidebar</span>}
-              </button>
-            </div>
           </aside>
         )}
 

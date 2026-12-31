@@ -817,7 +817,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             ))}
           </div>
 
-          <div className="table-wrap">
+          <div className="table-wrap emp-table-enhanced">
             <table>
               <thead>
                 <tr>
@@ -1101,7 +1101,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             </div>
           </div>
 
-          <div className="table-wrap">
+          <div className="table-wrap emp-table-enhanced">
             <table>
               <thead>
                 <tr>
@@ -1148,7 +1148,13 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                       <td>
                         <div style={{ fontSize: 12.5, fontWeight: 500 }}>{emp.email}</div>
                       </td>
-                      <td>{emp.assignedTopic || emp.latestAssignment?.training?.topic || '—'}</td>
+                      <td>
+                        {emp.assignedTopic || emp.latestAssignment?.training?.topic ? (
+                          <span className="emp-topic-pill">{emp.assignedTopic || emp.latestAssignment?.training?.topic}</span>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
                       <td>
                         {(() => {
                           const rawDate = emp.trainingDate || emp.latestAssignment?.training?.scheduledAt;

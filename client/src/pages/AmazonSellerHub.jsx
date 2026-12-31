@@ -290,7 +290,9 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
   const [loading, setLoading] = useState(() => getCached('amazon:products', []).length === 0);
   const [tab, setTab] = useState('tracker'); // tracker | profit | lqs
 
-  // Filters
+  // Filters & Brand Folder View
+  const [selectedBrand, setSelectedBrand] = useState(null);
+  const [flatAllView, setFlatAllView] = useState(false);
   const [search, setSearch] = useState('');
   const [brandFilter, setBrandFilter] = useState('all');
   const [fulfillFilter, setFulfillFilter] = useState('all');
@@ -469,10 +471,67 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
     [products]
   );
 
+  const brandGroups = useMemo(() => {
+    const map = new Map();
+    for (const p of products) {
+      const raw = String(p.brandName || 'Unbranded').trim() || 'Unbranded';
+      const key = raw.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          name: raw,
+          items: [],
+          thumbnails: [],
+          lqsSum: 0,
+          ratingSum: 0,
+          ratingCount: 0,
+          reviewTotal: 0,
+          fbaCount: 0,
+          easyShipCount: 0,
+          oosCount: 0,
+          minSp: Infinity,
+          maxSp: 0,
+        });
+      }
+      const g = map.get(key);
+      g.items.push(p);
+      if (p.imageUrl && g.thumbnails.length < 4 && !g.thumbnails.includes(p.imageUrl)) {
+        g.thumbnails.push(p.imageUrl);
+      }
+      const lqs = computeLqs(p).score;
+      g.lqsSum += lqs;
+      if (Number(p.rating) > 0) {
+        g.ratingSum += Number(p.rating);
+        g.ratingCount += 1;
+      }
+      g.reviewTotal += Number(p.reviewCount) || 0;
+      if (p.fulfillment === 'FBA') g.fbaCount += 1;
+      else g.easyShipCount += 1;
+      if (isProductOutOfStock(p) || p.hasBuyBox === false) g.oosCount += 1;
+      const sp = Number(p.sellingPrice) || 0;
+      if (sp > 0) {
+        if (sp < g.minSp) g.minSp = sp;
+        if (sp > g.maxSp) g.maxSp = sp;
+      }
+    }
+    return Array.from(map.values())
+      .map(g => ({
+        ...g,
+        total: g.items.length,
+        avgLqs: g.items.length ? Math.round(g.lqsSum / g.items.length) : 0,
+        avgRating: g.ratingCount ? Number((g.ratingSum / g.ratingCount).toFixed(1)) : 0,
+        minSp: g.minSp === Infinity ? 0 : g.minSp,
+      }))
+      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  }, [products]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const baseList = tab === 'oos' ? outOfStockProducts : products;
     return baseList.filter(p => {
+      if (tab === 'tracker' && selectedBrand && String(p.brandName || '').trim().toLowerCase() !== selectedBrand.toLowerCase()) {
+        return false;
+      }
       if (brandFilter !== 'all' && p.brandName !== brandFilter) return false;
       if (fulfillFilter !== 'all' && p.fulfillment !== fulfillFilter) return false;
       if (tab === 'tracker') {
@@ -490,12 +549,17 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
         (p.keywords || []).some(k => k.toLowerCase().includes(q))
       );
     });
-  }, [products, outOfStockProducts, tab, search, brandFilter, fulfillFilter, stockFilter]);
+  }, [products, outOfStockProducts, tab, selectedBrand, search, brandFilter, fulfillFilter, stockFilter]);
 
-  function openCreate() {
+  function openCreate(presetBrand = '') {
     setEditing(null);
     setKwInput('');
-    setForm({ ...EMPTY_FORM, bullets: ['', '', '', '', ''], keywords: [] });
+    setForm({
+      ...EMPTY_FORM,
+      brandName: presetBrand || selectedBrand || '',
+      bullets: ['', '', '', '', ''],
+      keywords: [],
+    });
     setModalOpen(true);
   }
 
@@ -774,7 +838,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
             <IconDownload size={14} />
             Export Excel
           </button>
-          <button type="button" className="btn btn-sm btn-primary" onClick={openCreate}>
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => openCreate()}>
             <IconPlus size={14} />
             Add Client ASIN
           </button>
@@ -803,8 +867,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
         </div>
       </div>
 
-      {/* Outdated extension / userscript alert if connected user is below 2.0.32 */}
-      {myExt?.version && myExt.version !== '2.0.35' && (
+      {/* Outdated extension / userscript alert if connected user is below 2.0.38 */}
+      {myExt?.version && myExt.version !== '2.0.38' && (
         <div
           className="panel"
           style={{
@@ -821,12 +885,12 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
           <div style={{ fontSize: 13, color: '#92400e' }}>
             <strong>Extension Update Needed:</strong> Your browser synced from{' '}
             <code>v{myExt.version}</code> ({myExt.source === 'extension' ? 'Chrome Extension' : 'Tampermonkey Userscript'}) —{' '}
-            <strong>MRP sync</strong> requires <strong>v2.0.35</strong>.
+            latest fixes require <strong>v2.0.38</strong>.
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <a href="/eezylife-amazon.user.js" className="btn btn-sm btn-primary">
               <IconDownload size={14} />
-              Update Userscript (v2.0.35)
+              Update Userscript (v2.0.38)
             </a>
             <button type="button" className="btn btn-sm" onClick={() => setTab('extension')}>
               Extension Guide
@@ -873,16 +937,38 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
               <IconSearch size={15} />
               <input
                 type="search"
-                placeholder="Search ASIN (e.g. B0...), brand, title, or keyword…"
+                placeholder={selectedBrand ? `Search ASINs inside ${selectedBrand}…` : 'Search brand, ASIN (e.g. B0...), title, or keyword…'}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
             </div>
 
             <div className="lib-controls">
-              <select className="audit-limit-select" value={brandFilter} onChange={e => setBrandFilter(e.target.value)}>
-                <option value="all">All brands</option>
-                {brandSuggestions.map(b => <option key={b} value={b}>{b}</option>)}
+              {tab === 'tracker' && !selectedBrand && (
+                <button
+                  type="button"
+                  className={`btn btn-sm${flatAllView ? ' btn-brand' : ''}`}
+                  onClick={() => setFlatAllView(v => !v)}
+                >
+                  {flatAllView ? `Brand Cards (${brandGroups.length})` : `All ASINs Flat (${products.length})`}
+                </button>
+              )}
+              <select
+                className="audit-limit-select"
+                value={selectedBrand || brandFilter}
+                onChange={e => {
+                  const val = e.target.value;
+                  if (val === 'all') {
+                    setSelectedBrand(null);
+                    setBrandFilter('all');
+                  } else {
+                    setSelectedBrand(val);
+                    setBrandFilter('all');
+                  }
+                }}
+              >
+                <option value="all">All brands ({brandGroups.length})</option>
+                {brandGroups.map(b => <option key={b.name} value={b.name}>{b.name} ({b.total})</option>)}
               </select>
               <select className="audit-limit-select" value={fulfillFilter} onChange={e => setFulfillFilter(e.target.value)}>
                 <option value="all">All fulfillment</option>
@@ -900,10 +986,118 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
             </div>
           </div>
 
+          {tab === 'tracker' && selectedBrand && (() => {
+            const curGroup = brandGroups.find(b => b.name.toLowerCase() === selectedBrand.toLowerCase());
+            return (
+              <div className="panel amz-brand-banner">
+                <div className="amz-brand-banner-left">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setSelectedBrand(null);
+                      setSelectedIds([]);
+                    }}
+                  >
+                    &larr; All Brands
+                  </button>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: 20 }}>{curGroup?.name || selectedBrand}</h2>
+                    <div className="muted" style={{ fontSize: 12.5 }}>
+                      <strong>{curGroup?.total || filtered.length}</strong> ASINs · Avg LQS <strong>{curGroup?.avgLqs ?? 0}/100</strong> · Avg Rating <strong>{curGroup?.avgRating || '—'}★</strong>
+                      {curGroup?.oosCount > 0 && <span style={{ color: '#b91c1c', fontWeight: 700 }}> · {curGroup.oosCount} Stock Alert(s)</span>}
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => openCreate(curGroup?.name || selectedBrand)}>
+                    <IconPlus size={14} /> Add ASIN to {curGroup?.name || selectedBrand}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           {loading ? (
             <div className="panel" style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
               Loading Amazon.in ASINs…
             </div>
+          ) : tab === 'tracker' && !selectedBrand && !flatAllView && !search.trim() && brandFilter === 'all' && fulfillFilter === 'all' && stockFilter === 'all' ? (
+            brandGroups.length === 0 ? (
+              <div className="empty-state">
+                <h3>No client brands added yet</h3>
+                <p>Click <strong>Add Client ASIN</strong> (or save from the Chrome Extension) to automatically create a Brand Card for your client.</p>
+              </div>
+            ) : (
+              <div className="amz-brand-grid">
+                {brandGroups.map(brand => (
+                  <article
+                    key={brand.key}
+                    className="amz-brand-card"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      setSelectedBrand(brand.name);
+                      setSelectedIds([]);
+                    }}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedBrand(brand.name);
+                        setSelectedIds([]);
+                      }
+                    }}
+                  >
+                    <div className="amz-brand-card-head">
+                      <div className="amz-brand-title-row">
+                        <span className="amz-brand-avatar">{brand.name.slice(0, 2).toUpperCase()}</span>
+                        <div>
+                          <h3>{brand.name}</h3>
+                          <span className="muted" style={{ fontSize: 12 }}>
+                            {brand.total} {brand.total === 1 ? 'ASIN' : 'ASINs'} tracked
+                          </span>
+                        </div>
+                      </div>
+                      <span className="badge info">{brand.avgLqs}/100 LQS</span>
+                    </div>
+
+                    {brand.thumbnails.length > 0 && (
+                      <div className="amz-brand-thumbs">
+                        {brand.thumbnails.map((src, i) => (
+                          <img key={i} src={src} alt={brand.name} loading="lazy" />
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="amz-brand-stats">
+                      <div>
+                        <small>Avg Rating</small>
+                        <strong>{brand.avgRating ? `${brand.avgRating}★ (${brand.reviewTotal.toLocaleString('en-IN')})` : '—'}</strong>
+                      </div>
+                      <div>
+                        <small>Price Range</small>
+                        <strong>
+                          {brand.minSp
+                            ? brand.minSp === brand.maxSp
+                              ? `₹${brand.minSp.toLocaleString('en-IN')}`
+                              : `₹${brand.minSp.toLocaleString('en-IN')} – ₹${brand.maxSp.toLocaleString('en-IN')}`
+                            : '—'}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="amz-brand-foot">
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {brand.fbaCount > 0 && <span className="badge completed">{brand.fbaCount} FBA</span>}
+                        {brand.easyShipCount > 0 && <span className="badge pending">{brand.easyShipCount} Easy Ship</span>}
+                        {brand.oosCount > 0 && <span className="badge missed">{brand.oosCount} Alert</span>}
+                      </div>
+                      <span className="amz-brand-open-lbl">Open Brand &rarr;</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )
           ) : filtered.length === 0 ? (
             <div className="empty-state">
               <h3>{tab === 'oos' ? 'No Out of Stock products' : 'No client ASINs tracked yet'}</h3>
