@@ -2,7 +2,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.32';
+    '2.0.33';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -314,26 +314,28 @@
       '#centerCol',
     ];
 
-    // Priority 1: Explicit "M.R.P.: ₹1,990" / "List Price: ₹1,990" text
+    // Priority 1: Explicit "M.R.P.: ₹1,990" / "List Price: ₹1,990" text across all matching blocks
     for (const sel of mrpContainers) {
-      const root = document.querySelector(sel);
-      if (!root || isExcludedCarousel(root)) continue;
-      const txt = cleanNodeText(root).replace(/\u00a0/g, ' ');
-      const mrpM = txt.match(/(?:M\.?\s*R\.?\s*P\.?|List\s*Price)\s*:?\s*(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
-      if (mrpM) {
-        const val = parseInr(mrpM[1]);
-        if (val > sellingPrice) { mrp = val; break; }
+      for (const root of document.querySelectorAll(sel)) {
+        if (isExcludedCarousel(root)) continue;
+        const txt = cleanNodeText(root).replace(/\u00a0/g, ' ');
+        const mrpM = txt.match(/(?:M\.?\s*R\.?\s*P\.?|List\s*Price)\s*:?\s*(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+        if (mrpM) {
+          const val = parseInr(mrpM[1]);
+          if (val > sellingPrice) { mrp = val; break; }
+        }
       }
+      if (mrp) break;
     }
 
     // Priority 2: Compute from "You Save: ₹841" inside Amazon Business price table (1149 + 841 = 1990)
     if (!mrp && sellingPrice > 0) {
-      const priceTbl = document.querySelector('#corePrice_desktop, #unifiedPrice_feature_div, #price, #corePriceDisplay_desktop_feature_div, #apex_offerDisplay_desktop, #centerCol');
-      if (priceTbl && !isExcludedCarousel(priceTbl)) {
+      for (const priceTbl of document.querySelectorAll('#corePrice_desktop, #unifiedPrice_feature_div, #price, #corePriceDisplay_desktop_feature_div, #apex_offerDisplay_desktop, #centerCol')) {
+        if (isExcludedCarousel(priceTbl)) continue;
         const saveM = cleanNodeText(priceTbl).match(/You\s*Save\s*:?\s*(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
         if (saveM) {
           const saveVal = parseInr(saveM[1]);
-          if (saveVal > 0 && saveVal < sellingPrice * 10) mrp = Math.round(sellingPrice + saveVal);
+          if (saveVal > 0 && saveVal < sellingPrice * 10) { mrp = Math.round(sellingPrice + saveVal); break; }
         }
       }
     }
@@ -348,12 +350,14 @@
         '#corePriceDisplay_desktop_feature_div span[data-a-strike="true"]',
         '#corePrice_feature_div .basisPrice .a-offscreen',
         '#corePrice_feature_div .basisPrice',
+        '#corePrice_feature_div .a-text-price .a-offscreen',
         '#corePrice_feature_div span[data-a-strike="true"] .a-offscreen',
         '#corePrice_feature_div span[data-a-strike="true"]',
         '#corePrice_desktop span.priceBlockStrikePriceString',
         '#corePrice_desktop .a-text-strike',
         '#apex_offerDisplay_desktop .basisPrice .a-offscreen',
         '#apex_offerDisplay_desktop .basisPrice',
+        '#apex_offerDisplay_desktop .a-text-price .a-offscreen',
         '#apex_offerDisplay_desktop span[data-a-strike="true"] .a-offscreen',
         '#apex_offerDisplay_desktop span[data-a-strike="true"]',
         '#apex_desktop .basisPrice .a-offscreen',
@@ -365,6 +369,7 @@
         '#centerCol .basisPrice .a-offscreen',
         '#centerCol .basisPrice',
         '#centerCol .a-text-strike',
+        '#centerCol .a-text-price .a-offscreen',
         'span.priceBlockStrikePriceString',
       ];
       for (const sel of mrpSelectors) {
@@ -2712,7 +2717,7 @@
           </div>
           <div class="eezy-sc-kpi">
             <small>MRP</small>
-            <strong>${mrp ? `<s style="color:#64748b;">₹${mrp.toLocaleString('en-IN')}</s>${discountPct ? ` <span style="color:#047857;font-size:11px;font-weight:700;">-${discountPct}%</span>` : ''}` : (price ? `₹${price.toLocaleString('en-IN')}` : '—')}</strong>
+            <strong>${mrp ? `<span>₹${mrp.toLocaleString('en-IN')}</span>${discountPct ? ` <span style="color:#047857;font-size:11px;font-weight:700;">-${discountPct}%</span>` : ''}` : (price ? `₹${price.toLocaleString('en-IN')}` : '—')}</strong>
           </div>
           <div class="eezy-sc-kpi">
             <small>Rating</small>

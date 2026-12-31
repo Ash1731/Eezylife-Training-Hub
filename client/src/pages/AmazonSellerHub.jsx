@@ -627,7 +627,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
       </div>
 
       {/* Outdated extension / userscript alert if connected user is below 2.0.32 */}
-      {myExt?.version && myExt.version !== '2.0.32' && (
+      {myExt?.version && myExt.version !== '2.0.33' && (
         <div
           className="panel"
           style={{
@@ -644,12 +644,12 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
           <div style={{ fontSize: 13, color: '#92400e' }}>
             <strong>Extension Update Needed:</strong> Your browser synced from{' '}
             <code>v{myExt.version}</code> ({myExt.source === 'extension' ? 'Chrome Extension' : 'Tampermonkey Userscript'}) —{' '}
-            <strong>MRP &amp; 5-entry Delivery ETA sync</strong> require <strong>v2.0.32</strong>.
+            <strong>MRP sync</strong> requires <strong>v2.0.33</strong>.
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <a href="/eezylife-amazon.user.js" className="btn btn-sm btn-primary">
               <IconDownload size={14} />
-              Update Userscript (v2.0.32)
+              Update Userscript (v2.0.33)
             </a>
             <button type="button" className="btn btn-sm" onClick={() => setTab('extension')}>
               Extension Guide
@@ -733,7 +733,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
               <p>
                 {tab === 'oos'
                   ? 'All tracked ASINs currently have an active Buy Box. Any product synced from Amazon.in without a Buy Box automatically appears here.'
-                  : 'Click Add Client ASIN to track a product’s MRP, SP, BSR, and Delivery Timelines.'}
+                  : 'Click Add Client ASIN to track a product’s MRP, SP, BSR, and Listing Quality Score.'}
               </p>
             </div>
           ) : (() => {
@@ -809,7 +809,6 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                     const isSelected = selectedIds.includes(p._id);
                     const oos = isProductOutOfStock(p);
                     const noBuyBoxOnly = !oos && p.hasBuyBox === false;
-                    const timelines = Array.isArray(p.deliveryTimelines) ? p.deliveryTimelines : [];
                     return (
                       <article
                         key={p._id}
@@ -930,16 +929,6 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                         <button
                           type="button"
                           className="btn btn-sm btn-primary"
-                          onClick={() => {
-                            setAuditModalProduct(p);
-                            setAuditModalTab('delivery');
-                          }}
-                        >
-                          Delivery{timelines.length > 0 ? ` (${timelines.length}/5)` : ''}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
                           onClick={() => {
                             setAuditModalProduct(p);
                             setAuditModalTab('overview');
@@ -1828,13 +1817,12 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
         onConfirm={handleBulkDelete}
       />
 
-      {/* Full Audit & Delivery Timelines Modal */}
+      {/* Full Audit Modal */}
       {auditModalProduct && (() => {
         const ap = auditModalProduct;
         const apLqs = computeLqs(ap);
         const apProf = computeProfit(ap);
         const apOos = isProductOutOfStock(ap);
-        const timelines = Array.isArray(ap.deliveryTimelines) ? ap.deliveryTimelines : [];
         return (
           <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setAuditModalProduct(null); }}>
             <div className="modal-card modal-structured" style={{ maxWidth: 860, width: '95vw' }} role="dialog" aria-modal="true">
@@ -1867,9 +1855,6 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
               <div className="tab-bar" style={{ padding: '0 20px', marginBottom: 0 }}>
                 <button type="button" className={`tab-btn${auditModalTab === 'overview' ? ' active' : ''}`} onClick={() => setAuditModalTab('overview')}>
                   Overview &amp; LQI ({apLqs.score}/100)
-                </button>
-                <button type="button" className={`tab-btn${auditModalTab === 'delivery' ? ' active' : ''}`} onClick={() => setAuditModalTab('delivery')}>
-                  Delivery Timelines ({timelines.length} locations)
                 </button>
                 <button type="button" className={`tab-btn${auditModalTab === 'keywords' ? ' active' : ''}`} onClick={() => setAuditModalTab('keywords')}>
                   Keywords &amp; Bullets ({(ap.keywords || []).length})
@@ -1917,7 +1902,6 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                         ['Brand Store', ap.hasBrandStore ? '✓ Active' : '✗ Not linked'],
                         ['Brand Story', ap.hasBrandStory ? '✓ Uploaded' : '✗ Not uploaded'],
                         ['Variations', String(ap.variations || 1)],
-                        ['Active ETA', ap.etaLabel ? `${ap.etaLabel} (${ap.locationLabel || 'Active'})` : 'Open on Amazon.in to scan'],
                       ].map(([k, v]) => (
                         <div key={k} style={{ padding: '9px 11px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
                           <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>{k}</div>
@@ -1937,77 +1921,6 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false 
                         ))}
                       </div>
                     </div>
-                  </>
-                )}
-
-                {auditModalTab === 'delivery' && (
-                  <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <strong>Live India Delivery Timelines</strong>
-                          <span className="badge info">{timelines.length} / 5 saved</span>
-                        </div>
-                        <p className="page-subtitle" style={{ margin: '2px 0 0', fontSize: 12 }}>
-                          Every ETA check on the Eezylife Extension syncs here automatically (up to 5 checks; the 6th auto-resets the list).
-                        </p>
-                      </div>
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={async () => {
-                            await loadProducts();
-                            const res = await api.get('/amazon');
-                            const fresh = (res.data || []).find(item => item._id === ap._id || item.asin === ap.asin);
-                            if (fresh) setAuditModalProduct(fresh);
-                          }}
-                        >
-                          ↻ Refresh
-                        </button>
-                        <a href={`https://www.amazon.in/dp/${ap.asin}`} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">
-                          Re-scan on Amazon.in ↗
-                        </a>
-                      </div>
-                    </div>
-
-                    {timelines.length === 0 ? (
-                      <div className="empty-state" style={{ padding: 28 }}>
-                        <h3>No state delivery timelines synced yet</h3>
-                        <p>This ASIN was saved before Delivery Timelines sync was enabled. Click <a href={`https://www.amazon.in/dp/${ap.asin}`} target="_blank" rel="noreferrer">{ap.asin} on Amazon.in ↗</a> with Eezylife Extension <strong>v2.0.25+</strong>, open <strong>Delivery Timelines</strong> (auto-scans Indian hubs), then click <strong>+ Track Product</strong> to update this card in-place (no duplicate created).</p>
-                      </div>
-                    ) : (
-                      <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 10 }}>
-                        <table className="emp-table" style={{ width: '100%', fontSize: 12.5 }}>
-                          <thead>
-                            <tr>
-                              <th>State</th>
-                              <th>Capital</th>
-                              <th>Pincode</th>
-                              <th>Delivery ETA</th>
-                              <th>Stock</th>
-                              <th>Price</th>
-                              <th>Sold By</th>
-                              <th>Checked</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {timelines.map((tl, idx) => (
-                              <tr key={`${tl.stateCode}-${idx}`}>
-                                <td><strong>{tl.stateName || tl.stateCode}</strong></td>
-                                <td>{tl.capital || '—'}</td>
-                                <td>{tl.pin || '—'}</td>
-                                <td><strong style={{ color: /out of stock|not deliverable/i.test(tl.etaLabel) ? '#b91c1c' : '#047857' }}>{tl.etaLabel || '—'}</strong></td>
-                                <td>{tl.stockText || '—'}</td>
-                                <td>{tl.price > 0 ? fmtInr(tl.price) : '—'}</td>
-                                <td>{tl.soldBy || '—'}</td>
-                                <td style={{ color: 'var(--text-muted)' }}>{tl.checkedAt || '—'}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
                   </>
                 )}
 
