@@ -806,38 +806,50 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
 
   return (
     <div style={{ display: 'grid', gap: 18 }}>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <h1>Amazon.in Seller Hub</h1>
-            <span className="badge amz-mkt-badge">Amazon.in · INR ₹</span>
+      {/* Interactive Berry Plum Hero Header */}
+      <div className="amz-hub-hero">
+        <div className="amz-hub-hero-left">
+          <div className="amz-hub-badges">
+            <span className="amz-hub-badge-main">Eezylife Extension Sync</span>
+            <span className="amz-hub-badge-inr">Amazon.in · INR ₹</span>
           </div>
-          <p className="page-subtitle">
-            Live client brands &amp; ASINs synced directly from the Eezylife Amazon.in Chrome Extension.
+          <h1>Amazon.in Seller Hub</h1>
+          <p>
+            Select any client brand below to inspect extension-synced ASINs, Stock / Buy Box alerts, FBA Profit &amp; GST calculators, and LQS audits.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="amz-hub-hero-actions">
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-sm aa-hero-btn"
             onClick={() => loadProducts(true)}
             title="Sync latest ASINs from Extension"
           >
-            ↻ Sync
+            ↻ Live Sync
           </button>
           <button
             type="button"
-            className={`btn btn-sm${tab === 'extension' ? ' btn-brand' : ''}`}
-            onClick={() => setTab('extension')}
+            className={`btn btn-sm ${tab === 'extension' ? 'btn-brand' : 'aa-hero-btn'}`}
+            onClick={() => {
+              setSelectedBrand(null);
+              setTab(t => (t === 'extension' ? 'tracker' : 'extension'));
+            }}
           >
             <IconPuzzle size={14} />
-            Chrome Extension
+            {tab === 'extension' ? '← Back to Brands' : 'Chrome Extension'}
           </button>
-          {(selectedBrand || tab !== 'tracker') && (
-            <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={filtered.length === 0}>
-              <IconDownload size={14} />
-              Export Excel
+          {isAdmin && (
+            <button
+              type="button"
+              className={`btn btn-sm ${tab === 'status' ? 'btn-brand' : 'aa-hero-btn'}`}
+              onClick={() => {
+                setSelectedBrand(null);
+                setTab('status');
+                loadExtStatus();
+              }}
+            >
+              Employee Status ({extStats.connected}/{extStats.total})
             </button>
           )}
         </div>
@@ -875,36 +887,58 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
         </div>
       )}
 
-      {/* Workspace Tabs */}
-      <div className="tab-bar" style={{ marginBottom: 2 }}>
-        <button type="button" className={`tab-btn${tab === 'tracker' ? ' active' : ''}`} onClick={() => setTab('tracker')}>
-          Tracked Brands ({brandGroups.length})
-        </button>
-        <button type="button" className={`tab-btn${tab === 'oos' ? ' active' : ''}`} onClick={() => setTab('oos')}>
-          Out of Stock ({outOfStockProducts.length})
-        </button>
-        <button type="button" className={`tab-btn${tab === 'profit' ? ' active' : ''}`} onClick={() => setTab('profit')}>
-          FBA / Easy Ship Profit Calculator (₹)
-        </button>
-        <button type="button" className={`tab-btn${tab === 'lqs' ? ' active' : ''}`} onClick={() => setTab('lqs')}>
-          Listing Quality Score (LQS) &amp; SEO
-        </button>
-        <button type="button" className={`tab-btn${tab === 'extension' ? ' active' : ''}`} onClick={() => setTab('extension')}>
-          Chrome Extension
-        </button>
-        {isAdmin && (
-          <button
-            type="button"
-            className={`tab-btn${tab === 'status' ? ' active' : ''}`}
-            onClick={() => {
-              setTab('status');
-              loadExtStatus();
-            }}
-          >
-            Employee Status ({extStats.connected}/{extStats.total})
-          </button>
-        )}
-      </div>
+      {/* When inside a Brand (or opened Profit/LQS/OOS inside a brand), show brand header + scoped sub-tabs */}
+      {tab !== 'extension' && tab !== 'status' && selectedBrand && (() => {
+        const curGroup = brandGroups.find(b => b.name.toLowerCase() === selectedBrand.toLowerCase());
+        const brandOosCount = (curGroup?.items || []).filter(p => isProductOutOfStock(p) || p.hasBuyBox === false).length;
+        return (
+          <>
+            <div className="panel amz-brand-banner">
+              <div className="amz-brand-banner-left">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setSelectedBrand(null);
+                    setTab('tracker');
+                    setSelectedIds([]);
+                    setSearch('');
+                  }}
+                >
+                  &larr; All Brands
+                </button>
+                <span className="amz-brand-avatar">{(curGroup?.name || selectedBrand).slice(0, 2).toUpperCase()}</span>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 20 }}>{curGroup?.name || selectedBrand}</h2>
+                  <div className="muted" style={{ fontSize: 12.5 }}>
+                    <strong>{curGroup?.total || filtered.length}</strong> ASINs synced · Avg LQS <strong>{curGroup?.avgLqs ?? 0}/100</strong> · Avg Rating <strong>{curGroup?.avgRating || '—'}★</strong>
+                    {brandOosCount > 0 && <span style={{ color: '#b91c1c', fontWeight: 700 }}> · {brandOosCount} Stock Alert(s)</span>}
+                  </div>
+                </div>
+              </div>
+              <button type="button" className="btn btn-sm aa-excel-btn" onClick={exportCsv} disabled={filtered.length === 0}>
+                <IconDownload size={14} />
+                Export Brand Excel
+              </button>
+            </div>
+
+            <div className="tab-bar" style={{ marginBottom: 2 }}>
+              <button type="button" className={`tab-btn${tab === 'tracker' ? ' active' : ''}`} onClick={() => setTab('tracker')}>
+                Brand ASINs ({curGroup?.total || 0})
+              </button>
+              <button type="button" className={`tab-btn${tab === 'oos' ? ' active' : ''}`} onClick={() => setTab('oos')}>
+                Out of Stock ({brandOosCount})
+              </button>
+              <button type="button" className={`tab-btn${tab === 'profit' ? ' active' : ''}`} onClick={() => setTab('profit')}>
+                Profit Calculator (₹)
+              </button>
+              <button type="button" className={`tab-btn${tab === 'lqs' ? ' active' : ''}`} onClick={() => setTab('lqs')}>
+                LQS &amp; SEO Audit
+              </button>
+            </div>
+          </>
+        );
+      })()}
 
       {(tab === 'tracker' || tab === 'oos') && (
         <>
@@ -919,7 +953,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
               />
             </div>
 
-            {(selectedBrand || tab === 'oos') && (
+            {selectedBrand && (
               <div className="lib-controls">
                 <select className="audit-limit-select" value={fulfillFilter} onChange={e => setFulfillFilter(e.target.value)}>
                   <option value="all">All fulfillment</option>
@@ -937,35 +971,6 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
               </div>
             )}
           </div>
-
-          {tab === 'tracker' && selectedBrand && (() => {
-            const curGroup = brandGroups.find(b => b.name.toLowerCase() === selectedBrand.toLowerCase());
-            return (
-              <div className="panel amz-brand-banner">
-                <div className="amz-brand-banner-left">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setSelectedBrand(null);
-                      setSelectedIds([]);
-                      setSearch('');
-                    }}
-                  >
-                    &larr; All Brands
-                  </button>
-                  <span className="amz-brand-avatar">{(curGroup?.name || selectedBrand).slice(0, 2).toUpperCase()}</span>
-                  <div>
-                    <h2 style={{ margin: 0, fontSize: 20 }}>{curGroup?.name || selectedBrand}</h2>
-                    <div className="muted" style={{ fontSize: 12.5 }}>
-                      <strong>{curGroup?.total || filtered.length}</strong> ASINs synced · Avg LQS <strong>{curGroup?.avgLqs ?? 0}/100</strong> · Avg Rating <strong>{curGroup?.avgRating || '—'}★</strong>
-                      {curGroup?.oosCount > 0 && <span style={{ color: '#b91c1c', fontWeight: 700 }}> · {curGroup.oosCount} Stock Alert(s)</span>}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
 
           {loading ? (
             <div className="panel" style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
@@ -1004,8 +1009,10 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                     }}
                   >
                     <span className="amz-brand-avatar">{brand.name.slice(0, 2).toUpperCase()}</span>
-                    <h3>{brand.name}</h3>
-                    <span className="amz-brand-arrow">&rarr;</span>
+                    <span className="amz-brand-name-wrap">
+                      <h3>{brand.name}</h3>
+                    </span>
+                    <span className="amz-brand-arrow-pill" aria-hidden="true">&rarr;</span>
                   </article>
                 ))}
               </div>
@@ -1255,6 +1262,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                           type="button"
                           className="btn btn-sm"
                           onClick={() => {
+                            setSelectedBrand(p.brandName || null);
                             setCalcTargetId(p._id);
                             setCalcData(normalizeProduct(p));
                             setTab('profit');
@@ -1267,6 +1275,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                           type="button"
                           className="btn btn-sm"
                           onClick={() => {
+                            setSelectedBrand(p.brandName || null);
                             setLqsTargetId(p._id);
                             setLqsData(normalizeProduct(p));
                             setTab('lqs');
