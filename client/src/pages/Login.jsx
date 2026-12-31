@@ -56,7 +56,7 @@ export default function Login({ onLogin }) {
   return (
     <div className="login-page">
       <div className="login-side">
-        <WaveGrid color="rgba(125, 198, 247, 0.72)" spacing={28} amplitude={10} speed={0.0014} dotSize={1.7} />
+        <WaveGrid color="rgba(209, 184, 255, 0.78)" spacing={28} amplitude={10} speed={0.0014} dotSize={1.7} />
         <div className="login-side-eyebrow">
           <span className="login-side-bar" />
           <span>Eezylife Systems</span>
