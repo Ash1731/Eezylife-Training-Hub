@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.28
+// @version      2.0.29
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -247,7 +247,7 @@
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.28', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.29', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -262,7 +262,7 @@
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.28';
+  window.__EEZY_VERSION__ = '2.0.29';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
@@ -281,7 +281,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.28';
+    '2.0.29';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
 
@@ -573,7 +573,10 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       }
     }
 
-    // MRP extraction (handles standard + Amazon Business Deal Price / M.R.P. table; ignores carousels)
+    // MRP extraction (standard + Amazon Business + Deal Price; ignores carousels/sponsored)
+    const isExcludedCarousel = el =>
+      !!el?.closest?.('.a-carousel, .a-carousel-card, #similarities_feature_div, #sp_detail, #sp_detail2, [data-component-type="sp-sponsored-result"], #rhf, #sims-consolidated-1_feature_div, #sims-consolidated-2_feature_div');
+
     let mrp = 0;
     const mrpSelectors = [
       '#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen',
@@ -584,23 +587,34 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       '#corePrice_desktop .a-text-price .a-offscreen',
       '#corePrice_desktop span.priceBlockStrikePriceString',
       '#corePrice_desktop .a-text-strike',
-      '#unifiedPrice_feature_div .a-text-strike',
-      '#unifiedPrice_feature_div span.priceBlockStrikePriceString',
-      '#price table.a-lineitem .a-text-strike',
-      '#price span.priceBlockStrikePriceString',
+      '#apex_offerDisplay_desktop .basisPrice .a-offscreen',
+      '#apex_offerDisplay_desktop .a-text-price .a-offscreen',
+      '#apex_offerDisplay_desktop span[data-a-strike="true"] .a-offscreen',
       '#apex_desktop .basisPrice .a-offscreen',
       '#apex_desktop .a-text-price .a-offscreen',
       '#apex_desktop span[data-a-strike="true"] .a-offscreen',
       '#apex_desktop_newAccordionRow .basisPrice .a-offscreen',
       '#apex_desktop_newAccordionRow .a-text-price .a-offscreen',
+      '#b2b_price_display_feature_div .a-text-price .a-offscreen',
+      '#b2b_price_display_feature_div .a-text-strike',
+      '#businessPriceDisplay_feature_div .a-text-price .a-offscreen',
+      '#businessPriceDisplay_feature_div .a-text-strike',
+      '#unifiedPrice_feature_div .a-text-strike',
+      '#unifiedPrice_feature_div span.priceBlockStrikePriceString',
+      '#price table.a-lineitem .a-text-strike',
+      '#price span.priceBlockStrikePriceString',
       '#desktop_buybox .basisPrice .a-offscreen',
       '#desktop_buybox .a-text-price .a-offscreen',
       '#buybox .basisPrice .a-offscreen',
       '#buybox .a-text-price .a-offscreen',
+      '#centerCol .basisPrice .a-offscreen',
+      '#centerCol .a-text-strike',
+      '#centerCol span[data-a-strike="true"] .a-offscreen',
       'span.priceBlockStrikePriceString',
     ];
     for (const sel of mrpSelectors) {
       for (const el of document.querySelectorAll(sel)) {
+        if (isExcludedCarousel(el)) continue;
         const val = parseInr(el.textContent);
         if (val > 0 && val >= sellingPrice) { mrp = val; break; }
       }
@@ -611,30 +625,45 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
         '#corePriceDisplay_desktop_feature_div',
         '#corePrice_feature_div',
         '#corePrice_desktop',
+        '#apex_offerDisplay_desktop',
+        '#apex_desktop',
+        '#b2b_price_display_feature_div',
+        '#businessPriceDisplay_feature_div',
         '#unifiedPrice_feature_div',
         '#price',
-        '#apex_desktop',
         '#desktop_buybox',
+        '#centerCol',
       ];
       for (const sel of mrpContainers) {
         const root = document.querySelector(sel);
-        if (!root) continue;
-        const txt = cleanNodeText(root);
-        const mrpM = txt.match(/(?:M\.?R\.?P\.?|List\s*Price):?\s*(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+        if (!root || isExcludedCarousel(root)) continue;
+        const txt = cleanNodeText(root).replace(/\u00a0/g, ' ');
+        const mrpM = txt.match(/(?:M\.?\s*R\.?\s*P\.?|List\s*Price)\s*:?\s*(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d{1,2})?)/i);
         if (mrpM) {
           const val = parseInr(mrpM[1]);
           if (val > 0 && val >= sellingPrice) { mrp = val; break; }
         }
       }
     }
-    // Last fallback: compute MRP from "You Save: ₹2,500" inside Amazon Business price table
+    // Fallback: compute MRP from "You Save: ₹2,500" inside main price block
     if (!mrp && sellingPrice > 0) {
-      const priceTbl = document.querySelector('#corePrice_desktop, #unifiedPrice_feature_div, #price, #corePriceDisplay_desktop_feature_div');
-      if (priceTbl) {
-        const saveM = cleanNodeText(priceTbl).match(/You\s*Save:?\s*₹?\s*([\d,]+(?:\.\d{1,2})?)/i);
+      const priceTbl = document.querySelector('#corePrice_desktop, #unifiedPrice_feature_div, #price, #corePriceDisplay_desktop_feature_div, #apex_offerDisplay_desktop, #centerCol');
+      if (priceTbl && !isExcludedCarousel(priceTbl)) {
+        const saveM = cleanNodeText(priceTbl).match(/You\s*Save\s*:?\s*(?:₹|Rs\.?)?\s*([\d,]+(?:\.\d{1,2})?)/i);
         if (saveM) {
           const saveVal = parseInr(saveM[1]);
           if (saveVal > 0 && saveVal < sellingPrice * 10) mrp = Math.round(sellingPrice + saveVal);
+        }
+      }
+    }
+    // Fallback: compute MRP from "-28%" savings badge on Amazon.in if still 0
+    if (!mrp && sellingPrice > 0) {
+      const pctEl = document.querySelector('#corePriceDisplay_desktop_feature_div .savingsPercentage, #apex_offerDisplay_desktop .savingsPercentage, #centerCol .savingsPercentage');
+      if (pctEl && !isExcludedCarousel(pctEl)) {
+        const pm = cleanNodeText(pctEl).match(/-?\s*(\d{1,2})\s*%/);
+        const pct = pm ? Number(pm[1]) : 0;
+        if (pct >= 1 && pct <= 90) {
+          mrp = Math.round(sellingPrice / (1 - pct / 100));
         }
       }
     }
