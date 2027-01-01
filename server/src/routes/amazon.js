@@ -116,15 +116,17 @@ router.get('/', async (req, res) => {
 // Lightweight heartbeat sent by Chrome extension / userscript for signed-in employees
 router.post('/ext-ping', async (req, res) => {
   try {
+    const meta = readExtensionMeta();
     const version = String(req.body.version || '').trim().slice(0, 24);
     const source = req.body.source === 'userscript' ? 'userscript' : 'extension';
     const rawAsin = String(req.body.lastAsin || '').trim().toUpperCase();
     const lastAsin = /^[A-Z0-9]{10}$/.test(rawAsin) ? rawAsin : '';
     const isAudit = !!req.body.isAudit;
+    const now = new Date();
 
     const $set = {
       'extensionStatus.connected': true,
-      'extensionStatus.lastSeenAt': new Date(),
+      'extensionStatus.lastSeenAt': now,
       'extensionStatus.source': source,
     };
     if (version) $set['extensionStatus.version'] = version;
@@ -134,7 +136,7 @@ router.post('/ext-ping', async (req, res) => {
     if (isAudit) update.$inc = { 'extensionStatus.auditCount': 1 };
 
     await User.findByIdAndUpdate(req.user.id, update);
-    res.json({ ok: true });
+    res.json({ ok: true, lastSeenAt: now, version, source, latestVersion: meta.version });
   } catch (err) {
     res.status(400).json({ message: err.message || 'Could not record extension ping' });
   }
@@ -189,7 +191,7 @@ router.get('/ext-status', async (req, res) => {
   }
   const meta = readExtensionMeta();
   const [users, asinCounts] = await Promise.all([
-    User.find({})
+    User.find({ email: { $ne: 'your.name@yourcompany.com' } })
       .select('name email role department designation active extensionStatus createdAt')
       .sort({ 'extensionStatus.lastSeenAt': -1, name: 1 })
       .lean(),
@@ -200,11 +202,13 @@ router.get('/ext-status', async (req, res) => {
 
   const countMap = new Map(asinCounts.map(r => [String(r._id), r.count]));
   const now = Date.now();
+  const onlineMs = 5 * 60 * 1000;
   const dayMs = 24 * 60 * 60 * 1000;
 
   const list = users.map(u => {
     const ext = u.extensionStatus || {};
     const lastSeen = ext.lastSeenAt ? new Date(ext.lastSeenAt) : null;
+    const onlineNow = !!(lastSeen && (now - lastSeen.getTime()) <= onlineMs);
     const activeToday = !!(lastSeen && (now - lastSeen.getTime()) <= dayMs);
     const connected = !!(ext.connected || lastSeen);
     const version = ext.version || '';
@@ -217,6 +221,7 @@ router.get('/ext-status', async (req, res) => {
       designation: u.designation || '',
       active: u.active !== false,
       connected,
+      onlineNow,
       activeToday,
       version,
       latestVersion: meta.version,
@@ -326,6 +331,17 @@ router.post('/eta-sync', async (req, res) => {
       : item.locationLabel;
 
     await item.save();
+    const extVer = String(req.headers['x-eezy-ext-version'] || '').trim().slice(0, 24);
+    const extSrc = req.headers['x-eezy-ext-source'] === 'userscript' ? 'userscript' : '';
+    const extSet = {
+      'extensionStatus.connected': true,
+      'extensionStatus.lastSeenAt': new Date(),
+      'extensionStatus.lastAsin': asin,
+    };
+    if (extVer) extSet['extensionStatus.version'] = extVer;
+    if (extSrc) extSet['extensionStatus.source'] = extSrc;
+    User.findByIdAndUpdate(req.user.id, { $set: extSet }).catch(() => {});
+
     res.json({
       ok: true,
       reset,
@@ -427,6 +443,20 @@ router.post('/', async (req, res) => {
     const populated = await AmazonProduct.findById(doc._id)
       .populate('owner', 'name department designation role')
       .lean();
+
+    const extVer = String(req.headers['x-eezy-ext-version'] || '').trim().slice(0, 24);
+    if (extVer) {
+      const extSrc = req.headers['x-eezy-ext-source'] === 'userscript' ? 'userscript' : 'extension';
+      User.findByIdAndUpdate(req.user.id, {
+        $set: {
+          'extensionStatus.connected': true,
+          'extensionStatus.lastSeenAt': new Date(),
+          'extensionStatus.lastAsin': asin,
+          'extensionStatus.version': extVer,
+          'extensionStatus.source': extSrc,
+        },
+      }).catch(() => {});
+    }
 
     res.status(isUpdate ? 200 : 201).json(populated);
 

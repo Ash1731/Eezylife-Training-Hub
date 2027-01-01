@@ -3,9 +3,10 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.39';
+    '2.0.40';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
-  const pingedAsins = new Set();
+  const pingedAsinTimes = new Map();
+  let heartbeatTimer = null;
   let remoteExtMeta = null;
 
   function compareSemver(a = '0.0.0', b = '0.0.0') {
@@ -62,7 +63,7 @@
     try {
       const cached = await chrome.storage.local.get(['eezyRemoteMeta', 'eezyRemoteMetaAt']);
       if (cached?.eezyRemoteMeta) applyRemoteMeta(cached.eezyRemoteMeta);
-      const stale = !cached?.eezyRemoteMetaAt || (Date.now() - Number(cached.eezyRemoteMetaAt) > 5 * 60 * 1000);
+      const stale = !cached?.eezyRemoteMetaAt || (Date.now() - Number(cached.eezyRemoteMetaAt) > 60 * 1000);
       if (!force && !stale) return;
       const res = await fetch(`${API_BASE}/amazon/extension-meta?t=${Date.now()}`);
       if (!res || !res.ok) return;
@@ -79,7 +80,8 @@
   async function sendExtensionPing(asin = '', isAudit = false, force = false) {
     try {
       const key = `${asin || 'home'}|${isAudit ? 1 : 0}`;
-      if (!force && pingedAsins.has(key)) return;
+      const lastSent = pingedAsinTimes.get(key) || 0;
+      if (!force && (Date.now() - lastSent) < 45000) return;
       const { eezyToken } = await chrome.storage.local.get(['eezyToken']);
       if (!eezyToken) return;
       const res = await fetch(`${API_BASE}/amazon/ext-ping`, {
@@ -96,9 +98,30 @@
         }),
       });
       if (res && res.ok) {
-        pingedAsins.add(key);
+        pingedAsinTimes.set(key, Date.now());
       }
     } catch (_) {}
+  }
+
+  function startRealtimeHeartbeat() {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(() => {
+      if (!suiteMounted || document.visibilityState === 'hidden') return;
+      sendExtensionPing(currentProduct?.asin || '', false, true);
+      syncRemoteExtensionMeta(false);
+    }, 90000);
+    if (!window.__EEZY_HEARTBEAT_BOUND__) {
+      window.__EEZY_HEARTBEAT_BOUND__ = true;
+      window.addEventListener('focus', () => {
+        if (!suiteMounted) return;
+        sendExtensionPing(currentProduct?.asin || '', false, false);
+        syncRemoteExtensionMeta(false);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!suiteMounted || document.visibilityState !== 'visible') return;
+        sendExtensionPing(currentProduct?.asin || '', false, false);
+      });
+    }
   }
 
   const LOGO_URL =
@@ -1260,6 +1283,8 @@
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${eezyToken}`,
+          'x-eezy-ext-version': EXT_VERSION,
+          'x-eezy-ext-source': EXT_SOURCE,
         },
         body: JSON.stringify({
           brandName: (extra.brandTag || product.brandName || 'Client Brand').trim(),
@@ -1305,6 +1330,7 @@
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Save failed');
+      sendExtensionPing(product.asin, false, true);
       const savedSp = Number(data?.sellingPrice ?? product.sellingPrice ?? 0);
       const savedMrp = Number(data?.mrp ?? product.mrp ?? 0);
       const savedEtaCnt = Array.isArray(data?.deliveryTimelines) ? data.deliveryTimelines.length : deliveryTimelines.length;
@@ -1363,6 +1389,8 @@
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${eezyToken}`,
+          'x-eezy-ext-version': EXT_VERSION,
+          'x-eezy-ext-source': EXT_SOURCE,
         },
         body: JSON.stringify({
           asin,
@@ -3095,6 +3123,7 @@
     if (suiteMounted) return;
     suiteMounted = true;
     loadStateOrdersOnce();
+    startRealtimeHeartbeat();
     document.getElementById('eezy-fab')?.remove();
     currentProduct = scrapeProduct();
     if (currentProduct) {

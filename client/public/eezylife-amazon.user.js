@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.39
+// @version      2.0.40
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -166,7 +166,7 @@
           </div>
           <button type="button" class="ezl-logout" id="ezl-logout-btn">Sign Out of Eezylife</button>
           <div class="ezl-foot">
-            <span>Eezylife Systems · v2.0.4</span>
+            <span>Eezylife Systems · v${EXT_VERSION}</span>
             <a href="https://eezylife-training-hub.vercel.app" target="_blank" rel="noreferrer">Open Hub ↗</a>
           </div>
         </div>
@@ -248,7 +248,7 @@
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.39', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.40', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -263,7 +263,7 @@
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.39';
+  window.__EEZY_VERSION__ = '2.0.40';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
@@ -283,9 +283,10 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.39';
+    '2.0.40';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
-  const pingedAsins = new Set();
+  const pingedAsinTimes = new Map();
+  let heartbeatTimer = null;
   let remoteExtMeta = null;
 
   function compareSemver(a = '0.0.0', b = '0.0.0') {
@@ -342,7 +343,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     try {
       const cached = await chrome.storage.local.get(['eezyRemoteMeta', 'eezyRemoteMetaAt']);
       if (cached?.eezyRemoteMeta) applyRemoteMeta(cached.eezyRemoteMeta);
-      const stale = !cached?.eezyRemoteMetaAt || (Date.now() - Number(cached.eezyRemoteMetaAt) > 5 * 60 * 1000);
+      const stale = !cached?.eezyRemoteMetaAt || (Date.now() - Number(cached.eezyRemoteMetaAt) > 60 * 1000);
       if (!force && !stale) return;
       const res = await fetch(`${API_BASE}/amazon/extension-meta?t=${Date.now()}`);
       if (!res || !res.ok) return;
@@ -359,7 +360,8 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   async function sendExtensionPing(asin = '', isAudit = false, force = false) {
     try {
       const key = `${asin || 'home'}|${isAudit ? 1 : 0}`;
-      if (!force && pingedAsins.has(key)) return;
+      const lastSent = pingedAsinTimes.get(key) || 0;
+      if (!force && (Date.now() - lastSent) < 45000) return;
       const { eezyToken } = await chrome.storage.local.get(['eezyToken']);
       if (!eezyToken) return;
       const res = await fetch(`${API_BASE}/amazon/ext-ping`, {
@@ -376,9 +378,30 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
         }),
       });
       if (res && res.ok) {
-        pingedAsins.add(key);
+        pingedAsinTimes.set(key, Date.now());
       }
     } catch (_) {}
+  }
+
+  function startRealtimeHeartbeat() {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(() => {
+      if (!suiteMounted || document.visibilityState === 'hidden') return;
+      sendExtensionPing(currentProduct?.asin || '', false, true);
+      syncRemoteExtensionMeta(false);
+    }, 90000);
+    if (!window.__EEZY_HEARTBEAT_BOUND__) {
+      window.__EEZY_HEARTBEAT_BOUND__ = true;
+      window.addEventListener('focus', () => {
+        if (!suiteMounted) return;
+        sendExtensionPing(currentProduct?.asin || '', false, false);
+        syncRemoteExtensionMeta(false);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!suiteMounted || document.visibilityState !== 'visible') return;
+        sendExtensionPing(currentProduct?.asin || '', false, false);
+      });
+    }
   }
 
   const LOGO_URL =
@@ -1540,6 +1563,8 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${eezyToken}`,
+          'x-eezy-ext-version': EXT_VERSION,
+          'x-eezy-ext-source': EXT_SOURCE,
         },
         body: JSON.stringify({
           brandName: (extra.brandTag || product.brandName || 'Client Brand').trim(),
@@ -1585,6 +1610,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Save failed');
+      sendExtensionPing(product.asin, false, true);
       const savedSp = Number(data?.sellingPrice ?? product.sellingPrice ?? 0);
       const savedMrp = Number(data?.mrp ?? product.mrp ?? 0);
       const savedEtaCnt = Array.isArray(data?.deliveryTimelines) ? data.deliveryTimelines.length : deliveryTimelines.length;
@@ -1643,6 +1669,8 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${eezyToken}`,
+          'x-eezy-ext-version': EXT_VERSION,
+          'x-eezy-ext-source': EXT_SOURCE,
         },
         body: JSON.stringify({
           asin,
@@ -3375,6 +3403,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     if (suiteMounted) return;
     suiteMounted = true;
     loadStateOrdersOnce();
+    startRealtimeHeartbeat();
     document.getElementById('eezy-fab')?.remove();
     currentProduct = scrapeProduct();
     if (currentProduct) {

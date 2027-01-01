@@ -47,28 +47,34 @@ function compressBrandLogo(file) {
 const EXTENSION_STORE_URL = (import.meta.env.VITE_EXTENSION_STORE_URL || '').trim();
 const EXTENSION_FEATURES = [
   {
+    tag: 'LIVE STRIP',
     title: 'Inline Product Strip',
     desc: 'Shows live BSR rank, recent bought badge, rating, LQI score, top keyword, and seller count right above every Amazon.in product.',
   },
   {
+    tag: 'LQI 10-PT',
     title: 'LQI 10-Point Breakdown',
     desc: 'Visual ring gauge and actionable checklist covering title length, bullets, images, A+, description, rating, and reviews.',
   },
   {
+    tag: 'SEO T/B/D',
     title: 'Keyword T / B / D Table',
     desc: 'Real-time keyword extraction showing placement in Title, Bullets, and Description, N-gram weight, 250-byte copy, and CSV export.',
   },
   {
+    tag: 'PROFIT ₹',
     title: 'Profit & GST Calculator (₹)',
     desc: 'Instant Amazon.in FBA / Easy Ship net payout, GST component, ROI, margin %, and break-even ACoS directly on the listing.',
   },
   {
-    title: 'Delivery Timelines & Sold By',
-    desc: 'Parses the live delivery promise date, transit days, Buy Box seller, and current pincode marked LIVE — zero estimated or fake data.',
+    tag: 'INDIA ETA',
+    title: 'Delivery Timelines & India Map',
+    desc: 'Parses live pincode delivery promise dates, Buy Box seller, transit days, and state-wise coverage — zero estimated data.',
   },
   {
+    tag: 'REAL-TIME SYNC',
     title: 'Direct Eezylife Hub Sync',
-    desc: 'Save audited ASINs straight from Amazon.in into this company tracker under the client brand tag.',
+    desc: 'Heartbeats active status, ASIN saves, and ETA checks back to this portal automatically every 90s and on every focus/save.',
   },
 ];
 
@@ -360,12 +366,13 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
   // Admin-only employee extension usage status
   const [extStatus, setExtStatus] = useState(() => getCached('amazon:ext-status', []));
   const [extStatusLoading, setExtStatusLoading] = useState(false);
-  const [extFilter, setExtFilter] = useState('all'); // all | connected | today | pending
+  const [extLastSyncedAt, setExtLastSyncedAt] = useState(null);
+  const [extFilter, setExtFilter] = useState('all'); // all | online | connected | today | pending
   const [extSearch, setExtSearch] = useState('');
   const [myExt, setMyExt] = useState(() => getCached('amazon:my-ext', null));
-  const [extMeta, setExtMeta] = useState(() => getCached('amazon:ext-meta', { version: '2.0.39' }));
+  const [extMeta, setExtMeta] = useState(() => getCached('amazon:ext-meta', { version: '2.0.40' }));
   const [brandLogos, setBrandLogos] = useState(() => getCached('amazon:brand-logos', {}));
-  const latestExtVersion = extMeta?.version || myExt?.latestVersion || '2.0.39';
+  const latestExtVersion = extMeta?.version || myExt?.latestVersion || '2.0.40';
 
   async function handleBrandLogoUpload(brandName, file) {
     if (!file || !file.type?.startsWith('image/')) {
@@ -390,14 +397,27 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
     }
   }
 
-  async function loadExtStatus(silent = false) {
-    if (!isAdmin) return;
+  async function refreshExtensionSync(silent = false) {
     if (!silent && extStatus.length === 0) setExtStatusLoading(true);
     try {
-      const { data } = await api.get('/amazon/ext-status');
-      const list = Array.isArray(data) ? data : [];
-      setExtStatus(list);
-      setCached('amazon:ext-status', list);
+      const [statusRes, myRes, metaRes] = await Promise.all([
+        isAdmin ? api.get('/amazon/ext-status') : Promise.resolve({ data: null }),
+        api.get('/amazon/my-ext').catch(() => ({ data: null })),
+        api.get('/amazon/extension-meta').catch(() => ({ data: null })),
+      ]);
+      if (isAdmin && Array.isArray(statusRes?.data)) {
+        setExtStatus(statusRes.data);
+        setCached('amazon:ext-status', statusRes.data);
+      }
+      if (myRes?.data) {
+        setMyExt(myRes.data);
+        setCached('amazon:my-ext', myRes.data);
+      }
+      if (metaRes?.data?.version) {
+        setExtMeta(metaRes.data);
+        setCached('amazon:ext-meta', metaRes.data);
+      }
+      setExtLastSyncedAt(new Date());
     } catch (err) {
       if (!silent) {
         const msg = err.response?.status === 404
@@ -409,6 +429,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
       if (!silent) setExtStatusLoading(false);
     }
   }
+
+  const loadExtStatus = refreshExtensionSync;
 
   useEffect(() => {
     setCached('amazon:products', products);
@@ -480,12 +502,23 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
     };
   }, [isVisible]);
 
-  // Real-time auto-refresh every 12s while Admin views the Employee Status tab
+  // Real-time auto-refresh every 5s + focus/visibility resume while viewing Employee Status or Chrome Extension
   useEffect(() => {
-    if (!isAdmin || tab !== 'status') return;
-    const id = setInterval(() => loadExtStatus(true), 12000);
-    return () => clearInterval(id);
-  }, [isAdmin, tab]);
+    if (!isVisible || (tab !== 'status' && tab !== 'extension')) return;
+    refreshExtensionSync(true);
+    const onFocus = () => refreshExtensionSync(true);
+    const onVis = () => { if (!document.hidden) refreshExtensionSync(true); };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVis);
+    const id = setInterval(() => {
+      if (!document.hidden) refreshExtensionSync(true);
+    }, 5000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVis);
+      clearInterval(id);
+    };
+  }, [isAdmin, isVisible, tab]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -877,14 +910,17 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
 
   const extStats = useMemo(() => {
     const total = extStatus.length;
+    const online = extStatus.filter(e => e.onlineNow).length;
     const connected = extStatus.filter(e => e.connected).length;
     const today = extStatus.filter(e => e.activeToday).length;
-    return { total, connected, today, pending: Math.max(0, total - connected) };
-  }, [extStatus]);
+    const upToDate = extStatus.filter(e => e.connected && !e.outdated && e.version === latestExtVersion).length;
+    return { total, online, connected, today, pending: Math.max(0, total - connected), upToDate };
+  }, [extStatus, latestExtVersion]);
 
   const filteredExtStatus = useMemo(() => {
     const q = extSearch.trim().toLowerCase();
     return extStatus.filter(e => {
+      if (extFilter === 'online' && !e.onlineNow) return false;
       if (extFilter === 'connected' && !e.connected) return false;
       if (extFilter === 'today' && !e.activeToday) return false;
       if (extFilter === 'pending' && e.connected) return false;
@@ -2244,24 +2280,63 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
       )}
 
       {tab === 'status' && isAdmin && (
-        <div style={{ display: 'grid', gap: 16 }}>
-          <div className="stat-grid" style={{ marginBottom: 0 }}>
-            <button type="button" className="stat-card stat-card-btn" onClick={() => setExtFilter('all')}>
-              <div className="stat-label">Total Employees</div>
+        <div className="amz-ext-status-wrap" style={{ display: 'grid', gap: 16 }}>
+          <div className="stat-grid acct-stat-grid" style={{ marginBottom: 0 }}>
+            <button
+              type="button"
+              className={`stat-card stat-card-btn${extFilter === 'all' ? ' is-active-stat' : ''}`}
+              onClick={() => setExtFilter('all')}
+            >
+              <div className="stat-label">Team Members</div>
               <div className="stat-value">{extStats.total}</div>
             </button>
-            <button type="button" className="stat-card stat-card-btn" onClick={() => setExtFilter('connected')}>
-              <div className="stat-label">Signed In (Email Added)</div>
-              <div className="stat-value" style={{ color: 'var(--brand)' }}>{extStats.connected}</div>
+            <button
+              type="button"
+              className={`stat-card stat-card-btn${extFilter === 'online' ? ' is-active-stat' : ''}`}
+              onClick={() => setExtFilter('online')}
+            >
+              <div className="stat-label">Live Online (5m)</div>
+              <div className="stat-value" style={{ color: '#059669' }}>{extStats.online}</div>
             </button>
-            <button type="button" className="stat-card stat-card-btn" onClick={() => setExtFilter('today')}>
+            <button
+              type="button"
+              className={`stat-card stat-card-btn${extFilter === 'today' ? ' is-active-stat' : ''}`}
+              onClick={() => setExtFilter('today')}
+            >
               <div className="stat-label">Active Today (24h)</div>
-              <div className="stat-value" style={{ color: '#059669' }}>{extStats.today}</div>
+              <div className="stat-value" style={{ color: 'var(--brand)' }}>{extStats.today}</div>
             </button>
-            <button type="button" className="stat-card stat-card-btn" onClick={() => setExtFilter('pending')}>
+            <button
+              type="button"
+              className={`stat-card stat-card-btn${extFilter === 'pending' ? ' is-active-stat' : ''}`}
+              onClick={() => setExtFilter('pending')}
+            >
               <div className="stat-label">Not Signed In Yet</div>
               <div className="stat-value" style={{ color: extStats.pending > 0 ? '#d97706' : '#059669' }}>{extStats.pending}</div>
             </button>
+          </div>
+
+          <div className="panel amz-ext-sync-strip">
+            <div className="amz-ext-sync-info">
+              <span className="amz-live-dot" aria-hidden="true" />
+              <div>
+                <strong>Real-Time Extension Telemetry</strong>
+                <span>
+                  Latest release <strong>v{latestExtVersion}</strong> · {extStats.upToDate}/{extStats.connected} connected laptops up to date
+                  {extLastSyncedAt ? ` · Last synced ${extLastSyncedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}
+                </span>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-sm" onClick={() => setTab('extension')}>
+                <IconPuzzle size={14} />
+                Extension Setup Guide
+              </button>
+              <a href={`/eezylife-amazon.user.js?v=${encodeURIComponent(latestExtVersion)}`} className="btn btn-sm btn-primary">
+                <IconDownload size={14} />
+                Install v{latestExtVersion}
+              </a>
+            </div>
           </div>
 
           <div className="emp-table-toolbar">
@@ -2278,9 +2353,10 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
             <div className="lib-controls" style={{ flexWrap: 'wrap' }}>
               {[
                 { id: 'all', label: `All (${extStats.total})` },
-                { id: 'connected', label: `Connected (${extStats.connected})` },
-                { id: 'today', label: `Active Today (${extStats.today})` },
-                { id: 'pending', label: `Not Signed In (${extStats.pending})` },
+                { id: 'online', label: `Online (${extStats.online})` },
+                { id: 'today', label: `Today (${extStats.today})` },
+                { id: 'connected', label: `Signed In (${extStats.connected})` },
+                { id: 'pending', label: `Pending (${extStats.pending})` },
               ].map(f => (
                 <button
                   key={f.id}
@@ -2291,22 +2367,25 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                   {f.label}
                 </button>
               ))}
-              <span className="badge completed" style={{ fontSize: 11 }}>● Live (12s)</span>
-              <button type="button" className="btn btn-sm" onClick={() => loadExtStatus(false)} disabled={extStatusLoading}>
-                {extStatusLoading ? 'Refreshing…' : '↻ Refresh'}
+              <span className="badge completed amz-live-pill" style={{ fontSize: 11 }}>
+                <span className="amz-live-dot" aria-hidden="true" />
+                Live · 5s
+              </span>
+              <button type="button" className="btn btn-sm" onClick={() => refreshExtensionSync(false)} disabled={extStatusLoading}>
+                {extStatusLoading ? 'Syncing…' : '↻ Sync Now'}
               </button>
             </div>
           </div>
 
           <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
-            <div className="table-wrap">
-              <table>
+            <div className="table-wrap amz-ext-table-wrap">
+              <table className="amz-ext-table">
                 <thead>
                   <tr>
                     <th>Employee</th>
                     <th>Role / Dept</th>
-                    <th>Email Added / Status</th>
-                    <th>Version</th>
+                    <th>Sync Status</th>
+                    <th>Version &amp; Source</th>
                     <th>Last ASIN</th>
                     <th>Audits / Saved</th>
                     <th>Last Active</th>
@@ -2314,81 +2393,94 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                 </thead>
                 <tbody>
                   {extStatusLoading && extStatus.length === 0 ? (
-                    <tr><td colSpan={7} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>Loading employee status…</td></tr>
+                    <tr><td colSpan={7} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>Syncing live employee status…</td></tr>
                   ) : filteredExtStatus.length === 0 ? (
                     <tr><td colSpan={7} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>No employees match this filter.</td></tr>
-                  ) : filteredExtStatus.map(emp => (
-                    <tr key={emp.id}>
-                      <td>
-                        <div style={{ display: 'grid', gap: 2 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <strong style={{ color: 'var(--navy)' }}>{emp.name}</strong>
-                            {emp.role === 'admin' && <span className="badge info" style={{ fontSize: 10, padding: '1px 6px' }}>Admin</span>}
-                          </div>
-                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{emp.email}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{ display: 'grid', gap: 2 }}>
-                          <span>{emp.designation || '—'}</span>
-                          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{emp.department || '—'}</span>
-                        </div>
-                      </td>
-                      <td>
-                        {emp.activeToday ? (
-                          <span className="badge completed">● Active Today</span>
-                        ) : emp.connected ? (
-                          <span className="badge info">✓ Signed In</span>
-                        ) : (
-                          <span className="badge pending">Not Signed In</span>
-                        )}
-                      </td>
-                      <td>
-                        {emp.connected ? (
+                  ) : filteredExtStatus.map(emp => {
+                    const desig = String(emp.designation || '').trim();
+                    const dept = String(emp.department || '').trim();
+                    const showSubDept = dept && dept.toLowerCase() !== desig.toLowerCase();
+                    const isLatest = emp.version && !emp.outdated && emp.version === latestExtVersion;
+                    return (
+                      <tr key={emp.id}>
+                        <td data-label="Employee">
                           <div style={{ display: 'grid', gap: 2 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                              <strong>{emp.version ? `v${emp.version}` : '—'}</strong>
-                              {(emp.outdated || (emp.version && emp.version !== latestExtVersion)) && (
-                                <span className="badge missed" style={{ fontSize: 10 }}>Update → v{latestExtVersion}</span>
-                              )}
+                              <strong style={{ color: 'var(--navy)' }}>{emp.name}</strong>
+                              {emp.role === 'admin' && <span className="badge info" style={{ fontSize: 10, padding: '1px 6px' }}>Admin</span>}
                             </div>
-                            <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                              {emp.source === 'userscript' ? 'Tampermonkey (Auto-Sync)' : emp.source === 'extension' ? 'Chrome Ext (.zip)' : '—'}
-                            </span>
+                            <span style={{ fontSize: 12, color: 'var(--text-muted)', wordBreak: 'break-word' }}>{emp.email}</span>
                           </div>
-                        ) : (
-                          <span style={{ color: 'var(--text-muted)' }}>—</span>
-                        )}
-                      </td>
-                      <td>
-                        {emp.lastAsin ? (
-                          <a
-                            href={`https://www.amazon.in/dp/${emp.lastAsin}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="badge amz-asin-pill"
-                          >
-                            {emp.lastAsin} ↗
-                          </a>
-                        ) : (
-                          <span style={{ color: 'var(--text-muted)' }}>—</span>
-                        )}
-                      </td>
-                      <td>
-                        <strong>{emp.auditCount}</strong> audits · <strong>{emp.savedAsins}</strong> saved
-                      </td>
-                      <td style={{ whiteSpace: 'nowrap', color: emp.lastSeenAt ? 'var(--text)' : 'var(--text-muted)' }}>
-                        {fmtRelative(emp.lastSeenAt)}
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td data-label="Role / Dept">
+                          <div style={{ display: 'grid', gap: 2 }}>
+                            <span>{desig || dept || '—'}</span>
+                            {showSubDept && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{dept}</span>}
+                          </div>
+                        </td>
+                        <td data-label="Sync Status">
+                          {emp.onlineNow ? (
+                            <span className="badge completed amz-live-pill">
+                              <span className="amz-live-dot" aria-hidden="true" />
+                              Online Now
+                            </span>
+                          ) : emp.activeToday ? (
+                            <span className="badge completed">● Active Today</span>
+                          ) : emp.connected ? (
+                            <span className="badge info">✓ Signed In</span>
+                          ) : (
+                            <span className="badge pending">Not Signed In</span>
+                          )}
+                        </td>
+                        <td data-label="Version & Source">
+                          {emp.connected ? (
+                            <div style={{ display: 'grid', gap: 2 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <strong>{emp.version ? `v${emp.version}` : '—'}</strong>
+                                {isLatest ? (
+                                  <span className="badge completed" style={{ fontSize: 10 }}>Latest</span>
+                                ) : (emp.outdated || (emp.version && emp.version !== latestExtVersion)) ? (
+                                  <span className="badge missed" style={{ fontSize: 10 }}>Update → v{latestExtVersion}</span>
+                                ) : null}
+                              </div>
+                              <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                {emp.source === 'userscript' ? 'Tampermonkey (Auto-Sync)' : emp.source === 'extension' ? 'Chrome Ext (.zip)' : '—'}
+                              </span>
+                            </div>
+                          ) : (
+                            <span style={{ color: 'var(--text-muted)' }}>—</span>
+                          )}
+                        </td>
+                        <td data-label="Last ASIN">
+                          {emp.lastAsin ? (
+                            <a
+                              href={`https://www.amazon.in/dp/${emp.lastAsin}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="badge amz-asin-pill"
+                            >
+                              {emp.lastAsin} ↗
+                            </a>
+                          ) : (
+                            <span style={{ color: 'var(--text-muted)' }}>—</span>
+                          )}
+                        </td>
+                        <td data-label="Audits / Saved">
+                          <strong>{emp.auditCount}</strong> audits · <strong>{emp.savedAsins}</strong> saved
+                        </td>
+                        <td data-label="Last Active" style={{ whiteSpace: 'nowrap', color: emp.lastSeenAt ? 'var(--text)' : 'var(--text-muted)' }}>
+                          {fmtRelative(emp.lastSeenAt)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
 
           <p className="page-subtitle" style={{ fontSize: 12 }}>
-            Status updates automatically whenever an employee opens Amazon.in. Latest version is <strong>v{latestExtVersion}</strong> — employees using <strong>Tampermonkey</strong> receive automatic updates everywhere via <code>@updateURL</code>, while outdated <code>.zip</code> installs receive an instant on-screen update alert.
+            Extension telemetry syncs in real time (every 90s while viewing Amazon.in, on tab focus, and immediately on ASIN save or ETA check). Employees on <strong>Tampermonkey</strong> auto-update via <code>@updateURL</code> with cache-busted delivery.
           </p>
         </div>
       )}
@@ -2412,14 +2504,14 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                 </span>
                 <span className="amz-ext-pill lock">
                   <IconLock size={12} />
-                  Company Only · Auto-Syncs Laptops
+                  Company Only · Real-Time Cloud Sync
                 </span>
                 <span className="amz-ext-pill live">100% Free · Auto-Updating</span>
               </div>
               <h2>Eezylife Amazon.in Seller Audit Extension</h2>
               <p>
                 Built exclusively for Eezylife employees and client growth teams — <strong>zero fees required</strong>.
-                Install with 1 click using the free auto-updating script (or publish free on Microsoft Edge Add-ons), then sign in with your{' '}
+                Install with 1 click using the free auto-updating script (or Chrome extension package), then sign in with your{' '}
                 <strong>Eezylife work email &amp; password</strong> right on Amazon.in.
               </p>
               <div className="amz-ext-actions">
@@ -2435,15 +2527,15 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                   </a>
                 ) : (
                   <a
-                    href="/eezylife-amazon.user.js"
+                    href={`/eezylife-amazon.user.js?v=${encodeURIComponent(latestExtVersion)}`}
                     className="btn btn-primary"
                   >
                     <IconDownload size={15} />
-                    Install Free Script (Chrome / Edge)
+                    Install Auto-Sync Script (v{latestExtVersion})
                   </a>
                 )}
                 {EXTENSION_STORE_URL && (
-                  <a href="/eezylife-amazon.user.js" className="btn">
+                  <a href={`/eezylife-amazon.user.js?v=${encodeURIComponent(latestExtVersion)}`} className="btn">
                     <IconDownload size={14} />
                     Install Script (.user.js)
                   </a>
@@ -2458,23 +2550,87 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                   <IconExternalLink size={13} />
                 </a>
                 <a
-                  href="/eezylife-amazon-extension.zip"
+                  href={`/eezylife-amazon-extension.zip?v=${encodeURIComponent(latestExtVersion)}`}
                   download="eezylife-amazon-extension.zip"
                   className="btn amz-ext-ghost-btn"
                 >
                   <IconDownload size={14} />
-                  Download .zip
+                  Download Chrome .zip
                 </a>
               </div>
             </div>
           </section>
 
+          {/* Real-Time Connection & Diagnostics Card */}
+          <section className="panel amz-ext-diag-card">
+            <div className="amz-ext-diag-head">
+              <div>
+                <div className="amz-ext-diag-eyebrow">
+                  <span className="amz-live-dot" aria-hidden="true" />
+                  YOUR BROWSER CONNECTION DIAGNOSTICS
+                </div>
+                <h3>
+                  {myExt?.connected
+                    ? myExt.outdated
+                      ? `Connected on v${myExt.version} — Update to v${latestExtVersion} Recommended`
+                      : `Connected & Synced (v${myExt.version || latestExtVersion})`
+                    : 'Not Connected Yet — Install & Sign In on Amazon.in'}
+                </h3>
+                <p className="muted" style={{ fontSize: 13 }}>
+                  {myExt?.connected
+                    ? `Source: ${myExt.source === 'userscript' ? 'Tampermonkey Auto-Sync' : 'Chrome Extension (.zip)'} · Last heartbeat ${fmtRelative(myExt.lastSeenAt)}`
+                    : 'After installing the script or .zip, open any amazon.in product page and sign in once with your Eezylife email.'}
+                </p>
+              </div>
+              <div className="amz-ext-diag-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    const url = `${window.location.origin}/eezylife-amazon.user.js`;
+                    navigator.clipboard?.writeText(url);
+                    toast?.success('Copied Tampermonkey install link!');
+                  }}
+                >
+                  Copy Install Link
+                </button>
+                <button type="button" className="btn btn-sm btn-brand" onClick={() => refreshExtensionSync(false)}>
+                  ↻ Check Connection
+                </button>
+              </div>
+            </div>
+
+            <div className="amz-ext-diag-grid">
+              <div className="amz-ext-diag-metric">
+                <span>Installed Version</span>
+                <strong>{myExt?.version ? `v${myExt.version}` : 'Not Detected'}</strong>
+              </div>
+              <div className="amz-ext-diag-metric">
+                <span>Latest Release</span>
+                <strong>v{latestExtVersion}</strong>
+              </div>
+              <div className="amz-ext-diag-metric">
+                <span>Sync Channel</span>
+                <strong>{myExt?.source === 'userscript' ? 'Tampermonkey (Auto)' : myExt?.source === 'extension' ? 'Chrome Ext (.zip)' : '—'}</strong>
+              </div>
+              <div className="amz-ext-diag-metric">
+                <span>Last Heartbeat</span>
+                <strong>{myExt?.lastSeenAt ? fmtRelative(myExt.lastSeenAt) : 'Waiting…'}</strong>
+              </div>
+            </div>
+          </section>
+
           <section className="panel amz-ext-card">
-            <h3>3-Step Free Setup in Chrome / Brave / Edge</h3>
-            <p className="amz-ext-card-sub">
-              Auto-updates whenever Eezylife publishes improvements — zero Chrome Store fees or Developer Mode required:
-            </p>
-            <ol className="amz-ext-steps">
+            <div className="amz-ext-feat-head">
+              <div>
+                <h3>3-Step Free Setup in Chrome / Brave / Edge</h3>
+                <p className="amz-ext-card-sub" style={{ marginBottom: 0 }}>
+                  Auto-updates whenever Eezylife publishes improvements — zero Chrome Store fees or Developer Mode required:
+                </p>
+              </div>
+              <span className="badge completed">Auto-Sync Enabled</span>
+            </div>
+            <ol className="amz-ext-steps" style={{ marginTop: 14 }}>
               <li>
                 <span className="amz-ext-step-num">1</span>
                 <div>
@@ -2488,9 +2644,9 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
               <li>
                 <span className="amz-ext-step-num">2</span>
                 <div>
-                  <strong>Click &ldquo;Install Free Script&rdquo; Above</strong>
+                  <strong>Click &ldquo;Install Auto-Sync Script (v{latestExtVersion})&rdquo;</strong>
                   <p>
-                    Tampermonkey opens a confirmation tab for <code>eezylife-amazon.user.js</code>. Click <strong>Install</strong> to activate live Amazon.in sync.
+                    Tampermonkey opens a confirmation tab for <code>eezylife-amazon.user.js</code>. Click <strong>Install / Update</strong> to activate live Amazon.in sync across every laptop.
                   </p>
                 </div>
               </li>
@@ -2508,12 +2664,18 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
 
           <section className="panel amz-ext-card">
             <div className="amz-ext-feat-head">
-              <h3>What&apos;s Included for Your Team</h3>
+              <div>
+                <h3>All Extension Modules &amp; Components</h3>
+                <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+                  Every tool runs natively on Amazon.in product &amp; search pages and syncs live to this Seller Hub.
+                </p>
+              </div>
               <span className="badge info">6 Live Modules</span>
             </div>
             <div className="amz-ext-features">
               {EXTENSION_FEATURES.map(feat => (
                 <div key={feat.title} className="amz-ext-feat">
+                  <span className="amz-ext-feat-tag">{feat.tag}</span>
                   <strong>{feat.title}</strong>
                   <p>{feat.desc}</p>
                 </div>

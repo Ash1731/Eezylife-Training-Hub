@@ -33,6 +33,7 @@ export default function Layout({
 
   const todayDay = new Date().getDate();
   const inWindow = todayDay >= 1 && todayDay <= 15;
+  const activeNavLabel = navItems.find(i => i.key === activeKey)?.label || '';
 
   function handleLogout() {
     clearCache();
@@ -128,34 +129,69 @@ export default function Layout({
           <Link to="/dashboard" className="brand" aria-label="Eezylife Systems">
             <img src="/eezylife-logo.png" alt="Eezylife Systems" className="brand-logo" />
             <span className="brand-divider" />
-            <span className="brand-hub-pill">{user?.role === 'admin' ? 'Admin Suite' : 'Employee Portal'}</span>
+            <span className="brand-hub-pill">
+              <span className="topbar-ws-dot" aria-hidden="true" />
+              {user?.role === 'admin' ? 'Admin Suite' : 'Employee Portal'}
+            </span>
           </Link>
+          {activeNavLabel && (
+            <span className="topbar-active-section" title={`Current section: ${activeNavLabel}`}>
+              <span className="topbar-sep">/</span>
+              {activeNavLabel}
+            </span>
+          )}
         </div>
 
         {onSearchChange ? (
           <div className="topbar-search">
+            <span className="search-icon">
+              <IconSearch size={16} />
+            </span>
             <input
               type="search"
-              placeholder="Search workspace…"
+              placeholder="Search workspace, brands, videos…"
               value={search}
               onChange={e => onSearchChange(e.target.value)}
             />
-            <span className="search-icon">
-              <IconSearch size={17} />
-            </span>
+            {search && (
+              <button
+                type="button"
+                className="topbar-search-clear"
+                onClick={() => onSearchChange('')}
+                aria-label="Clear search"
+              >
+                <IconX size={14} />
+              </button>
+            )}
           </div>
         ) : (
-          <div style={{ flex: 1 }} />
+          <div className="topbar-center-spacer">
+            {activeNavLabel && (
+              <span className="topbar-context-pill">
+                <span className="topbar-ws-dot" aria-hidden="true" />
+                {activeNavLabel}
+              </span>
+            )}
+          </div>
         )}
 
         <div className="topbar-right">
+          {inWindow && (
+            <span className="topbar-window-chip" title="Monthly training completion window (1st – 15th)">
+              ● Window Open (1–15)
+            </span>
+          )}
+
           <button
             type="button"
             className="user-chip user-chip-btn topbar-profile-btn"
             onClick={() => setProfileOpen(true)}
             title="Open profile & settings"
           >
-            <span className="avatar">{initialsOf(user?.name)}</span>
+            <span className="topbar-avatar-wrap">
+              <span className="avatar">{initialsOf(user?.name)}</span>
+              <span className="topbar-online-dot" aria-hidden="true" />
+            </span>
             <div className="user-meta">
               <strong>{user?.name || 'User'}</strong>
               <span>{user?.designation || user?.role || 'employee'}</span>
@@ -165,7 +201,7 @@ export default function Layout({
 
           <button type="button" className="btn btn-sm topbar-signout-btn" onClick={handleLogout} title="Sign out">
             <IconLogout size={14} />
-            Sign out
+            <span className="topbar-signout-label">Sign out</span>
           </button>
         </div>
       </header>

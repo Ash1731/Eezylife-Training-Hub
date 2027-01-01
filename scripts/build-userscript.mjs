@@ -351,7 +351,7 @@ const userscript = `// ==UserScript==
           </div>
           <button type="button" class="ezl-logout" id="ezl-logout-btn">Sign Out of Eezylife</button>
           <div class="ezl-foot">
-            <span>Eezylife Systems · v2.0.4</span>
+            <span>Eezylife Systems · v\${EXT_VERSION}</span>
             <a href="https://eezylife-training-hub.vercel.app" target="_blank" rel="noreferrer">Open Hub ↗</a>
           </div>
         </div>
