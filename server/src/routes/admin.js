@@ -418,10 +418,10 @@ router.patch('/employees/:id/active', async (req, res) => {
   res.json({ ok: true });
 });
 
-// Reset temporary password and email it to the employee
+// Reset temporary password and email it to the member
 router.post('/employees/:id/reset-password', async (req, res) => {
   const user = await User.findById(req.params.id);
-  if (!user || user.role !== 'employee') {
+  if (!user) {
     return res.status(404).json({ message: 'Employee not found' });
   }
   const tempPassword = crypto.randomBytes(5).toString('hex');
@@ -470,10 +470,13 @@ router.post('/employees/:id/reset-password', async (req, res) => {
     });
 });
 
-// Delete an employee and their assignments (frees the email for re-registration)
+// Delete a member and their assignments (frees the email for re-registration; blocks deleting own account)
 router.delete('/employees/:id', async (req, res) => {
+  if (String(req.params.id) === String(req.user.id)) {
+    return res.status(400).json({ message: 'You cannot delete your own admin account' });
+  }
   const emp = await User.findById(req.params.id).select('name email role').lean();
-  if (!emp || emp.role !== 'employee') {
+  if (!emp) {
     return res.status(404).json({ message: 'Employee not found' });
   }
   await Assignment.deleteMany({ user: emp._id });
