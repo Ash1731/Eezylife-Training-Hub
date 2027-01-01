@@ -16,7 +16,7 @@ import {
   IconSearch,
   IconTrendingUp,
 } from '../components/Icons.jsx';
-import { exportAccountAuditWorkbook } from '../utils/excelExport.js';
+import { buildAmazonAuditWordReport } from '../utils/amazonReport.js';
 import AuditChannelCards, { CHANNEL_GROUPS, DEFAULT_ENABLED_PORTALS, PORTAL_LOGOS } from '../components/AuditChannelCards.jsx';
 import BlinkitAuditWorkspace from '../components/BlinkitAuditWorkspace.jsx';
 import SocialAuditWorkspace from '../components/SocialAuditWorkspace.jsx';
@@ -382,6 +382,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
   const [amazonProducts, setAmazonProducts] = useState(() => getCached('amazon-products') || []);
   const [loadingList, setLoadingList] = useState(() => !getCached('account-audits'));
   const [saving, setSaving] = useState(false);
+  const [busyDocx, setBusyDocx] = useState(false);
   const [loadingAuditId, setLoadingAuditId] = useState('');
 
   // Active audit state
@@ -982,26 +983,34 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     setShowSavedDrawer(false);
   }
 
-  function handleExportExcel() {
+  async function handleDownloadWord() {
     if (!accountName.trim()) {
       toast?.warning('Enter an Account / Brand name to export.');
       return;
     }
+    setBusyDocx(true);
     try {
-      exportAccountAuditWorkbook({
+      const blob = await buildAmazonAuditWordReport({
         accountName: accountName.trim(),
         auditorName: auditorName.trim() || user?.name || 'Eezylife Team',
-        channels: selectedChannelNames,
+        portalLabel: activePlatformLabel,
         sectionsMeta: activeSections,
         sectionData,
+        summary,
         analyzeSection,
         recommendedActions: activeRecommended,
-        pillarsMeta: PILLARS,
-        brandSnapshot: platform === 'amazon' ? brandSnapshot : null,
       });
-      toast?.success('Downloaded formatted multi-sheet Excel (.xlsx) Account Audit report!');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${accountName.trim().replace(/[^\w -]/g, '') || 'Brand'} ${activeMeta.name} Audit Report.docx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      toast?.success(`Downloaded ${activeMeta.name} Word report (.docx)!`);
     } catch (err) {
-      toast?.error(err?.message || 'Failed to generate Excel workbook.');
+      toast?.error(err?.message || 'Failed to generate Word report.');
+    } finally {
+      setBusyDocx(false);
     }
   }
 
@@ -1045,7 +1054,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
         <div className="aa-hero-left">
           <div className="aa-hero-badge">Eezylife Systems · Seller Intelligence</div>
           <h1>Account Audit</h1>
-          <p>Run structured audits across E-Commerce, Quick Commerce &amp; Social Media portals, and export formatted Excel, Word &amp; PDF reports.</p>
+          <p>Run structured audits across E-Commerce, Quick Commerce &amp; Social Media portals, and export formatted Word (.docx) &amp; PDF reports.</p>
         </div>
         <div className="aa-hero-actions">
           {step === 'audit' && (
@@ -1083,9 +1092,10 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                 <button
                   type="button"
                   className="btn btn-sm aa-excel-btn"
-                  onClick={handleExportExcel}
+                  disabled={busyDocx}
+                  onClick={handleDownloadWord}
                 >
-                  <IconDownload size={14} /> Export Excel (.xlsx)
+                  <IconDownload size={14} /> {busyDocx ? 'Building .docx…' : 'Word Report (.docx)'}
                 </button>
               )}
               {step === 'audit' && (
@@ -1108,7 +1118,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
           <div className="aa-saved-head">
             <div>
               <h3>Saved Brand Account Audits</h3>
-              <p className="muted">Reopen, clone for a monthly re-audit, or export formatted Excel reports for any saved brand audit.</p>
+              <p className="muted">Reopen or clone any saved brand audit across E-Commerce, Quick Commerce, and Social Media.</p>
             </div>
             <button type="button" className="btn btn-sm" onClick={() => setShowSavedDrawer(false)}>
               <IconX size={14} /> Close
@@ -1359,8 +1369,8 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                   <button type="button" className="btn btn-sm" onClick={() => setShowReportModal(true)}>
                     <IconEye size={14} /> Preview / PDF Report
                   </button>
-                  <button type="button" className="btn btn-sm aa-excel-btn" onClick={handleExportExcel}>
-                    <IconDownload size={14} /> Excel (.xlsx)
+                  <button type="button" className="btn btn-sm aa-excel-btn" disabled={busyDocx} onClick={handleDownloadWord}>
+                    <IconDownload size={14} /> {busyDocx ? 'Building .docx…' : 'Word Report (.docx)'}
                   </button>
                   <button type="button" className="btn btn-sm btn-primary" disabled={saving} onClick={saveAudit}>
                     {saving ? 'Saving…' : activeId ? 'Update Audit' : 'Save Audit'}
@@ -1583,8 +1593,8 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
               <button type="button" className="btn" onClick={() => setShowReportModal(true)}>
                 <IconEye size={15} /> Preview / Print PDF Report
               </button>
-              <button type="button" className="btn aa-excel-btn" onClick={handleExportExcel}>
-                <IconDownload size={15} /> Export Excel (.xlsx)
+              <button type="button" className="btn aa-excel-btn" disabled={busyDocx} onClick={handleDownloadWord}>
+                <IconDownload size={15} /> {busyDocx ? 'Creating Word Report…' : 'Download Word Report (.docx)'}
               </button>
               <button type="button" className="btn btn-primary" onClick={saveAudit} disabled={saving}>
                 {saving ? 'Saving...' : activeId ? 'Update Saved Audit' : 'Save Audit'}
@@ -1647,8 +1657,8 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
               <button type="button" className="btn btn-sm" onClick={copyClientSummary}>
                 Copy Summary
               </button>
-              <button type="button" className="btn btn-sm aa-excel-btn" onClick={handleExportExcel}>
-                <IconDownload size={14} /> Export Excel (.xlsx)
+              <button type="button" className="btn btn-sm aa-excel-btn" disabled={busyDocx} onClick={handleDownloadWord}>
+                <IconDownload size={14} /> {busyDocx ? 'Building .docx…' : 'Word Report (.docx)'}
               </button>
               <button type="button" className="btn btn-sm btn-primary" onClick={() => window.print()}>
                 Print / Save PDF
