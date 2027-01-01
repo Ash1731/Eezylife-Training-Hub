@@ -44,6 +44,21 @@ function compressBrandLogo(file) {
   });
 }
 
+const BUNDLED_EXT_VERSION = '2.0.41';
+
+function maxSemver(...versions) {
+  const valid = versions.map(v => String(v || '').trim()).filter(Boolean);
+  if (valid.length === 0) return BUNDLED_EXT_VERSION;
+  return valid.sort((a, b) => {
+    const pa = a.replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    const pb = b.replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pb[i] || 0) - (pa[i] || 0);
+    }
+    return 0;
+  })[0];
+}
+
 const EXTENSION_STORE_URL = (import.meta.env.VITE_EXTENSION_STORE_URL || '').trim();
 const EXTENSION_FEATURES = [
   {
@@ -370,9 +385,9 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
   const [extFilter, setExtFilter] = useState('all'); // all | online | connected | today | pending
   const [extSearch, setExtSearch] = useState('');
   const [myExt, setMyExt] = useState(() => getCached('amazon:my-ext', null));
-  const [extMeta, setExtMeta] = useState(() => getCached('amazon:ext-meta', { version: '2.0.40' }));
+  const [extMeta, setExtMeta] = useState(() => getCached('amazon:ext-meta', { version: BUNDLED_EXT_VERSION }));
   const [brandLogos, setBrandLogos] = useState(() => getCached('amazon:brand-logos', {}));
-  const latestExtVersion = extMeta?.version || myExt?.latestVersion || '2.0.40';
+  const latestExtVersion = maxSemver(BUNDLED_EXT_VERSION, extMeta?.version, myExt?.latestVersion);
 
   async function handleBrandLogoUpload(brandName, file) {
     if (!file || !file.type?.startsWith('image/')) {
@@ -405,10 +420,15 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
   async function refreshExtensionSync(silent = false) {
     if (!silent && extStatus.length === 0) setExtStatusLoading(true);
     try {
-      const [statusRes, myRes, metaRes] = await Promise.all([
+      window.dispatchEvent(new CustomEvent('eezy-sync-extension-now'));
+      if (!silent) await new Promise(r => setTimeout(r, 380));
+      const [statusRes, myRes, metaRes, vercelRes] = await Promise.all([
         isAdmin ? api.get('/amazon/ext-status') : Promise.resolve({ data: null }),
         api.get('/amazon/my-ext').catch(() => ({ data: null })),
         api.get('/amazon/extension-meta').catch(() => ({ data: null })),
+        fetch(`/eezylife-amazon-payload.json?t=${Date.now()}`, { cache: 'no-store' })
+          .then(r => (r.ok ? r.json() : null))
+          .catch(() => null),
       ]);
       if (isAdmin && Array.isArray(statusRes?.data)) {
         const cleanList = statusRes.data.filter(e => !isPlaceholderEmp(e));
@@ -419,9 +439,11 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
         setMyExt(myRes.data);
         setCached('amazon:my-ext', myRes.data);
       }
-      if (metaRes?.data?.version) {
-        setExtMeta(metaRes.data);
-        setCached('amazon:ext-meta', metaRes.data);
+      const nextVer = maxSemver(BUNDLED_EXT_VERSION, metaRes?.data?.version, vercelRes?.version);
+      if (metaRes?.data || vercelRes?.version) {
+        const mergedMeta = { ...(metaRes?.data || {}), version: nextVer };
+        setExtMeta(mergedMeta);
+        setCached('amazon:ext-meta', mergedMeta);
       }
       setExtLastSyncedAt(new Date());
     } catch (err) {

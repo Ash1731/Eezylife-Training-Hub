@@ -191,6 +191,8 @@ const userscript = `// ==UserScript==
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
+// @match        https://eezylife-training-hub.vercel.app/*
+// @match        http://localhost:5173/*
 // @grant        GM_addStyle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -210,6 +212,71 @@ const userscript = `// ==UserScript==
   const API_ORIGIN = 'https://eezylife-training-hub.onrender.com';
   const API_BASE = API_ORIGIN + '/api';
   const LOGO_DATA_URI = ${JSON.stringify(logoDataUri)};
+
+  function cmpCloudVer(a = '0.0.0', b = '0.0.0') {
+    const pa = String(a).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    const pb = String(b).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+      if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+    }
+    return 0;
+  }
+
+  // Zero-login Portal-to-Extension Sync Bridge when visiting Eezylife Training Hub
+  const curHost = window.location.hostname || '';
+  if (curHost.includes('eezylife-training-hub.vercel.app') || curHost === 'localhost' || curHost === '127.0.0.1') {
+    const cachedPortalCloud = GM_getValue('eezyCloudPayload', null);
+    const activeVer = (cachedPortalCloud && cachedPortalCloud.version && cmpCloudVer(cachedPortalCloud.version, '${EXT_VERSION}') > 0)
+      ? cachedPortalCloud.version
+      : '${EXT_VERSION}';
+
+    const syncPortalSession = (forcePing = false) => {
+      try {
+        const portalToken = window.localStorage?.getItem('token') || '';
+        const portalUserRaw = window.localStorage?.getItem('user') || '';
+        let portalUser = null;
+        try { portalUser = portalUserRaw ? JSON.parse(portalUserRaw) : null; } catch (_) {}
+
+        if (portalToken && portalUser) {
+          GM_setValue('eezyToken', portalToken);
+          GM_setValue('eezyUser', portalUser);
+          GM_setValue('eezyEnabled', true);
+          const lastBridgePing = Number(GM_getValue('eezyLastPortalPingAt', 0)) || 0;
+          if (forcePing || (Date.now() - lastBridgePing) > 45000) {
+            GM_setValue('eezyLastPortalPingAt', Date.now());
+            GM_xmlhttpRequest({
+              method: 'POST',
+              url: API_BASE + '/amazon/ext-ping',
+              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + portalToken },
+              data: JSON.stringify({ version: activeVer, source: 'userscript', isAudit: false }),
+            });
+          }
+        }
+      } catch (_) {}
+    };
+
+    syncPortalSession(true);
+    window.addEventListener('eezy-sync-extension-now', () => syncPortalSession(true));
+    window.addEventListener('focus', () => syncPortalSession(false));
+    if (typeof GM_xmlhttpRequest === 'function') {
+      GM_xmlhttpRequest({
+        method: 'GET',
+        url: 'https://eezylife-training-hub.vercel.app/eezylife-amazon-payload.json?t=' + Date.now(),
+        onload: res => {
+          if (!res || res.status < 200 || res.status >= 300) return;
+          try {
+            const payload = JSON.parse(res.responseText || '{}');
+            if (payload && payload.version && payload.code && cmpCloudVer(payload.version, activeVer) > 0) {
+              GM_setValue('eezyCloudPayload', payload);
+            }
+          } catch (_) {}
+        },
+      });
+    }
+    return;
+  }
+
   window.__EEZY_LOGO__ = LOGO_DATA_URI;
 
   // Inject styles (bypasses page CSP)
@@ -426,7 +493,7 @@ const userscript = `// ==UserScript==
         const res = await eezyFetch(API_BASE + '/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email, password, client: 'extension' }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Invalid email or password.');
@@ -451,16 +518,6 @@ const userscript = `// ==UserScript==
   window.__EEZY_SOURCE__ = 'userscript';
   window.__EEZY_VERSION__ = '${EXT_VERSION}';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
-
-  function cmpCloudVer(a = '0.0.0', b = '0.0.0') {
-    const pa = String(a).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
-    const pb = String(b).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
-    for (let i = 0; i < 3; i++) {
-      if ((pa[i] || 0) < (pb[i] || 0)) return -1;
-      if ((pa[i] || 0) > (pb[i] || 0)) return 1;
-    }
-    return 0;
-  }
 
   function injectCssString(cssStr) {
     if (!cssStr) return;

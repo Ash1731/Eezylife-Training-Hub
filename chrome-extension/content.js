@@ -3,8 +3,11 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.40';
+    '2.0.41';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
+  function getActiveVersion() {
+    return (typeof window !== 'undefined' && window.__EEZY_VERSION__) || EXT_VERSION;
+  }
   const pingedAsinTimes = new Map();
   let heartbeatTimer = null;
   let remoteExtMeta = null;
@@ -66,7 +69,7 @@
     try {
       const key = `${asin || 'home'}|${isAudit ? 1 : 0}`;
       const lastSent = pingedAsinTimes.get(key) || 0;
-      if (!force && (Date.now() - lastSent) < 45000) return;
+      if (!force && (Date.now() - lastSent) < 20000) return;
       const { eezyToken } = await chrome.storage.local.get(['eezyToken']);
       if (!eezyToken) return;
       const res = await fetch(`${API_BASE}/amazon/ext-ping`, {
@@ -76,12 +79,17 @@
           Authorization: `Bearer ${eezyToken}`,
         },
         body: JSON.stringify({
-          version: EXT_VERSION,
+          version: getActiveVersion(),
           source: EXT_SOURCE,
           lastAsin: asin || '',
           isAudit,
         }),
       });
+      if (res && res.status === 401) {
+        await chrome.storage.local.remove(['eezyToken', 'eezyUser']);
+        applyAuthState();
+        return;
+      }
       if (res && res.ok) {
         pingedAsinTimes.set(key, Date.now());
       }
@@ -94,7 +102,7 @@
       if (!suiteMounted || document.visibilityState === 'hidden') return;
       sendExtensionPing(currentProduct?.asin || '', false, true);
       syncRemoteExtensionMeta(false);
-    }, 90000);
+    }, 60000);
     if (!window.__EEZY_HEARTBEAT_BOUND__) {
       window.__EEZY_HEARTBEAT_BOUND__ = true;
       window.addEventListener('focus', () => {
@@ -1268,7 +1276,7 @@
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${eezyToken}`,
-          'x-eezy-ext-version': EXT_VERSION,
+          'x-eezy-ext-version': getActiveVersion(),
           'x-eezy-ext-source': EXT_SOURCE,
         },
         body: JSON.stringify({
@@ -1374,7 +1382,7 @@
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${eezyToken}`,
-          'x-eezy-ext-version': EXT_VERSION,
+          'x-eezy-ext-version': getActiveVersion(),
           'x-eezy-ext-source': EXT_SOURCE,
         },
         body: JSON.stringify({
@@ -1596,6 +1604,7 @@
     if (!currentProduct) return;
     activeModalTab = tab;
     modalOpen = true;
+    sendExtensionPing(currentProduct.asin, false, true);
     if (tab === 'delivery' && !selectedStateCode) {
       selectedStateCode = pincodeToStateCode(currentProduct.pincode) || 'UP';
     }
@@ -1645,8 +1654,8 @@
           <div class="eezy-m-foot">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <span class="eezy-powered">Powered by ${logoImg('eezy-logo-sm')}</span>
-              <span style="font-size:11px;font-weight:700;color:#6d28d9;background:#F2E9FF;border:1px solid #D1B8FF;padding:2px 7px;border-radius:999px;">v${EXT_VERSION}</span>
-              <div id="eezy-m-status" style="font-size:12px;font-weight:600;color:#475569;">Real-time data read directly from Amazon.in.</div>
+              <span class="eezy-ver-badge">v${getActiveVersion()}</span>
+              <div id="eezy-m-status" style="font-size:12px;font-weight:600;color:#563054;">Real-time data read directly from Amazon.in.</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <a class="eezy-sbtn" href="https://eezylife-training-hub.vercel.app" target="_blank">Open Eezylife Dashboard ↗</a>

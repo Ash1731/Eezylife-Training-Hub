@@ -5947,10 +5947,15 @@ table tbody tr:hover {
 .app-shell {
   width: 100%;
   max-width: 100%;
+  overflow: visible;
+}
+
+.main-content {
+  min-width: 0;
+  max-width: 100%;
   overflow-x: clip;
 }
 
-.main-content,
 .main-inner {
   min-width: 0;
   max-width: 100%;
@@ -6090,7 +6095,8 @@ table tbody tr:hover {
     position: sticky;
     top: var(--header-h);
     height: calc(100vh - var(--header-h));
-    overflow-y: auto;
+    max-height: calc(100vh - var(--header-h));
+    align-self: flex-start;
   }
 }
 
@@ -13722,6 +13728,9 @@ select {
    ============================================================================ */
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 220 !important;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -13729,6 +13738,38 @@ select {
   border-bottom: 1px solid #e7d5e8;
   box-shadow: 0 8px 26px -16px rgba(46, 26, 46, 0.34);
   transition: box-shadow 0.2s var(--ease-out);
+}
+
+.sidebar {
+  z-index: 90 !important;
+}
+
+.sidebar.is-collapsed {
+  padding: 10px 8px;
+}
+
+.sidebar.is-collapsed .sidebar-top-row {
+  margin-bottom: 4px;
+}
+
+.sidebar.is-collapsed .sidebar-nav-list {
+  gap: 2px;
+}
+
+.sidebar.is-collapsed .nav-item {
+  width: 42px;
+  height: 38px;
+  margin: 1px auto;
+}
+
+.sidebar.is-collapsed .nav-icon-wrap {
+  width: 34px;
+  height: 34px;
+}
+
+.app-footer-full {
+  position: relative;
+  z-index: 120;
 }
 
 .topbar-ws-dot {

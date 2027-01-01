@@ -30,7 +30,8 @@ router.post('/login', async (req, res) => {
     });
     return;
   }
-  const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '12h' });
+  const ttl = req.body?.client === 'extension' ? '30d' : '12h';
+  const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: ttl });
   res.json({ token, user: { id: user._id, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword } });
 
   logAudit({
