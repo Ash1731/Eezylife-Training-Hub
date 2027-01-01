@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 const accountAuditSchema = new mongoose.Schema({
   accountName: { type: String, required: true, trim: true, maxlength: 140 },
+  platform: { type: String, enum: ['amazon', 'blinkit'], default: 'amazon' },
   auditor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   auditorName: { type: String, default: '', trim: true, maxlength: 120 },
   channels: {

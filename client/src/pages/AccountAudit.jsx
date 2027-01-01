@@ -17,6 +17,7 @@ import {
   IconTrendingUp,
 } from '../components/Icons.jsx';
 import { exportAccountAuditWorkbook } from '../utils/excelExport.js';
+import AuditChannelCards from '../components/AuditChannelCards.jsx';
 
 const CHANNELS = [
   ['ecom', 'E-Commerce'],
@@ -142,6 +143,88 @@ const RECOMMENDED_ACTIONS = {
   'Brand metrics': 'Grow awareness with brand ads, consideration with better pages, purchases with offers and retargeting.',
 };
 
+const BLINKIT_AUDIT_SECTIONS = [
+  {
+    pillar: 'Compliance',
+    title: 'Dark-store & city coverage',
+    fields: [['Active cities'], ['Live dark stores'], ['Serviceable pin-codes']],
+  },
+  {
+    pillar: 'Compliance',
+    title: 'Inventory & stockout rate',
+    fields: [['Stockout SKUs'], ['Replenishment TAT (hrs)'], ['Days of Inventory (DOI)']],
+  },
+  {
+    pillar: 'Compliance',
+    title: 'Pricing & MRP compliance',
+    fields: [['MRP vs Selling Price synced', YES_NO_PARTLY], ['Margin / commission (%)']],
+  },
+  {
+    pillar: 'Catalog',
+    title: 'Packshots & catalog hygiene',
+    fields: [
+      ['High-res packshots', YES_NO_PARTLY],
+      ['Nutrition / back-of-pack images', YES_NO_PARTLY],
+      ['Pack size variants linked', YES_NO_PARTLY],
+    ],
+  },
+  {
+    pillar: 'Catalog',
+    title: 'Titles & shelf attributes',
+    fields: [['Brand & variant title clear', YES_NO_PARTLY], ['Correct category & shelf', YES_NO_PARTLY]],
+  },
+  {
+    pillar: 'Growth',
+    title: 'Search rank & visibility',
+    fields: [['Top 5 keyword rank'], ['Organic vs sponsored share']],
+  },
+  {
+    pillar: 'Growth',
+    title: 'Blinkit Ads & ROAS',
+    fields: [['Ad spend'], ['ACoS (%)'], ['ROAS'], ['Wasted keywords']],
+  },
+  {
+    pillar: 'Growth',
+    title: 'Promotions & flash deals',
+    fields: [['Weekend / festive deals live', YES_NO_PARTLY], ['Combo & multipack offers', YES_NO_PARTLY]],
+  },
+  {
+    pillar: 'Growth',
+    title: 'Competitor benchmarking',
+    fields: [['Top competitors'], ['Price / gram comparison'], ['Gaps found']],
+  },
+  {
+    pillar: 'CX',
+    title: 'Ratings & customer voice',
+    fields: [['Average rating'], ['Total reviews'], ['Main complaints']],
+  },
+  {
+    pillar: 'CX',
+    title: 'Order fill rate & SLA',
+    fields: [['PO fill rate (%)'], ['Late dispatch / rejections']],
+  },
+  {
+    pillar: 'Compliance',
+    title: 'Payouts & settlements',
+    fields: [['Settlement cycle'], ['Pending or disputed deductions']],
+  },
+];
+
+const BLINKIT_RECOMMENDED_ACTIONS = {
+  'Dark-store & city coverage': 'Expand SKU listing into high-velocity Tier-1 dark stores where competitor stockouts occur.',
+  'Inventory & stockout rate': 'Trigger PO replenishments before 7 DOI on top-20 fast movers to prevent ranking drops.',
+  'Pricing & MRP compliance': 'Keep Blinkit Selling Price competitive with local quick-commerce offers while protecting net margin.',
+  'Packshots & catalog hygiene': 'Upload crisp front, back, ingredients, and lifestyle packshots meeting Blinkit specs.',
+  'Titles & shelf attributes': 'Include pack weight/count and key use-case keywords in product titles and shelf tags.',
+  'Search rank & visibility': 'Target high-intent 10-minute delivery keywords to hold top-3 organic shelf visibility.',
+  'Blinkit Ads & ROAS': 'Shift budget toward high-converting category keywords and pause low-ROAS broad terms.',
+  'Promotions & flash deals': 'Run weekend flash deals and multipack bundles to boost average order value.',
+  'Competitor benchmarking': 'Match pack size and price-per-unit against leading dark-store brands.',
+  'Ratings & customer voice': 'Resolve freshness, packaging, or leakage issues driving sub-4★ feedback.',
+  'Order fill rate & SLA': 'Maintain 95%+ PO fill rate and timely dispatch to dark-store mother hubs.',
+  'Payouts & settlements': 'Reconcile commission, promo co-funding, and damage deductions every payout cycle.',
+};
+
 const toNum = val => {
   const n = parseFloat(String(val ?? '').replace(/[^0-9.]/g, ''));
   return Number.isFinite(n) ? n : NaN;
@@ -238,6 +321,14 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       return user?.name || '';
     }
   });
+  const [platform, setPlatform] = useState(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      return raw && JSON.parse(raw).platform === 'blinkit' ? 'blinkit' : 'amazon';
+    } catch {
+      return 'amazon';
+    }
+  });
   const [channels, setChannels] = useState(() => {
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
@@ -282,11 +373,11 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
   useEffect(() => {
     if (activeId) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ accountName, auditorName, channels, sectionData }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ accountName, auditorName, platform, channels, sectionData }));
     } catch {
       // ignore quota errors
     }
-  }, [activeId, accountName, auditorName, channels, sectionData]);
+  }, [activeId, accountName, auditorName, platform, channels, sectionData]);
 
   async function fetchSavedList(silent = false) {
     if (!silent) setLoadingList(true);
@@ -516,13 +607,17 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     }));
   }
 
+  const activeSections = platform === 'blinkit' ? BLINKIT_AUDIT_SECTIONS : AUDIT_SECTIONS;
+  const activeRecommended = platform === 'blinkit' ? BLINKIT_RECOMMENDED_ACTIONS : RECOMMENDED_ACTIONS;
+  const activePlatformLabel = platform === 'blinkit' ? 'Blinkit · Quick Commerce' : 'Amazon · E-Commerce';
+
   // Metrics & Pillar summary
   const summary = useMemo(() => {
     let good = 0;
     let needsWork = 0;
     let critical = 0;
     let shots = 0;
-    for (const sec of AUDIT_SECTIONS) {
+    for (const sec of activeSections) {
       const entry = sectionData[sec.title];
       if (!entry) continue;
       if (entry.status === 'Good') good += 1;
@@ -536,7 +631,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     const healthScore = rated > 0 ? Math.round((good * 100 + needsWork * 50) / rated) : null;
 
     const pillarScores = PILLARS.map(p => {
-      const secs = AUDIT_SECTIONS.filter(s => s.pillar === p.key);
+      const secs = activeSections.filter(s => s.pillar === p.key);
       const rSecs = secs.filter(s => sectionData[s.title]?.status);
       const pGood = rSecs.filter(s => sectionData[s.title]?.status === 'Good').length;
       const pWarn = rSecs.filter(s => sectionData[s.title]?.status === 'Needs work').length;
@@ -544,8 +639,8 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       return { ...p, total: secs.length, rated: rSecs.length, score: pScore };
     });
 
-    return { good, needsWork, critical, rated, total: AUDIT_SECTIONS.length, healthScore, shots, pillarScores };
-  }, [sectionData]);
+    return { good, needsWork, critical, rated, total: activeSections.length, healthScore, shots, pillarScores };
+  }, [sectionData, activeSections]);
 
   // Same-brand historical audits for trend & comparison
   const brandHistory = useMemo(() => {
@@ -564,7 +659,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
 
   const actionPlanItems = useMemo(() => {
     const order = { Critical: 0, 'Needs work': 1, '': 2, Good: 3 };
-    return AUDIT_SECTIONS
+    return activeSections
       .map(sec => {
         const entry = sectionData[sec.title] || {};
         const findings = analyzeSection(sec, entry);
@@ -574,14 +669,13 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       })
       .filter(item => item.st === 'Critical' || item.st === 'Needs work' || item.findings.length > 0 || Boolean(item.entry.remarks?.trim()))
       .sort((a, b) => (order[a.st] ?? 2) - (order[b.st] ?? 2));
-  }, [sectionData]);
+  }, [sectionData, activeSections]);
 
-  const channelsAnswered = CHANNELS.every(([k]) => channels[k] !== undefined);
-  const selectedChannelNames = CHANNELS.filter(([k]) => channels[k]).map(([, label]) => label);
+  const selectedChannelNames = [activePlatformLabel];
 
   const visibleSections = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return AUDIT_SECTIONS.filter(sec => {
+    return activeSections.filter(sec => {
       if (pillarFilter !== 'all' && sec.pillar !== pillarFilter) return false;
       const entry = sectionData[sec.title] || {};
       if (sectionFilter === 'issues') {
@@ -596,7 +690,24 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       const haystack = [sec.title, sec.pillar, ...sec.fields.map(([f]) => f), entry.remarks || ''].join(' ').toLowerCase();
       return haystack.includes(q);
     });
-  }, [sectionData, sectionFilter, pillarFilter, searchQuery]);
+  }, [sectionData, sectionFilter, pillarFilter, searchQuery, activeSections]);
+
+  function handleSelectPortal(portal, group) {
+    if (!portal.live) {
+      toast?.info(`${portal.name} (${group.title}) audit is coming soon! Currently live: Amazon & Blinkit.`);
+      return;
+    }
+    const nextPlatform = portal.id === 'blinkit' ? 'blinkit' : 'amazon';
+    setPlatform(nextPlatform);
+    setChannels({
+      ecom: nextPlatform === 'amazon',
+      quick: nextPlatform === 'blinkit',
+      social: false,
+    });
+    setPillarFilter('all');
+    setSectionFilter('all');
+    toast?.success(`Selected ${portal.name} (${group.title}) audit`);
+  }
 
   async function saveAudit() {
     if (!accountName.trim()) {
@@ -608,6 +719,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       const payload = {
         accountName: accountName.trim(),
         auditorName: auditorName.trim() || user?.name || '',
+        platform,
         channels,
         sections: sectionData,
       };
@@ -637,6 +749,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       setActiveId(asDuplicate ? null : data._id);
       setAccountName(data.accountName || '');
       setAuditorName(asDuplicate ? (user?.name || '') : (data.auditorName || data.auditor?.name || ''));
+      setPlatform(data.platform === 'blinkit' || data.channels?.quick ? 'blinkit' : 'amazon');
       setChannels(data.channels || { ecom: true, quick: false, social: false });
       setSectionData(data.sections || {});
       setStep('audit');
@@ -667,6 +780,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     setActiveId(null);
     setAccountName('');
     setAuditorName(user?.name || '');
+    setPlatform('amazon');
     setChannels({ ecom: true, quick: false, social: false });
     setSectionData({});
     localStorage.removeItem(DRAFT_KEY);
@@ -685,12 +799,12 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
         accountName: accountName.trim(),
         auditorName: auditorName.trim() || user?.name || 'Eezylife Team',
         channels: selectedChannelNames,
-        sectionsMeta: AUDIT_SECTIONS,
+        sectionsMeta: activeSections,
         sectionData,
         analyzeSection,
-        recommendedActions: RECOMMENDED_ACTIONS,
+        recommendedActions: activeRecommended,
         pillarsMeta: PILLARS,
-        brandSnapshot,
+        brandSnapshot: platform === 'amazon' ? brandSnapshot : null,
       });
       toast?.success('Downloaded formatted multi-sheet Excel (.xlsx) Account Audit report!');
     } catch (err) {
@@ -699,14 +813,14 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
   }
 
   function copyClientSummary() {
-    const critList = actionPlanItems.filter(i => i.st === 'Critical').map(i => `• [CRITICAL] ${i.sec.title}: ${i.entry.remarks || RECOMMENDED_ACTIONS[i.sec.title]}`);
-    const warnList = actionPlanItems.filter(i => i.st === 'Needs work').map(i => `• [NEEDS WORK] ${i.sec.title}: ${i.entry.remarks || RECOMMENDED_ACTIONS[i.sec.title]}`);
+    const critList = actionPlanItems.filter(i => i.st === 'Critical').map(i => `• [CRITICAL] ${i.sec.title}: ${i.entry.remarks || activeRecommended[i.sec.title]}`);
+    const warnList = actionPlanItems.filter(i => i.st === 'Needs work').map(i => `• [NEEDS WORK] ${i.sec.title}: ${i.entry.remarks || activeRecommended[i.sec.title]}`);
     const lines = [
-      `*EEZYLIFE SYSTEMS — ACCOUNT AUDIT SUMMARY*`,
+      `*EEZYLIFE SYSTEMS — ${platform === 'blinkit' ? 'BLINKIT QUICK COMMERCE' : 'AMAZON E-COMMERCE'} AUDIT SUMMARY*`,
       `Brand: ${accountName}`,
       `Date: ${new Date().toLocaleDateString('en-IN', { dateStyle: 'medium' })} | Auditor: ${auditorName || user?.name || 'Team'}`,
       `Health Score: ${summary.healthScore !== null ? `${summary.healthScore}/100` : 'N/A'} (${summary.good} Good, ${summary.needsWork} Needs work, ${summary.critical} Critical)`,
-      brandSnapshot ? `Amazon.in Tracked Catalog: ${brandSnapshot.totalAsins} ASINs | Avg Rating: ${brandSnapshot.avgRating}★ (${brandSnapshot.totalReviews} reviews) | Avg LQS: ${brandSnapshot.avgLqs}/100 | FBA: ${brandSnapshot.fbaSharePct}%` : '',
+      platform === 'amazon' && brandSnapshot ? `Amazon.in Tracked Catalog: ${brandSnapshot.totalAsins} ASINs | Avg Rating: ${brandSnapshot.avgRating}★ (${brandSnapshot.totalReviews} reviews) | Avg LQS: ${brandSnapshot.avgLqs}/100 | FBA: ${brandSnapshot.fbaSharePct}%` : '',
       critList.length ? `\n*Critical Priorities:*\n${critList.join('\n')}` : '',
       warnList.length ? `\n*Needs Work Items:*\n${warnList.join('\n')}` : '',
     ].filter(Boolean);
@@ -718,7 +832,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
 
   function toggleAllCollapse(collapse) {
     const next = {};
-    AUDIT_SECTIONS.forEach(s => {
+    activeSections.forEach(s => {
       next[s.title] = collapse;
     });
     setCollapsedSections(next);
@@ -860,96 +974,75 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
 
       {/* Setup Card */}
       {step === 'setup' && (
-        <div className="card aa-setup-card">
-          <div className="aa-setup-grid">
-            <div>
-              <label className="aa-label">
-                Account / Brand Name *
-                <input
-                  className="aa-input"
-                  placeholder="e.g. Hira Sweets, Fanovation, Longway"
-                  value={accountName}
-                  onChange={e => setAccountName(e.target.value)}
-                />
-              </label>
-              {quickBrandSuggestions.length > 0 && (
-                <div className="aa-chip-row">
-                  <span className="muted" style={{ fontSize: 12 }}>Tracked brands:</span>
-                  {quickBrandSuggestions.map(b => (
-                    <button
-                      key={b}
-                      type="button"
-                      className={`aa-chip ${accountName.toLowerCase() === b.toLowerCase() ? 'on' : ''}`}
-                      onClick={() => setAccountName(b)}
-                    >
-                      {b}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div>
-              <label className="aa-label">
-                Auditor Name
-                <input
-                  className="aa-input"
-                  placeholder="Your name"
-                  value={auditorName}
-                  onChange={e => setAuditorName(e.target.value)}
-                />
-              </label>
-            </div>
-          </div>
+        <div className="aa-setup-stack">
+          <AuditChannelCards
+            selectedPlatform={platform}
+            onSelectPortal={handleSelectPortal}
+          />
 
-          {brandSnapshot && (
-            <div className="aa-hub-sync-banner">
+          <div className="card aa-setup-card">
+            <div className="aa-setup-grid">
               <div>
-                <strong>Seller Hub Data Found for {accountName}:</strong> {brandSnapshot.totalAsins} tracked ASINs · Avg Rating {brandSnapshot.avgRating}★ ({brandSnapshot.totalReviews.toLocaleString('en-IN')} reviews) · Avg LQS {brandSnapshot.avgLqs}/100 · FBA {brandSnapshot.fbaSharePct}%
+                <label className="aa-label">
+                  Account / Brand Name *
+                  <input
+                    className="aa-input"
+                    placeholder="e.g. Hira Sweets, Fanovation, Longway"
+                    value={accountName}
+                    onChange={e => setAccountName(e.target.value)}
+                  />
+                </label>
+                {quickBrandSuggestions.length > 0 && (
+                  <div className="aa-chip-row">
+                    <span className="muted" style={{ fontSize: 12 }}>Tracked brands:</span>
+                    {quickBrandSuggestions.map(b => (
+                      <button
+                        key={b}
+                        type="button"
+                        className={`aa-chip ${accountName.toLowerCase() === b.toLowerCase() ? 'on' : ''}`}
+                        onClick={() => setAccountName(b)}
+                      >
+                        {b}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-              <span className="badge completed">Ready to auto-sync</span>
+              <div>
+                <label className="aa-label">
+                  Auditor Name
+                  <input
+                    className="aa-input"
+                    placeholder="Your name"
+                    value={auditorName}
+                    onChange={e => setAuditorName(e.target.value)}
+                  />
+                </label>
+              </div>
             </div>
-          )}
 
-          <div className="aa-channel-list">
-            {CHANNELS.map(([key, label]) => (
-              <div key={key} className="aa-channel-q">
-                <span>Do you want to be live on <strong>{label}</strong>?</span>
-                <div className="aa-yn-group">
-                  {[true, false].map(val => (
-                    <button
-                      key={String(val)}
-                      type="button"
-                      className={`aa-pill-btn ${channels[key] === val ? 'on' : ''}`}
-                      onClick={() => setChannels(prev => ({ ...prev, [key]: val }))}
-                    >
-                      {val ? 'Yes' : 'No'}
-                    </button>
-                  ))}
+            {platform === 'amazon' && brandSnapshot && (
+              <div className="aa-hub-sync-banner">
+                <div>
+                  <strong>Seller Hub Data Found for {accountName}:</strong> {brandSnapshot.totalAsins} tracked ASINs · Avg Rating {brandSnapshot.avgRating}★ ({brandSnapshot.totalReviews.toLocaleString('en-IN')} reviews) · Avg LQS {brandSnapshot.avgLqs}/100 · FBA {brandSnapshot.fbaSharePct}%
                 </div>
+                <span className="badge completed">Ready to auto-sync</span>
               </div>
-            ))}
-          </div>
+            )}
 
-          {channelsAnswered && (channels.quick || channels.social) && (
-            <div className="aa-note">
-              Note: Quick Commerce and Social Media channels are recorded in the export summary; the 16-section E-Commerce marketplace checklist opens next.
+            <div className="aa-setup-footer" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+              <span className="aa-selected-portal-note">
+                Selected Portal: <strong>{activePlatformLabel}</strong> ({activeSections.length} audit sections)
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!accountName.trim()}
+                onClick={() => setStep('audit')}
+              >
+                Start {platform === 'blinkit' ? 'Blinkit' : 'Amazon'} Audit &rarr;
+              </button>
             </div>
-          )}
-          {channelsAnswered && !channels.ecom && (
-            <div className="aa-note">
-              Choose <strong>Yes</strong> for E-Commerce to run the marketplace account audit checklist.
-            </div>
-          )}
-
-          <div className="aa-setup-footer">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!accountName.trim() || !channelsAnswered || !channels.ecom}
-              onClick={() => setStep('audit')}
-            >
-              Start Account Audit &rarr;
-            </button>
           </div>
         </div>
       )}
@@ -985,6 +1078,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <h2 style={{ margin: 0, fontSize: 19 }}>{accountName}</h2>
+                  <span className="aa-portal-count-pill">{activePlatformLabel}</span>
                   {scoreDelta !== null && (
                     <span className={`badge ${scoreDelta >= 0 ? 'completed' : 'missed'}`}>
                       {scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta} pts vs last audit
@@ -1031,7 +1125,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
           </div>
 
           {/* Seller Hub Live Auto-Sync Strip */}
-          {brandSnapshot && (
+          {platform === 'amazon' && brandSnapshot && (
             <div className="card aa-hub-sync-card">
               <div className="aa-hub-sync-info">
                 <div className="aa-hub-sync-title">
@@ -1061,11 +1155,11 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
             <div className="aa-progress-top">
               <div className="aa-account-info">
                 <button type="button" className="btn btn-sm" onClick={() => setStep('setup')}>
-                  &larr; Account Details
+                  &larr; Channels &amp; Setup
                 </button>
                 <div className="aa-view-tabs">
                   {[
-                    ['checklist', `Audit Checklist (${AUDIT_SECTIONS.length})`],
+                    ['checklist', `Audit Checklist (${activeSections.length})`],
                     ['action-plan', `Action Plan Matrix (${actionPlanItems.length})`],
                     ['history', `History & Compare (${brandHistory.length})`],
                   ].map(([k, lbl]) => (
@@ -1117,9 +1211,9 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
 
                   <div className="aa-filter-pills">
                     {[
-                      ['all', `All (${AUDIT_SECTIONS.length})`],
+                      ['all', `All (${activeSections.length})`],
                       ['issues', `Gaps (${summary.needsWork + summary.critical})`],
-                      ['unrated', `Unrated (${AUDIT_SECTIONS.length - summary.rated})`],
+                      ['unrated', `Unrated (${activeSections.length - summary.rated})`],
                       ['good', `Good (${summary.good})`],
                     ].map(([fKey, fLabel]) => (
                       <button
@@ -1142,7 +1236,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                 <progress className="aa-progress" value={summary.rated} max={summary.total} />
 
                 <nav className="aa-jump-nav" aria-label="Jump to section">
-                  {AUDIT_SECTIONS.map(sec => {
+                  {activeSections.map(sec => {
                     const st = sectionData[sec.title]?.status;
                     return (
                       <button
@@ -1181,11 +1275,11 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                 const entry = sectionData[sec.title] || {};
                 const shotGroups = sec.shots || ['Screenshots'];
                 const findings = analyzeSection(sec, entry);
-                const recAction = RECOMMENDED_ACTIONS[sec.title];
+                const recAction = activeRecommended[sec.title];
                 const showAdvice = (entry.status && entry.status !== 'Good') || findings.length > 0;
                 const filledFields = sec.fields.filter(([f]) => String(entry.values?.[f] || '').trim()).length;
                 const isCollapsed = Boolean(collapsedSections[sec.title]);
-                const secNumber = AUDIT_SECTIONS.findIndex(x => x.title === sec.title) + 1;
+                const secNumber = activeSections.findIndex(x => x.title === sec.title) + 1;
 
                 return (
                   <section
@@ -1440,7 +1534,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                           </td>
                           <td style={{ maxWidth: 260, fontSize: 12.5 }}>
                             {findings.length > 0 && <div style={{ color: '#991b1b', fontWeight: 600 }}>{findings.join(' ')}</div>}
-                            <div className="muted">{RECOMMENDED_ACTIONS[sec.title]}</div>
+                            <div className="muted">{activeRecommended[sec.title]}</div>
                           </td>
                           <td style={{ minWidth: 220 }}>
                             <textarea
@@ -1523,7 +1617,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                           <span>Critical: {prev.counts?.critical || 0}</span>
                         </div>
                         <div className="aa-diff-list">
-                          {AUDIT_SECTIONS.map(sec => {
+                          {activeSections.map(sec => {
                             const oldSt = prev.sections?.[sec.title]?.status || '—';
                             const curSt = sectionData[sec.title]?.status || '—';
                             if (oldSt === curSt) return null;
@@ -1597,7 +1691,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
               </button>
               <div className="aa-report-scope-pills">
                 {[
-                  ['all', `All (${AUDIT_SECTIONS.length})`],
+                  ['all', `All (${activeSections.length})`],
                   ['rated', `Rated (${summary.rated})`],
                   ['issues', `Gaps Only (${summary.needsWork + summary.critical})`],
                 ].map(([k, lbl]) => (
@@ -1698,7 +1792,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
             </div>
 
             {/* Seller Hub Snapshot */}
-            {brandSnapshot && (
+            {platform === 'amazon' && brandSnapshot && (
               <div className="aa-report-hub-box">
                 <strong>Live Amazon.in Seller Hub Snapshot ({brandSnapshot.totalAsins} Tracked ASINs):</strong> Avg Rating {brandSnapshot.avgRating}★ ({brandSnapshot.totalReviews.toLocaleString('en-IN')} reviews) · Avg LQS {brandSnapshot.avgLqs}/100 · A+ {brandSnapshot.aPlusPct}% · Video {brandSnapshot.videoPct}% · FBA {brandSnapshot.fbaSharePct}%
               </div>
@@ -1732,7 +1826,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                             {st || 'Flagged'}
                           </span>
                         </td>
-                        <td>{entry.remarks || RECOMMENDED_ACTIONS[sec.title]}</td>
+                        <td>{entry.remarks || activeRecommended[sec.title]}</td>
                         <td>
                           {entry.owner || 'Team'}
                           {entry.dueDate ? ` · ${entry.dueDate}` : ''}
@@ -1746,13 +1840,13 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
 
             {/* Detailed Sections */}
             <h2 className="aa-report-subhead">Detailed Section Breakdown</h2>
-            {AUDIT_SECTIONS.filter(sec => {
+            {activeSections.filter(sec => {
               const st = sectionData[sec.title]?.status;
               if (reportScope === 'rated') return Boolean(st);
               if (reportScope === 'issues') return st === 'Critical' || st === 'Needs work' || analyzeSection(sec, sectionData[sec.title] || {}).length > 0;
               return true;
             }).map(sec => {
-              const secIdx = AUDIT_SECTIONS.findIndex(x => x.title === sec.title) + 1;
+              const secIdx = activeSections.findIndex(x => x.title === sec.title) + 1;
               const entry = sectionData[sec.title] || {};
               const findings = analyzeSection(sec, entry);
               const fieldsToShow = hideUnfilledInReport
@@ -1785,7 +1879,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                   )}
                   {(entry.remarks || (entry.status && entry.status !== 'Good')) && (
                     <p className="aa-report-action">
-                      <strong>Action Plan:</strong> {entry.remarks || RECOMMENDED_ACTIONS[sec.title]}
+                      <strong>Action Plan:</strong> {entry.remarks || activeRecommended[sec.title]}
                       {entry.owner ? ` (Owner: ${entry.owner}` : ''}
                       {entry.dueDate ? `${entry.owner ? ', ' : ' ('}Due: ${entry.dueDate})` : entry.owner ? ')' : ''}
                     </p>

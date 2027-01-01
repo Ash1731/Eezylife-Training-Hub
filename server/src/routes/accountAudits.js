@@ -9,7 +9,7 @@ router.use(requireAuth);
 const SECTION_COUNT = 16;
 const VALID_STATUS = new Set(['Good', 'Needs work', 'Critical']);
 
-function computeStats(sections = {}) {
+function computeStats(sections = {}, platform = 'amazon') {
   let good = 0;
   let needsWork = 0;
   let critical = 0;
@@ -29,10 +29,11 @@ function computeStats(sections = {}) {
   }
   const ratedCount = good + needsWork + critical;
   const healthScore = ratedCount > 0 ? Math.round((good * 100 + needsWork * 50) / ratedCount) : null;
+  const totalSections = platform === 'blinkit' ? 12 : SECTION_COUNT;
   return {
     healthScore,
     ratedCount,
-    totalSections: SECTION_COUNT,
+    totalSections,
     counts: { good, needsWork, critical },
     screenshotCount,
   };
@@ -110,15 +111,17 @@ router.post('/', async (req, res) => {
   try {
     const accountName = String(req.body.accountName || '').trim().slice(0, 140);
     if (!accountName) return res.status(400).json({ message: 'Account / brand name is required' });
+    const platform = req.body.platform === 'blinkit' ? 'blinkit' : 'amazon';
     const channels = {
-      ecom: req.body.channels?.ecom !== false,
-      quick: Boolean(req.body.channels?.quick),
+      ecom: req.body.channels?.ecom !== undefined ? Boolean(req.body.channels.ecom) : platform === 'amazon',
+      quick: req.body.channels?.quick !== undefined ? Boolean(req.body.channels.quick) : platform === 'blinkit',
       social: Boolean(req.body.channels?.social),
     };
     const sections = sanitizeSections(req.body.sections);
-    const stats = computeStats(sections);
+    const stats = computeStats(sections, platform);
     const doc = await AccountAudit.create({
       accountName,
+      platform,
       auditor: req.user._id,
       auditorName: String(req.body.auditorName || req.user.name || '').trim().slice(0, 120),
       channels,
@@ -138,9 +141,12 @@ router.put('/:id', async (req, res) => {
     if (!existing) return res.status(404).json({ message: 'Audit not found' });
     const accountName = String(req.body.accountName || existing.accountName).trim().slice(0, 140);
     if (!accountName) return res.status(400).json({ message: 'Account / brand name is required' });
+    if (req.body.platform === 'blinkit' || req.body.platform === 'amazon') {
+      existing.platform = req.body.platform;
+    }
     if (req.body.channels && typeof req.body.channels === 'object') {
       existing.channels = {
-        ecom: req.body.channels.ecom !== false,
+        ecom: Boolean(req.body.channels.ecom),
         quick: Boolean(req.body.channels.quick),
         social: Boolean(req.body.channels.social),
       };
@@ -152,7 +158,7 @@ router.put('/:id', async (req, res) => {
     if (req.body.auditorName) {
       existing.auditorName = String(req.body.auditorName).trim().slice(0, 120);
     }
-    Object.assign(existing, computeStats(existing.sections));
+    Object.assign(existing, computeStats(existing.sections, existing.platform || 'amazon'));
     await existing.save();
     logAudit(req, 'update', 'AccountAudit', existing._id, { accountName, healthScore: existing.healthScore });
     res.json(existing);
