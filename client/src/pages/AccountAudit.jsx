@@ -831,7 +831,11 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       }
       toast?.success(`${portalName} is now ${nextEnabled ? 'enabled (Live)' : 'marked Coming Soon'}.`);
     } catch (err) {
-      toast?.error(err.response?.data?.message || 'Could not update portal permission');
+      const msg = err.response?.data?.message
+        || (err.response?.status === 404
+          ? 'Backend is still deploying — wait 1 min and retry.'
+          : err.message || 'Could not update portal permission');
+      toast?.error(msg);
     } finally {
       setTogglingPortalId('');
     }

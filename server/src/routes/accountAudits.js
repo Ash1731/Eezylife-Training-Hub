@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import AccountAudit from '../models/AccountAudit.js';
 import Setting from '../models/Setting.js';
+import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { logAudit } from '../utils/audit.js';
 
@@ -118,38 +119,49 @@ function stripShots(sections = {}) {
 }
 
 router.get('/portals', async (req, res) => {
-  const doc = await Setting.findOne({ key: 'account_audit_portals' }).lean();
-  const portals = { ...DEFAULT_PORTALS, ...(doc?.value && typeof doc.value === 'object' ? doc.value : {}) };
-  res.json({ portals });
+  try {
+    const doc = await Setting.findOne({ key: 'account_audit_portals' }).lean();
+    const portals = { ...DEFAULT_PORTALS, ...(doc?.value && typeof doc.value === 'object' ? doc.value : {}) };
+    res.json({ portals });
+  } catch (err) {
+    res.status(500).json({ message: err.message || 'Could not load audit portals' });
+  }
 });
 
 router.patch('/portals', async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ message: 'Only admins can enable or disable audit portals' });
+  try {
+    const userId = req.user?.id || req.user?._id;
+    const actor = userId ? await User.findById(userId).select('name email role').lean() : null;
+    const effectiveRole = actor?.role || req.user?.role;
+    if (effectiveRole !== 'admin') {
+      return res.status(403).json({ message: 'Only admins can enable or disable audit portals' });
+    }
+    const doc = await Setting.findOne({ key: 'account_audit_portals' }).lean();
+    const current = { ...DEFAULT_PORTALS, ...(doc?.value && typeof doc.value === 'object' ? doc.value : {}) };
+    const portalId = String(req.body?.portalId || '').trim().toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(DEFAULT_PORTALS, portalId)) {
+      return res.status(400).json({ message: 'Unknown audit portal' });
+    }
+    const nextVal = Boolean(req.body?.enabled);
+    current[portalId] = nextVal;
+    await Setting.findOneAndUpdate(
+      { key: 'account_audit_portals' },
+      { value: current },
+      { upsert: true, new: true },
+    );
+    logAudit({
+      req,
+      user: actor || req.user,
+      action: nextVal ? 'AUDIT_PORTAL_ENABLED' : 'AUDIT_PORTAL_DISABLED',
+      category: 'system',
+      targetType: 'Setting',
+      targetLabel: portalId,
+      details: `${nextVal ? 'Enabled' : 'Disabled'} Account Audit portal: ${portalId}`,
+    });
+    res.json({ ok: true, portals: current });
+  } catch (err) {
+    res.status(500).json({ message: err.message || 'Could not update portal permission' });
   }
-  const doc = await Setting.findOne({ key: 'account_audit_portals' }).lean();
-  const current = { ...DEFAULT_PORTALS, ...(doc?.value && typeof doc.value === 'object' ? doc.value : {}) };
-  const portalId = String(req.body?.portalId || '').trim().toLowerCase();
-  if (!Object.prototype.hasOwnProperty.call(DEFAULT_PORTALS, portalId)) {
-    return res.status(400).json({ message: 'Unknown audit portal' });
-  }
-  const nextVal = Boolean(req.body?.enabled);
-  current[portalId] = nextVal;
-  await Setting.findOneAndUpdate(
-    { key: 'account_audit_portals' },
-    { value: current },
-    { upsert: true, new: true },
-  );
-  logAudit({
-    req,
-    user: req.user,
-    action: nextVal ? 'AUDIT_PORTAL_ENABLED' : 'AUDIT_PORTAL_DISABLED',
-    category: 'system',
-    targetType: 'Setting',
-    targetLabel: portalId,
-    details: `${nextVal ? 'Enabled' : 'Disabled'} Account Audit portal: ${portalId}`,
-  });
-  res.json({ ok: true, portals: current });
 });
 
 router.get('/', async (req, res) => {
@@ -182,16 +194,26 @@ router.post('/', async (req, res) => {
     };
     const sections = sanitizeSections(req.body.sections);
     const stats = computeStats(sections, platform);
+    const userId = req.user?.id || req.user?._id;
+    const actor = userId ? await User.findById(userId).select('name email role').lean() : null;
     const doc = await AccountAudit.create({
       accountName,
       platform,
-      auditor: req.user._id,
-      auditorName: String(req.body.auditorName || req.user.name || '').trim().slice(0, 120),
+      auditor: userId,
+      auditorName: String(req.body.auditorName || actor?.name || '').trim().slice(0, 120),
       channels,
       sections,
       ...stats,
     });
-    logAudit(req, 'create', 'AccountAudit', doc._id, { accountName, healthScore: stats.healthScore });
+    logAudit({
+      req,
+      user: actor || req.user,
+      action: 'ACCOUNT_AUDIT_CREATED',
+      category: 'system',
+      targetType: 'AccountAudit',
+      targetLabel: accountName,
+      details: `Created ${platform} audit for ${accountName}`,
+    });
     res.status(201).json(doc);
   } catch (err) {
     res.status(400).json({ message: err.message || 'Failed to save account audit' });
@@ -224,7 +246,17 @@ router.put('/:id', async (req, res) => {
     }
     Object.assign(existing, computeStats(existing.sections, existing.platform || 'amazon'));
     await existing.save();
-    logAudit(req, 'update', 'AccountAudit', existing._id, { accountName, healthScore: existing.healthScore });
+    const userId = req.user?.id || req.user?._id;
+    const actor = userId ? await User.findById(userId).select('name email role').lean() : null;
+    logAudit({
+      req,
+      user: actor || req.user,
+      action: 'ACCOUNT_AUDIT_UPDATED',
+      category: 'system',
+      targetType: 'AccountAudit',
+      targetLabel: accountName,
+      details: `Updated ${existing.platform || 'amazon'} audit for ${accountName}`,
+    });
     res.json(existing);
   } catch (err) {
     res.status(400).json({ message: err.message || 'Failed to update account audit' });
@@ -234,12 +266,23 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   const existing = await AccountAudit.findById(req.params.id);
   if (!existing) return res.status(404).json({ message: 'Audit not found' });
-  const isOwner = String(existing.auditor) === String(req.user._id);
-  if (req.user.role !== 'admin' && !isOwner) {
+  const userId = req.user?.id || req.user?._id;
+  const actor = userId ? await User.findById(userId).select('name email role').lean() : null;
+  const effectiveRole = actor?.role || req.user?.role;
+  const isOwner = String(existing.auditor) === String(userId);
+  if (effectiveRole !== 'admin' && !isOwner) {
     return res.status(403).json({ message: 'Only the creator or admin can delete this audit' });
   }
   await existing.deleteOne();
-  logAudit(req, 'delete', 'AccountAudit', existing._id, { accountName: existing.accountName });
+  logAudit({
+    req,
+    user: actor || req.user,
+    action: 'ACCOUNT_AUDIT_DELETED',
+    category: 'system',
+    targetType: 'AccountAudit',
+    targetLabel: existing.accountName,
+    details: `Deleted audit for ${existing.accountName}`,
+  });
   res.json({ ok: true });
 });
 
