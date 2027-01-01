@@ -6,6 +6,7 @@ import Layout from '../components/Layout.jsx';
 import Countdown from '../components/Countdown.jsx';
 import { Alert, useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import MonthPicker from '../components/MonthPicker.jsx';
 import VideoLinkHelp from '../components/VideoLinkHelp.jsx';
 import TrainingPreviewCard from '../components/TrainingPreviewCard.jsx';
@@ -601,10 +602,12 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     }
     setEditingEmp({
       _id: emp._id,
-      email: emp.email,
+      email: emp.email || '',
       name: emp.name || '',
       department: emp.department || '',
       designation: emp.designation || '',
+      role: emp.role || 'employee',
+      managerName: emp.managerName || '',
       assignedTopic: emp.assignedTopic || '',
       trainingDate: formattedDate,
     });
@@ -615,16 +618,55 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     if (!editingEmp) return;
     setEditSaving(true);
     try {
-      await api.patch(`/admin/employees/${editingEmp._id}`, {
+      const { data: updated } = await api.patch(`/admin/employees/${editingEmp._id}`, {
         name: editingEmp.name,
+        email: editingEmp.email,
         department: editingEmp.department,
         designation: editingEmp.designation,
+        role: editingEmp.role,
+        managerName: editingEmp.managerName,
         assignedTopic: editingEmp.assignedTopic,
         trainingDate: editingEmp.trainingDate ? new Date(editingEmp.trainingDate).toISOString() : '',
       });
-      toast?.success(`Updated ${editingEmp.name}.`);
+
+      setEmployees(prev => {
+        const merged = prev.map(item =>
+          String(item._id) === String(editingEmp._id)
+            ? {
+                ...item,
+                ...updated,
+                stats: item.stats,
+                latestAssignment: item.latestAssignment,
+              }
+            : item
+        );
+        merged.sort((a, b) => {
+          const rA = a.hierarchyRank || 99;
+          const rB = b.hierarchyRank || 99;
+          if (rA !== rB) return rA - rB;
+          if (a.role !== b.role) return a.role === 'admin' ? -1 : 1;
+          return String(a.name || '').localeCompare(String(b.name || ''));
+        });
+        setCached('admin:employees', merged);
+        return merged;
+      });
+
+      if (String(editingEmp._id) === String(user?.id) && updated) {
+        const nextUser = {
+          ...user,
+          name: updated.name || user.name,
+          email: updated.email || user.email,
+          department: updated.department ?? user.department,
+          designation: updated.designation ?? user.designation,
+          role: updated.role || user.role,
+        };
+        localStorage.setItem('user', JSON.stringify(nextUser));
+        onPasswordChanged?.(nextUser);
+      }
+
+      toast?.success(`Updated ${updated?.name || editingEmp.name}.`);
       setEditingEmp(null);
-      await loadAll();
+      loadAll().catch(() => {});
     } catch (err) {
       toast?.error(err.response?.data?.message || 'Could not update employee');
     } finally {
@@ -1098,6 +1140,10 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             </button>
           </div>
 
+          <datalist id="emp-designation-presets">
+            {DESIGNATION_PRESETS.map(d => <option key={d} value={d} />)}
+          </datalist>
+
           {showAddEmp && (
             <form className="panel form-grid emp-add-card" onSubmit={addEmployee}>
               <div className="emp-add-head">
@@ -1157,9 +1203,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     value={empForm.designation}
                     onChange={e => setEmpForm({ ...empForm, designation: e.target.value })}
                   />
-                  <datalist id="emp-designation-presets">
-                    {DESIGNATION_PRESETS.map(d => <option key={d} value={d} />)}
-                  </datalist>
                 </div>
               </div>
 
@@ -1207,26 +1250,26 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             </div>
 
             <div className="lib-controls">
-              <select
-                className="audit-limit-select"
+              <CustomSelect
                 value={empRoleFilter}
-                onChange={e => setEmpRoleFilter(e.target.value)}
-                aria-label="Filter by role"
-              >
-                <option value="all">All roles</option>
-                <option value="employee">Employees</option>
-                <option value="admin">Admins</option>
-              </select>
-              <select
-                className="audit-limit-select"
+                onChange={setEmpRoleFilter}
+                ariaLabel="Filter by role"
+                options={[
+                  { value: 'all', label: 'All roles' },
+                  { value: 'employee', label: 'Employees' },
+                  { value: 'admin', label: 'Admins' },
+                ]}
+              />
+              <CustomSelect
                 value={empStatusFilter}
-                onChange={e => setEmpStatusFilter(e.target.value)}
-                aria-label="Filter by account status"
-              >
-                <option value="all">All statuses</option>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
+                onChange={setEmpStatusFilter}
+                ariaLabel="Filter by account status"
+                options={[
+                  { value: 'all', label: 'All statuses' },
+                  { value: 'active', label: 'Active' },
+                  { value: 'inactive', label: 'Inactive' },
+                ]}
+              />
               <span className="page-subtitle" style={{ whiteSpace: 'nowrap', marginLeft: 4 }}>
                 {filteredEmployees.length} of {employees.length}
               </span>
@@ -1281,6 +1324,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                             </div>
                             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                               {emp.department || 'Eezylife Team'}
+                              {emp.assignedTopic ? ` · ${emp.assignedTopic}` : ''}
                             </div>
                           </div>
                         </div>
@@ -1396,28 +1440,28 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             </div>
 
             <div className="lib-controls">
-              <select
-                className="audit-limit-select"
+              <CustomSelect
                 value={libProvider}
-                onChange={e => setLibProvider(e.target.value)}
-                aria-label="Filter by source"
-              >
-                <option value="all">All sources</option>
-                <option value="youtube">YouTube</option>
-                <option value="gdrive">Google Drive</option>
-                <option value="onedrive">OneDrive</option>
-              </select>
-              <select
-                className="audit-limit-select"
+                onChange={setLibProvider}
+                ariaLabel="Filter by source"
+                options={[
+                  { value: 'all', label: 'All sources' },
+                  { value: 'youtube', label: 'YouTube' },
+                  { value: 'gdrive', label: 'Google Drive' },
+                  { value: 'onedrive', label: 'OneDrive' },
+                ]}
+              />
+              <CustomSelect
                 value={libSort}
-                onChange={e => setLibSort(e.target.value)}
-                aria-label="Sort videos"
-              >
-                <option value="newest">Newest first</option>
-                <option value="due">Due soonest</option>
-                <option value="points">Highest points</option>
-                <option value="completed">Most completed</option>
-              </select>
+                onChange={setLibSort}
+                ariaLabel="Sort videos"
+                options={[
+                  { value: 'newest', label: 'Newest first' },
+                  { value: 'due', label: 'Due soonest' },
+                  { value: 'points', label: 'Highest points' },
+                  { value: 'completed', label: 'Most completed' },
+                ]}
+              />
             </div>
           </div>
 
@@ -1960,6 +2004,18 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   />
                 </div>
                 <div className="field">
+                  <label htmlFor="edit-email">Work email</label>
+                  <input
+                    id="edit-email"
+                    type="email"
+                    required
+                    value={editingEmp.email}
+                    onChange={e => setEditingEmp({ ...editingEmp, email: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="form-row-2">
+                <div className="field">
                   <label htmlFor="edit-dept">Department</label>
                   <input
                     id="edit-dept"
@@ -1967,8 +2023,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     onChange={e => setEditingEmp({ ...editingEmp, department: e.target.value })}
                   />
                 </div>
-              </div>
-              <div className="form-row-2">
                 <div className="field">
                   <label htmlFor="edit-desig">Designation (sets hierarchy order)</label>
                   <input
@@ -1979,6 +2033,32 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     onChange={e => setEditingEmp({ ...editingEmp, designation: e.target.value })}
                   />
                 </div>
+              </div>
+              <div className="form-row-2">
+                <div className="field">
+                  <label>Account role</label>
+                  <CustomSelect
+                    value={editingEmp.role}
+                    disabled={String(editingEmp._id) === String(user?.id)}
+                    onChange={val => setEditingEmp({ ...editingEmp, role: val })}
+                    ariaLabel="Account role"
+                    options={[
+                      { value: 'employee', label: 'Employee' },
+                      { value: 'admin', label: 'Admin' },
+                    ]}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="edit-manager">Reports to (TL / Manager)</label>
+                  <input
+                    id="edit-manager"
+                    placeholder="Optional reporting TL name"
+                    value={editingEmp.managerName}
+                    onChange={e => setEditingEmp({ ...editingEmp, managerName: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="form-row-2">
                 <div className="field">
                   <label htmlFor="edit-topic">Assigned training topic</label>
                   <input
@@ -1987,15 +2067,15 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     onChange={e => setEditingEmp({ ...editingEmp, assignedTopic: e.target.value })}
                   />
                 </div>
-              </div>
-              <div className="field">
-                <label htmlFor="edit-date">Training date (optional, 1st–15th schedule)</label>
-                <input
-                  id="edit-date"
-                  type="datetime-local"
-                  value={editingEmp.trainingDate}
-                  onChange={e => setEditingEmp({ ...editingEmp, trainingDate: e.target.value })}
-                />
+                <div className="field">
+                  <label htmlFor="edit-date">Training date (optional, 1st–15th schedule)</label>
+                  <input
+                    id="edit-date"
+                    type="datetime-local"
+                    value={editingEmp.trainingDate}
+                    onChange={e => setEditingEmp({ ...editingEmp, trainingDate: e.target.value })}
+                  />
+                </div>
               </div>
             </div>
             <div className="modal-foot confirm-actions">

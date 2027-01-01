@@ -6,6 +6,7 @@ import VideoCard from '../components/VideoCard.jsx';
 import Countdown from '../components/Countdown.jsx';
 import VideoLinkHelp from '../components/VideoLinkHelp.jsx';
 import TrainingPreviewCard from '../components/TrainingPreviewCard.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import { parseClientVideoUrl, generateAutoThumbnailDataUrl } from '../utils/videoPreview.js';
 import AccountManagers from './AccountManagers.jsx';
 import BrandMeetings from './BrandMeetings.jsx';
@@ -367,28 +368,28 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
             </div>
 
             <div className="lib-controls">
-              <select
-                className="audit-limit-select"
+              <CustomSelect
                 value={providerFilter}
-                onChange={e => setProviderFilter(e.target.value)}
-                aria-label="Filter by source"
-              >
-                <option value="all">All sources</option>
-                <option value="youtube">YouTube</option>
-                <option value="gdrive">Google Drive</option>
-                <option value="onedrive">OneDrive</option>
-              </select>
-              <select
-                className="audit-limit-select"
+                onChange={setProviderFilter}
+                ariaLabel="Filter by source"
+                options={[
+                  { value: 'all', label: 'All sources' },
+                  { value: 'youtube', label: 'YouTube' },
+                  { value: 'gdrive', label: 'Google Drive' },
+                  { value: 'onedrive', label: 'OneDrive' },
+                ]}
+              />
+              <CustomSelect
                 value={sortBy}
-                onChange={e => setSortBy(e.target.value)}
-                aria-label="Sort videos"
-              >
-                <option value="newest">Newest first</option>
-                <option value="due">Due soonest</option>
-                <option value="points">Highest points</option>
-                <option value="title">Title A–Z</option>
-              </select>
+                onChange={setSortBy}
+                ariaLabel="Sort videos"
+                options={[
+                  { value: 'newest', label: 'Newest first' },
+                  { value: 'due', label: 'Due soonest' },
+                  { value: 'points', label: 'Highest points' },
+                  { value: 'title', label: 'Title A–Z' },
+                ]}
+              />
             </div>
           </div>
 

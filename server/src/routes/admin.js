@@ -202,18 +202,64 @@ router.get('/employees', async (req, res) => {
 
 router.patch('/employees/:id', async (req, res) => {
   try {
-    const update = {};
-    if (req.body.name !== undefined) update.name = String(req.body.name).trim();
-    if (req.body.department !== undefined) update.department = String(req.body.department).trim();
-    if (req.body.designation !== undefined) update.designation = String(req.body.designation).trim();
-    if (req.body.assignedTopic !== undefined) update.assignedTopic = String(req.body.assignedTopic).trim();
-    if (req.body.active !== undefined) update.active = !!req.body.active;
-    if (req.body.trainingDate) {
-      update.trainingDate = parseTrainingDate(req.body.trainingDate).when;
-    } else if (req.body.trainingDate === '') {
-      update.trainingDate = undefined;
+    const existing = await User.findById(req.params.id);
+    if (!existing) return res.status(404).json({ message: 'Employee not found' });
+
+    const setFields = {};
+    const unsetFields = {};
+
+    if (req.body.name !== undefined) {
+      const cleanName = String(req.body.name).trim();
+      if (!cleanName) return res.status(400).json({ message: 'Name is required' });
+      setFields.name = cleanName;
     }
-    const user = await User.findByIdAndUpdate(req.params.id, update, { new: true }).select('-passwordHash');
+    if (req.body.email !== undefined) {
+      const cleanEmail = String(req.body.email).trim().toLowerCase();
+      if (!cleanEmail) return res.status(400).json({ message: 'Work email is required' });
+      if (cleanEmail !== existing.email) {
+        const dup = await User.findOne({ email: cleanEmail, _id: { $ne: existing._id } }).select('_id').lean();
+        if (dup) return res.status(409).json({ message: 'Another employee already uses that email' });
+        setFields.email = cleanEmail;
+      }
+    }
+    if (req.body.department !== undefined) setFields.department = String(req.body.department).trim();
+    if (req.body.designation !== undefined) setFields.designation = String(req.body.designation).trim();
+    if (req.body.assignedTopic !== undefined) setFields.assignedTopic = String(req.body.assignedTopic).trim();
+    if (req.body.active !== undefined) setFields.active = !!req.body.active;
+
+    if (req.body.role !== undefined) {
+      const nextRole = req.body.role === 'admin' ? 'admin' : 'employee';
+      if (String(req.params.id) === String(req.user.id) && nextRole !== 'admin') {
+        return res.status(400).json({ message: 'You cannot remove admin access from yourself' });
+      }
+      setFields.role = nextRole;
+    }
+
+    if (req.body.managerName !== undefined) {
+      const rawMgrName = String(req.body.managerName || '').trim();
+      setFields.managerName = rawMgrName;
+      if (!rawMgrName) {
+        setFields.manager = null;
+      } else {
+        const escaped = rawMgrName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const matched = await User.findOne({ name: new RegExp(`^${escaped}$`, 'i') }).select('_id').lean();
+        setFields.manager = matched ? matched._id : null;
+      }
+    }
+
+    if (req.body.trainingDate) {
+      setFields.trainingDate = parseTrainingDate(req.body.trainingDate).when;
+    } else if (req.body.trainingDate === '') {
+      unsetFields.trainingDate = 1;
+    }
+
+    const updateOp = {};
+    if (Object.keys(setFields).length > 0) updateOp.$set = setFields;
+    if (Object.keys(unsetFields).length > 0) updateOp.$unset = unsetFields;
+
+    const user = await User.findByIdAndUpdate(req.params.id, updateOp, { new: true }).select('-passwordHash').lean();
+    if (!user) return res.status(404).json({ message: 'Employee not found' });
+
     const actor = await User.findById(req.user.id).select('name email role').lean();
     await logAudit({
       req,
@@ -221,10 +267,17 @@ router.patch('/employees/:id', async (req, res) => {
       action: 'EMPLOYEE_UPDATED',
       category: 'employee',
       targetType: 'User',
-      targetLabel: user?.email || req.params.id,
-      details: `Updated details for ${user?.name || 'employee'}${user?.assignedTopic ? ` (topic: ${user.assignedTopic})` : ''}`,
+      targetLabel: user.email || req.params.id,
+      details: `Updated details for ${user.name || 'employee'}${user.designation ? ` (${user.designation})` : ''}${user.assignedTopic ? ` · topic: ${user.assignedTopic}` : ''}`,
     });
-    res.json(user);
+
+    const h = getHierarchyMeta(user);
+    res.json({
+      ...user,
+      hierarchyRank: h.rank,
+      hierarchyTier: h.tier,
+      hierarchyLabel: h.label,
+    });
   } catch (err) {
     res.status(400).json({ message: err.message });
   }

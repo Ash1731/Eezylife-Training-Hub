@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api, { getCached, setCached } from '../api.js';
 import Layout from '../components/Layout.jsx';
 import VideoCard, { initialsOf } from '../components/VideoCard.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import {
   IconArrowLeft,
   IconGlobe,
@@ -233,38 +234,34 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
               List
             </button>
           </div>
-          <select
-            className="audit-limit-select"
+          <CustomSelect
             value={topicFilter}
-            onChange={e => setTopicFilter(e.target.value)}
-            aria-label="Filter by topic"
-          >
-            {topics.map(t => (
-              <option key={t} value={t}>{t === 'All' ? 'All topics' : t}</option>
-            ))}
-          </select>
-          <select
-            className="audit-limit-select"
+            onChange={setTopicFilter}
+            ariaLabel="Filter by topic"
+            options={topics.map(t => ({ value: t, label: t === 'All' ? 'All topics' : t }))}
+          />
+          <CustomSelect
             value={providerFilter}
-            onChange={e => setProviderFilter(e.target.value)}
-            aria-label="Filter by source"
-          >
-            <option value="all">All sources</option>
-            <option value="youtube">YouTube</option>
-            <option value="gdrive">Google Drive</option>
-            <option value="onedrive">OneDrive</option>
-          </select>
-          <select
-            className="audit-limit-select"
+            onChange={setProviderFilter}
+            ariaLabel="Filter by source"
+            options={[
+              { value: 'all', label: 'All sources' },
+              { value: 'youtube', label: 'YouTube' },
+              { value: 'gdrive', label: 'Google Drive' },
+              { value: 'onedrive', label: 'OneDrive' },
+            ]}
+          />
+          <CustomSelect
             value={sortBy}
-            onChange={e => setSortBy(e.target.value)}
-            aria-label="Sort videos"
-          >
-            <option value="newest">Newest first</option>
-            <option value="views">Most viewed</option>
-            <option value="likes">Most helpful</option>
-            <option value="points">Highest points</option>
-          </select>
+            onChange={setSortBy}
+            ariaLabel="Sort videos"
+            options={[
+              { value: 'newest', label: 'Newest first' },
+              { value: 'views', label: 'Most viewed' },
+              { value: 'likes', label: 'Most helpful' },
+              { value: 'points', label: 'Highest points' },
+            ]}
+          />
         </div>
       </div>
 

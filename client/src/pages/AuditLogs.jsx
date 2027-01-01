@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import { IconTrash } from '../components/Icons.jsx';
 
 const CATEGORIES = [
@@ -117,16 +118,16 @@ export default function AuditLogs({ search = '' }) {
           </p>
         </div>
         <div className="audit-header-actions">
-          <select
-            className="audit-limit-select"
+          <CustomSelect
             value={limit}
-            onChange={e => setLimit(Number(e.target.value))}
-            aria-label="Rows per page"
-          >
-            <option value={10}>10 / page</option>
-            <option value={20}>20 / page</option>
-            <option value={50}>50 / page</option>
-          </select>
+            onChange={val => setLimit(Number(val))}
+            ariaLabel="Rows per page"
+            options={[
+              { value: 10, label: '10 / page' },
+              { value: 20, label: '20 / page' },
+              { value: 50, label: '50 / page' },
+            ]}
+          />
           <button
             type="button"
             className="btn btn-danger btn-sm"

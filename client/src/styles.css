@@ -3348,14 +3348,6 @@ tbody tr:hover td {
   transform: scale(0.975);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
 /* ---------- Account Managers ---------- */
 .acct-pill-list {
   display: flex;
@@ -5575,13 +5567,6 @@ table tbody tr:hover {
 @media (max-width: 390px) {
   .stat-grid {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
   }
 }
 
@@ -10386,31 +10371,40 @@ html, body {
 }
 
 /* Vibrant Animated Colorful Admin Action Buttons */
+.btn.btn-admin-aurora,
 .btn-admin-aurora {
-  background: linear-gradient(120deg, #563054 0%, #7d4a78 35%, #a855f7 68%, #ec4899 100%);
-  background-size: 220% 220%;
-  border-color: transparent;
+  background: linear-gradient(120deg, #563054 0%, #7d4a78 35%, #a855f7 68%, #ec4899 100%) !important;
+  background-size: 220% 220% !important;
+  border-color: transparent !important;
   color: #ffffff !important;
   font-weight: 700;
   box-shadow: 0 6px 16px -6px rgba(168, 85, 247, 0.65);
   animation: ezyAuroraBtn 4.5s ease infinite;
 }
 
+.btn.btn-admin-aurora:hover:not(:disabled),
 .btn-admin-aurora:hover:not(:disabled) {
+  background: linear-gradient(120deg, #6b3b69 0%, #8f5489 35%, #9333ea 68%, #db2777 100%) !important;
+  background-size: 220% 220% !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
   transform: translateY(-1.5px);
   box-shadow: 0 10px 22px -6px rgba(236, 72, 153, 0.6);
 }
 
+.btn.btn-admin-remove,
 .btn-admin-remove {
-  background: linear-gradient(120deg, #fdf2f8 0%, #f2e4f3 50%, #fae8ff 100%);
-  border: 1.5px solid #d2a7c8;
+  background: linear-gradient(120deg, #fdf2f8 0%, #f2e4f3 50%, #fae8ff 100%) !important;
+  border: 1.5px solid #d2a7c8 !important;
   color: #563054 !important;
   font-weight: 700;
 }
 
+.btn.btn-admin-remove:hover:not(:disabled),
 .btn-admin-remove:hover:not(:disabled) {
-  background: linear-gradient(120deg, #fce7f3 0%, #f5d0fe 100%);
-  border-color: #a56b9f;
+  background: linear-gradient(120deg, #fce7f3 0%, #f5d0fe 100%) !important;
+  border-color: #a56b9f !important;
+  color: #2e1a2e !important;
 }
 
 /* Premium Organizational Hierarchy Badges */
@@ -11586,6 +11580,117 @@ html, body {
   }
   .btn-sm {
     min-height: 36px;
+  }
+}
+
+/* ---- Custom Berry Plum Dropdown Select (Replaces OS Blue Select Popups) ---- */
+.cselect-trigger {
+  height: 40px;
+  min-width: 132px;
+  padding: 0 12px 0 13px;
+  border-radius: 10px;
+  border: 1px solid #dec7e0;
+  background: #faf5fb;
+  color: #2e1a2e;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cselect-trigger:hover:not(:disabled) {
+  border-color: #a56b9f;
+  background: #f5eaf6;
+}
+
+.cselect-trigger.is-open,
+.cselect-trigger:focus-visible {
+  outline: none;
+  background: #ffffff;
+  border-color: #7d4a78;
+  box-shadow: 0 0 0 3px rgba(165, 107, 159, 0.22);
+}
+
+.cselect-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.field .cselect-trigger {
+  width: 100%;
+  height: 42px;
+}
+
+.cselect-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cselect-caret {
+  flex-shrink: 0;
+  color: #7d4a78;
+  transition: transform 0.18s ease;
+}
+
+.cselect-trigger.is-open .cselect-caret {
+  transform: rotate(180deg);
+}
+
+.cselect-menu {
+  position: fixed;
+  z-index: 9995;
+  padding: 6px;
+  background: #ffffff;
+  border: 1px solid #d2a7c8;
+  border-radius: 12px;
+  box-shadow: 0 18px 42px -12px rgba(46, 26, 46, 0.34);
+  display: grid;
+  gap: 3px;
+  max-height: 280px;
+  overflow-y: auto;
+  animation: fadeIn 0.12s ease-out;
+}
+
+.cselect-opt {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 8px 11px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2e1a2e;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.cselect-opt:hover {
+  background: #f5eaf6;
+  color: #563054;
+}
+
+.cselect-opt.is-selected {
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%);
+  color: #ffffff;
+}
+
+select {
+  accent-color: #563054;
+}
+
+@media (max-width: 640px) {
+  .lib-controls .cselect-trigger {
+    flex: 1 1 135px;
   }
 }
 

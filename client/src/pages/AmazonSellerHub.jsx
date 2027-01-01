@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import { exportSettlementWorkbook, exportStyledTableWorkbook } from '../utils/excelExport.js';
 import {
   IconCheckCircle,
@@ -1053,25 +1054,40 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
 
             <div className="lib-controls">
               {(selectedBrand || tab === 'oos') && categoryOptions.length > 0 && (
-                <select className="audit-limit-select" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
-                  <option value="all">All Categories</option>
-                  {categoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
+                <CustomSelect
+                  value={categoryFilter}
+                  onChange={setCategoryFilter}
+                  ariaLabel="Filter by category"
+                  options={[
+                    { value: 'all', label: 'All Categories' },
+                    ...categoryOptions.map(c => ({ value: c, label: c })),
+                  ]}
+                />
               )}
               {(selectedBrand || tab === 'oos') && (
-                <select className="audit-limit-select" value={fulfillFilter} onChange={e => setFulfillFilter(e.target.value)}>
-                  <option value="all">All Fulfillment</option>
-                  <option value="FBA">FBA</option>
-                  <option value="Easy Ship">Easy Ship</option>
-                  <option value="Self Ship">Self Ship</option>
-                </select>
+                <CustomSelect
+                  value={fulfillFilter}
+                  onChange={setFulfillFilter}
+                  ariaLabel="Filter by fulfillment"
+                  options={[
+                    { value: 'all', label: 'All Fulfillment' },
+                    { value: 'FBA', label: 'FBA' },
+                    { value: 'Easy Ship', label: 'Easy Ship' },
+                    { value: 'Self Ship', label: 'Self Ship' },
+                  ]}
+                />
               )}
               {(selectedBrand || tab === 'oos') && tab === 'tracker' && (
-                <select className="audit-limit-select" value={stockFilter} onChange={e => setStockFilter(e.target.value)}>
-                  <option value="all">All Stock Status</option>
-                  <option value="in_stock">In Stock (Buy Box)</option>
-                  <option value="out_of_stock">Out of Stock / Alert</option>
-                </select>
+                <CustomSelect
+                  value={stockFilter}
+                  onChange={setStockFilter}
+                  ariaLabel="Filter by stock status"
+                  options={[
+                    { value: 'all', label: 'All Stock Status' },
+                    { value: 'in_stock', label: 'In Stock (Buy Box)' },
+                    { value: 'out_of_stock', label: 'Out of Stock / Alert' },
+                  ]}
+                />
               )}
               {tab === 'tracker' && !selectedBrand && (
                 <>
@@ -1089,11 +1105,16 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                   >
                     Brand Alerts <span className="chip-count">{brandGroups.filter(b => b.oosCount > 0).length}</span>
                   </button>
-                  <select className="audit-limit-select" value={brandSort} onChange={e => setBrandSort(e.target.value)}>
-                    <option value="name">Sort: Brand A–Z</option>
-                    <option value="most">Sort: Most ASINs</option>
-                    <option value="alerts">Sort: Alerts First</option>
-                  </select>
+                  <CustomSelect
+                    value={brandSort}
+                    onChange={setBrandSort}
+                    ariaLabel="Sort brands"
+                    options={[
+                      { value: 'name', label: 'Sort: Brand A–Z' },
+                      { value: 'most', label: 'Sort: Most ASINs' },
+                      { value: 'alerts', label: 'Sort: Alerts First' },
+                    ]}
+                  />
                 </>
               )}
               {(search || categoryFilter !== 'all' || fulfillFilter !== 'all' || stockFilter !== 'all') && (

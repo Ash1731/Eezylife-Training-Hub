@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import { exportStyledTableWorkbook } from '../utils/excelExport.js';
 import {
   IconCalendar,
@@ -1012,17 +1013,15 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
           </div>
 
           {isAdmin && employees.length > 0 && (
-            <select
-              className="meeting-owner-filter"
+            <CustomSelect
               value={ownerFilter}
-              onChange={e => setOwnerFilter(e.target.value)}
-              aria-label="Filter by employee"
-            >
-              <option value="all">All members</option>
-              {employees.map(emp => (
-                <option key={emp._id} value={emp._id}>{emp.name}</option>
-              ))}
-            </select>
+              onChange={setOwnerFilter}
+              ariaLabel="Filter by employee"
+              options={[
+                { value: 'all', label: 'All members' },
+                ...employees.map(emp => ({ value: emp._id, label: emp.name })),
+              ]}
+            />
           )}
         </div>
       </div>
