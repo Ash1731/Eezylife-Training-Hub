@@ -21,29 +21,30 @@ function getHierarchyMeta(user = {}) {
   const raw = String(user.designation || '').trim().toLowerCase();
   const dept = String(user.department || '').trim().toLowerCase();
   const text = `${raw} ${dept}`.trim();
+  const exactLabel = String(user.designation || '').trim() || String(user.department || '').trim();
 
   if (/\b(director|founder|co-founder|ceo|cxo|vp|vice president|head)\b/.test(text)) {
-    return { rank: 1, tier: 'director', label: user.designation || 'Director' };
+    return { rank: 1, tier: 'director', label: exactLabel || 'Director' };
   }
   if (/\b(manager|mgr)\b/.test(text) && !/\b(assistant|asst)\b/.test(text)) {
-    return { rank: 2, tier: 'manager', label: user.designation || 'Manager' };
+    return { rank: 2, tier: 'manager', label: exactLabel || 'Manager' };
   }
   if (/\b(atl|assistant team lead|asst\.?\s*team lead|assistant tl)\b/.test(text)) {
-    return { rank: 4, tier: 'atl', label: user.designation || 'ATL' };
+    return { rank: 4, tier: 'atl', label: exactLabel || 'ATL' };
   }
   if (/\b(tl|team lead|team leader|lead)\b/.test(text)) {
-    return { rank: 3, tier: 'tl', label: user.designation || 'Team Lead (TL)' };
+    return { rank: 3, tier: 'tl', label: exactLabel || 'Team Lead (TL)' };
   }
   if (/\b(senior|sr\.?|sr\b)\b/.test(text)) {
-    return { rank: 5, tier: 'senior', label: user.designation || 'Senior Executive' };
+    return { rank: 5, tier: 'senior', label: exactLabel || 'Senior E-Commerce Executive' };
   }
   if (/\b(trainee|intern|apprentice|fresher)\b/.test(text)) {
-    return { rank: 7, tier: 'trainee', label: user.designation || 'Trainee' };
+    return { rank: 7, tier: 'trainee', label: exactLabel || 'Trainee' };
   }
   if (/\b(executive|excutive|exicutive|e-commerce|ecommerce|web dev|developer|designer|analyst|specialist|associate)\b/.test(text)) {
-    return { rank: 6, tier: 'executive', label: user.designation || 'E-Commerce Executive' };
+    return { rank: 6, tier: 'executive', label: exactLabel || 'E-Commerce Executive' };
   }
-  return { rank: 8, tier: 'member', label: user.designation || '' };
+  return { rank: 8, tier: 'member', label: exactLabel };
 }
 
 function cleanThumbnail(data) {
@@ -257,7 +258,9 @@ router.patch('/employees/:id', async (req, res) => {
     if (Object.keys(setFields).length > 0) updateOp.$set = setFields;
     if (Object.keys(unsetFields).length > 0) updateOp.$unset = unsetFields;
 
-    const user = await User.findByIdAndUpdate(req.params.id, updateOp, { new: true }).select('-passwordHash').lean();
+    const user = Object.keys(updateOp).length > 0
+      ? await User.findByIdAndUpdate(req.params.id, updateOp, { new: true }).select('-passwordHash').lean()
+      : await User.findById(req.params.id).select('-passwordHash').lean();
     if (!user) return res.status(404).json({ message: 'Employee not found' });
 
     const actor = await User.findById(req.user.id).select('name email role').lean();

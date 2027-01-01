@@ -57,38 +57,39 @@ const DESIGNATION_PRESETS = [
 ];
 
 function getClientHierarchyMeta(emp = {}) {
+  const exactLabel = String(emp.designation || '').trim() || String(emp.department || '').trim();
   if (emp.hierarchyRank && emp.hierarchyTier) {
     return {
       rank: emp.hierarchyRank,
       tier: emp.hierarchyTier,
-      label: emp.designation || emp.hierarchyLabel || emp.department || 'Team Member',
+      label: exactLabel || emp.hierarchyLabel || 'Team Member',
     };
   }
   const raw = String(emp.designation || '').trim().toLowerCase();
   const dept = String(emp.department || '').trim().toLowerCase();
   const text = `${raw} ${dept}`.trim();
   if (/\b(director|founder|co-founder|ceo|cxo|vp|vice president|head)\b/.test(text)) {
-    return { rank: 1, tier: 'director', label: emp.designation || 'Director' };
+    return { rank: 1, tier: 'director', label: exactLabel || 'Director' };
   }
   if (/\b(manager|mgr)\b/.test(text) && !/\b(assistant|asst)\b/.test(text)) {
-    return { rank: 2, tier: 'manager', label: emp.designation || 'Manager' };
+    return { rank: 2, tier: 'manager', label: exactLabel || 'Manager' };
   }
   if (/\b(atl|assistant team lead|asst\.?\s*team lead|assistant tl)\b/.test(text)) {
-    return { rank: 4, tier: 'atl', label: emp.designation || 'ATL' };
+    return { rank: 4, tier: 'atl', label: exactLabel || 'ATL' };
   }
   if (/\b(tl|team lead|team leader|lead)\b/.test(text)) {
-    return { rank: 3, tier: 'tl', label: emp.designation || 'Team Lead (TL)' };
+    return { rank: 3, tier: 'tl', label: exactLabel || 'Team Lead (TL)' };
   }
   if (/\b(senior|sr\.?|sr\b)\b/.test(text)) {
-    return { rank: 5, tier: 'senior', label: emp.designation || 'Senior Executive' };
+    return { rank: 5, tier: 'senior', label: exactLabel || 'Senior E-Commerce Executive' };
   }
   if (/\b(trainee|intern|apprentice|fresher)\b/.test(text)) {
-    return { rank: 7, tier: 'trainee', label: emp.designation || 'Trainee' };
+    return { rank: 7, tier: 'trainee', label: exactLabel || 'Trainee' };
   }
   if (/\b(executive|excutive|exicutive|e-commerce|ecommerce|web dev|developer|designer|analyst|specialist|associate)\b/.test(text)) {
-    return { rank: 6, tier: 'executive', label: emp.designation || 'E-Commerce Executive' };
+    return { rank: 6, tier: 'executive', label: exactLabel || 'E-Commerce Executive' };
   }
-  return { rank: 8, tier: 'member', label: emp.designation || emp.department || 'Team Member' };
+  return { rank: 8, tier: 'member', label: exactLabel || 'Team Member' };
 }
 
 function defaultWindowDatetime() {
@@ -605,7 +606,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       email: emp.email || '',
       name: emp.name || '',
       department: emp.department || '',
-      designation: emp.designation || '',
+      designation: emp.designation || emp.department || '',
       role: emp.role || 'employee',
       managerName: emp.managerName || '',
       assignedTopic: emp.assignedTopic || '',
