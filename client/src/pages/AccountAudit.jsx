@@ -19,7 +19,9 @@ import {
 import { exportAccountAuditWorkbook } from '../utils/excelExport.js';
 import AuditChannelCards, { CHANNEL_GROUPS, DEFAULT_ENABLED_PORTALS, PORTAL_LOGOS } from '../components/AuditChannelCards.jsx';
 import BlinkitAuditWorkspace from '../components/BlinkitAuditWorkspace.jsx';
+import SocialAuditWorkspace from '../components/SocialAuditWorkspace.jsx';
 import { createEmptyBlinkitData } from '../utils/blinkitConfig.js';
+import { createEmptySocialData } from '../utils/socialConfig.js';
 
 const CHANNELS = [
   ['ecom', 'E-Commerce'],
@@ -446,6 +448,15 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       return createEmptyBlinkitData();
     }
   });
+  const [socialData, setSocialData] = useState(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      return raw && JSON.parse(raw).socialData ? JSON.parse(raw).socialData : createEmptySocialData();
+    } catch {
+      return createEmptySocialData();
+    }
+  });
+  const [amzModuleFilter, setAmzModuleFilter] = useState('all');
 
   const [step, setStep] = useState('setup');
   const [workspaceTab, setWorkspaceTab] = useState('checklist'); // 'checklist' | 'action-plan' | 'history'
@@ -474,11 +485,11 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
   useEffect(() => {
     if (activeId) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ accountName, auditorName, sellerName, platform, channels, sectionData, blinkitData }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ accountName, auditorName, sellerName, platform, channels, sectionData, blinkitData, socialData }));
     } catch {
       // ignore quota errors
     }
-  }, [activeId, accountName, auditorName, sellerName, platform, channels, sectionData, blinkitData]);
+  }, [activeId, accountName, auditorName, sellerName, platform, channels, sectionData, blinkitData, socialData]);
 
   async function fetchSavedList(silent = false) {
     if (!silent) setLoadingList(true);
@@ -877,7 +888,9 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     try {
       const payloadSections = platform === 'blinkit'
         ? { _blinkit: { seller: sellerName.trim() || accountName.trim(), modules: blinkitData } }
-        : sectionData;
+        : isSocialPlatform
+          ? { _social: { portal: activeMeta.name, modules: socialData } }
+          : sectionData;
       const payload = {
         accountName: accountName.trim(),
         auditorName: auditorName.trim() || user?.name || '',
@@ -930,6 +943,19 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
         });
         setBlinkitData(merged);
         setSectionData({});
+      } else if (SOCIAL_PLATFORM_IDS.has(loadedPlat) && data.sections?._social) {
+        const merged = createEmptySocialData();
+        Object.entries(data.sections._social.modules || {}).forEach(([k, v]) => {
+          if (merged[k] && v) {
+            merged[k] = {
+              rows: Array.isArray(v.rows) && v.rows.length ? v.rows : [{}],
+              shots: asDuplicate ? [] : (Array.isArray(v.shots) ? v.shots : []),
+              remarks: v.remarks || '',
+            };
+          }
+        });
+        setSocialData(merged);
+        setSectionData({});
       } else {
         setSectionData(data.sections || {});
       }
@@ -966,6 +992,8 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     setChannels({ ecom: true, quick: false, social: false });
     setSectionData({});
     setBlinkitData(createEmptyBlinkitData());
+    setSocialData(createEmptySocialData());
+    setAmzModuleFilter('all');
     localStorage.removeItem(DRAFT_KEY);
     setStep('setup');
     setWorkspaceTab('checklist');
@@ -1069,7 +1097,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
               >
                 {saving ? 'Saving...' : activeId ? 'Update Audit' : 'Save Audit'}
               </button>
-              {platform !== 'blinkit' && (
+              {platform !== 'blinkit' && !isSocialPlatform && (
                 <button
                   type="button"
                   className="btn btn-sm aa-excel-btn"
@@ -1183,7 +1211,8 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
           {(() => {
             const SelectedLogo = PORTAL_LOGOS[platform];
             const isBlinkit = platform === 'blinkit';
-            const moduleCountLabel = `${isBlinkit ? 9 : activeSections.length} Audit Sections`;
+            const isModular = isBlinkit || isSocialPlatform;
+            const moduleCountLabel = `${isModular ? 9 : activeSections.length} Audit Sections`;
             return (
               <div className="card aa-setup-card aa-setup-card-v2">
                 <div className="aa-setup-head">
@@ -1256,7 +1285,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
 
                 <div className="aa-setup-footer aa-setup-footer-v2">
                   <span className="aa-selected-portal-note">
-                    Selected Portal: <strong>{activePlatformLabel}</strong> · {isBlinkit ? '9 modules + Ctrl+V screenshots + .docx export' : `${activeSections.length} audit sections`}
+                    Selected Portal: <strong>{activePlatformLabel}</strong> · {isModular ? '9 modules + Ctrl+V screenshots + .docx export' : `${activeSections.length} audit sections`}
                   </span>
                   <button
                     type="button"
@@ -1294,161 +1323,140 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
         />
       )}
 
-      {/* Main Audit Workspace */}
-      {step === 'audit' && platform !== 'blinkit' && (
-        <>
-          {/* Live Executive Scorecard + Pillar Breakdown */}
-          <div className="card aa-exec-board">
-            <div className="aa-exec-gauge">
-              <svg width="86" height="86" viewBox="0 0 86 86" className="aa-ring-svg">
-                <circle cx="43" cy="43" r={ringRadius} fill="none" stroke="#e2e8f0" strokeWidth="8" />
-                <circle
-                  cx="43"
-                  cy="43"
-                  r={ringRadius}
-                  fill="none"
-                  stroke={ringColor}
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCirc}
-                  strokeDashoffset={summary.healthScore === null ? ringCirc : ringOffset}
-                  transform="rotate(-90 43 43)"
-                  style={{ transition: 'stroke-dashoffset 0.4s ease, stroke 0.3s ease' }}
-                />
-                <text x="43" y="42" textAnchor="middle" className="aa-ring-val">
-                  {summary.healthScore !== null ? summary.healthScore : '—'}
-                </text>
-                <text x="43" y="56" textAnchor="middle" className="aa-ring-sub">
-                  / 100
-                </text>
-              </svg>
-              <div>
+      {/* Social Media Dedicated Audit Workspace (Instagram / Facebook / LinkedIn) */}
+      {step === 'audit' && isSocialPlatform && (
+        <SocialAuditWorkspace
+          accountName={accountName}
+          auditorName={auditorName || user?.name || ''}
+          portalName={activeMeta.name}
+          socialData={socialData}
+          onChangeSocialData={setSocialData}
+          onSaveAudit={saveAudit}
+          onBackToSetup={() => setStep('setup')}
+          onNewAudit={startNewAudit}
+          saving={saving}
+          activeId={activeId}
+          showPreview={showReportModal}
+          onOpenPreview={() => setShowReportModal(true)}
+          onClosePreview={() => setShowReportModal(false)}
+          toast={toast}
+        />
+      )}
+
+      {/* Main Audit Workspace (Amazon & E-Commerce — matching Blinkit modular Berry Plum template UI) */}
+      {step === 'audit' && platform !== 'blinkit' && !isSocialPlatform && (
+        <div className="aa-bk-workspace">
+          {/* Unified Hero Scorecard Card matching Blinkit & Social UI */}
+          <div className="card aa-bk-hero-card">
+            <div className="aa-bk-hero-top">
+              <div className="aa-bk-brand-block">
                 <div className="aa-bk-pill-badge">
                   <span className="aa-bk-dot" />
                   {activeMeta.name.toUpperCase()} · {activeMeta.groupTitle.toUpperCase()} AUDIT
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <h2 style={{ margin: 0, fontSize: 19 }}>{accountName}</h2>
+                <div className="aa-bk-title-row">
+                  <h2>{accountName}</h2>
+                  {summary.healthScore !== null && (
+                    <span className="badge info">Health: {summary.healthScore}/100</span>
+                  )}
                   {scoreDelta !== null && (
                     <span className={`badge ${scoreDelta >= 0 ? 'completed' : 'missed'}`}>
                       {scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta} pts vs last audit
                     </span>
                   )}
                 </div>
-                <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
-                  Auditor: <strong>{auditorName || user?.name || 'Team'}</strong> · {selectedChannelNames.join(', ')} · {summary.rated}/{summary.total} rated · {summary.shots} screenshots
-                </div>
-                <div className="aa-exec-counts">
-                  <span className="aa-mini-pill good">{summary.good} Good</span>
-                  <span className="aa-mini-pill warn">{summary.needsWork} Needs work</span>
-                  <span className="aa-mini-pill crit">{summary.critical} Critical</span>
-                </div>
+                <p className="muted" style={{ margin: '2px 0 0', fontSize: 12.5 }}>
+                  Auditor: <strong>{auditorName || user?.name || 'Team'}</strong> · {summary.rated}/{summary.total} modules rated · {summary.shots} screenshots
+                </p>
               </div>
-            </div>
 
-            <div className="aa-pillar-grid">
-              {summary.pillarScores.map(p => (
-                <button
-                  key={p.key}
-                  type="button"
-                  className={`aa-pillar-card ${pillarFilter === p.key ? 'active' : ''}`}
-                  onClick={() => {
-                    setWorkspaceTab('checklist');
-                    setPillarFilter(prev => (prev === p.key ? 'all' : p.key));
-                  }}
-                  title="Click to filter checklist by this pillar"
-                >
-                  <div className="aa-pillar-top">
-                    <span>{p.label}</span>
-                    <strong style={{ color: p.color }}>{p.score !== null ? `${p.score}%` : `${p.rated}/${p.total}`}</strong>
-                  </div>
-                  <div className="aa-pillar-track">
-                    <div
-                      className="aa-pillar-fill"
-                      style={{ width: `${p.score ?? Math.round((p.rated / p.total) * 100)}%`, background: p.color }}
-                    />
-                  </div>
-                  <small>{p.rated} of {p.total} sections rated</small>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Seller Hub Live Auto-Sync Strip */}
-          {platform === 'amazon' && brandSnapshot && (
-            <div className="card aa-hub-sync-card">
-              <div className="aa-hub-sync-info">
-                <div className="aa-hub-sync-title">
-                  <IconTrendingUp size={16} />
-                  <strong>Amazon.in Seller Hub Live Snapshot ({brandSnapshot.totalAsins} ASINs)</strong>
-                </div>
-                <div className="aa-hub-stats">
-                  <span>Avg Rating: <strong>{brandSnapshot.avgRating}★</strong> ({brandSnapshot.totalReviews.toLocaleString('en-IN')} reviews)</span>
-                  <span>Avg LQS: <strong>{brandSnapshot.avgLqs}/100</strong></span>
-                  <span>A+: <strong>{brandSnapshot.aPlusPct}%</strong></span>
-                  <span>Videos: <strong>{brandSnapshot.videoPct}%</strong></span>
-                  <span>Store Live: <strong>{brandSnapshot.storePct}%</strong></span>
-                  <span>FBA Share: <strong>{brandSnapshot.fbaSharePct}%</strong></span>
-                  {brandSnapshot.stockIssueCount > 0 && (
-                    <span className="aa-hub-alert">{brandSnapshot.stockIssueCount} Stock / Buy Box alert(s)</span>
+              <div className="aa-bk-actions">
+                <div className="aa-bk-btn-row">
+                  <button type="button" className="btn btn-sm" onClick={() => setStep('setup')}>
+                    &larr; Change Portal
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={startNewAudit}>
+                    <IconPlus size={13} /> New Audit
+                  </button>
+                  {platform === 'amazon' && brandSnapshot && (
+                    <button type="button" className="btn btn-sm" onClick={syncFromSellerHub}>
+                      <IconTrendingUp size={13} /> Auto-Fill Seller Hub
+                    </button>
                   )}
+                  <button type="button" className="btn btn-sm" onClick={copyClientSummary}>
+                    Copy Summary
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={() => setShowReportModal(true)}>
+                    <IconEye size={14} /> Preview / PDF Report
+                  </button>
+                  <button type="button" className="btn btn-sm aa-excel-btn" onClick={handleExportExcel}>
+                    <IconDownload size={14} /> Excel (.xlsx)
+                  </button>
+                  <button type="button" className="btn btn-sm btn-primary" disabled={saving} onClick={saveAudit}>
+                    {saving ? 'Saving…' : activeId ? 'Update Audit' : 'Save Audit'}
+                  </button>
                 </div>
-              </div>
-              <button type="button" className="btn btn-sm btn-primary" onClick={syncFromSellerHub}>
-                Auto-Fill from Seller Hub
-              </button>
-            </div>
-          )}
-
-          {/* Workspace View Switcher + Filter Controls */}
-          <div className="card aa-progress-bar">
-            <div className="aa-progress-top">
-              <div className="aa-account-info">
-                <button type="button" className="btn btn-sm" onClick={() => setStep('setup')}>
-                  &larr; Channels &amp; Setup
-                </button>
-                <div className="aa-view-tabs">
-                  {[
-                    ['checklist', `Audit Checklist (${activeSections.length})`],
-                    ['action-plan', `Action Plan Matrix (${actionPlanItems.length})`],
-                    ['history', `History & Compare (${brandHistory.length})`],
-                  ].map(([k, lbl]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      className={`aa-view-tab ${workspaceTab === k ? 'on' : ''}`}
-                      onClick={() => setWorkspaceTab(k)}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-sm" onClick={copyClientSummary}>
-                  Copy Client Summary
-                </button>
-                {workspaceTab === 'checklist' && (
-                  <>
-                    <button type="button" className="btn btn-sm" onClick={() => toggleAllCollapse(false)}>
-                      Expand All
-                    </button>
-                    <button type="button" className="btn btn-sm" onClick={() => toggleAllCollapse(true)}>
-                      Collapse All
-                    </button>
-                  </>
-                )}
               </div>
             </div>
 
-            {workspaceTab === 'checklist' && (
-              <>
-                <div className="aa-meter-row">
-                  <div className="aa-search-box">
+            {/* 6-Tile KPI Metric Strip matching Blinkit & Social UI */}
+            <div className="aa-bk-kpi-grid">
+              <div className="aa-bk-kpi">
+                <span>Health Score</span>
+                <strong>{summary.healthScore !== null ? `${summary.healthScore}/100` : '—'}</strong>
+                <small>{summary.rated}/{summary.total} modules rated</small>
+              </div>
+              <div className="aa-bk-kpi">
+                <span>Module Ratings</span>
+                <strong>{summary.good} Good · {summary.needsWork} Warn</strong>
+                <small>{summary.critical} critical flagged</small>
+              </div>
+              <div className="aa-bk-kpi">
+                <span>Seller Hub ASINs</span>
+                <strong>{brandSnapshot ? brandSnapshot.totalAsins : '0'}</strong>
+                <small>{brandSnapshot ? `${brandSnapshot.fbaSharePct}% FBA · ${brandSnapshot.avgRating}★` : 'No Hub snapshot'}</small>
+              </div>
+              <div className="aa-bk-kpi">
+                <span>Avg LQS Score</span>
+                <strong>{brandSnapshot ? `${brandSnapshot.avgLqs}/100` : '—'}</strong>
+                <small>{brandSnapshot ? `${brandSnapshot.lowLqsCount} ASINs under 65` : 'Listing quality'}</small>
+              </div>
+              <div className="aa-bk-kpi">
+                <span>Action Items</span>
+                <strong>{actionPlanItems.length}</strong>
+                <small>Needs work &amp; critical</small>
+              </div>
+              <div className="aa-bk-kpi">
+                <span>Screenshots</span>
+                <strong>{summary.shots}</strong>
+                <small>Attached proof</small>
+              </div>
+            </div>
+
+            {/* Workspace Mode Switcher & Filter Pills */}
+            <div className="aa-bk-nav" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {[
+                  ['checklist', `Checklist (${activeSections.length})`],
+                  ['action-plan', `Action Plan (${actionPlanItems.length})`],
+                  ['history', `History (${brandHistory.length})`],
+                ].map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`aa-bk-nav-pill ${workspaceTab === k ? 'active' : ''}`}
+                    onClick={() => setWorkspaceTab(k)}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              {workspaceTab === 'checklist' && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                  <div className="aa-search-box" style={{ minWidth: 200 }}>
                     <IconSearch size={14} />
                     <input
-                      placeholder="Search sections, fields, notes..."
+                      placeholder="Search modules..."
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
                     />
@@ -1458,101 +1466,87 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                       </button>
                     )}
                   </div>
-
-                  <div className="aa-filter-pills">
-                    {[
-                      ['all', `All (${activeSections.length})`],
-                      ['issues', `Gaps (${summary.needsWork + summary.critical})`],
-                      ['unrated', `Unrated (${activeSections.length - summary.rated})`],
-                      ['good', `Good (${summary.good})`],
-                    ].map(([fKey, fLabel]) => (
-                      <button
-                        key={fKey}
-                        type="button"
-                        className={`aa-chip ${sectionFilter === fKey ? 'on' : ''}`}
-                        onClick={() => setSectionFilter(fKey)}
-                      >
-                        {fLabel}
-                      </button>
-                    ))}
-                    {pillarFilter !== 'all' && (
-                      <button type="button" className="aa-chip on" onClick={() => setPillarFilter('all')}>
-                        Pillar: {pillarFilter} &times;
-                      </button>
-                    )}
-                  </div>
+                  {[
+                    ['all', `All (${activeSections.length})`],
+                    ['issues', `Gaps (${summary.needsWork + summary.critical})`],
+                    ['unrated', `Unrated (${activeSections.length - summary.rated})`],
+                    ['good', `Good (${summary.good})`],
+                  ].map(([fKey, fLabel]) => (
+                    <button
+                      key={fKey}
+                      type="button"
+                      className={`aa-bk-nav-pill ${sectionFilter === fKey ? 'active' : ''}`}
+                      onClick={() => setSectionFilter(fKey)}
+                    >
+                      {fLabel}
+                    </button>
+                  ))}
                 </div>
+              )}
+            </div>
 
-                <progress className="aa-progress" value={summary.rated} max={summary.total} />
-
-                <nav className="aa-jump-nav" aria-label="Jump to section">
-                  {activeSections.map(sec => {
-                    const st = sectionData[sec.title]?.status;
-                    return (
-                      <button
-                        key={sec.title}
-                        type="button"
-                        data-s={st || ''}
-                        className="aa-jump-btn"
-                        onClick={() => {
-                          setSectionFilter('all');
-                          setPillarFilter('all');
-                          setSearchQuery('');
-                          setCollapsedSections(prev => ({ ...prev, [sec.title]: false }));
-                          setTimeout(() => {
-                            document.getElementById(sectionDomId(sec.title))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                          }, 40);
-                        }}
-                      >
-                        {sec.title}
-                      </button>
-                    );
-                  })}
-                </nav>
-              </>
+            {/* Quick 16-Module Pill Filter matching Blinkit Navigation */}
+            {workspaceTab === 'checklist' && (
+              <div className="aa-bk-nav">
+                <button
+                  type="button"
+                  className={`aa-bk-nav-pill ${amzModuleFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => setAmzModuleFilter('all')}
+                >
+                  All {activeSections.length} Modules ({summary.rated}/{activeSections.length})
+                </button>
+                {activeSections.map((sec, idx) => {
+                  const st = sectionData[sec.title]?.status;
+                  const filled = Boolean(st || Object.values(sectionData[sec.title]?.values || {}).some(v => String(v || '').trim()));
+                  return (
+                    <button
+                      key={sec.title}
+                      type="button"
+                      className={`aa-bk-nav-pill ${amzModuleFilter === sec.title ? 'active' : ''} ${filled ? 'filled' : ''}`}
+                      onClick={() => setAmzModuleFilter(prev => (prev === sec.title ? 'all' : sec.title))}
+                    >
+                      {idx + 1}. {sec.title}
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
 
-          {/* TAB 1: Audit Checklist (16 Pillars) */}
+          {/* TAB 1: Audit Checklist Modules in unified Blinkit card template */}
           {workspaceTab === 'checklist' && (
-            <div className="aa-sections-list">
-              {visibleSections.length === 0 ? (
+            <div className="aa-bk-sections-list">
+              {(amzModuleFilter === 'all' ? visibleSections : visibleSections.filter(s => s.title === amzModuleFilter)).length === 0 ? (
                 <div className="card empty-state">
-                  <h3>No sections match these filters</h3>
-                  <p>Clear your search or switch back to All sections.</p>
+                  <h3>No modules match these filters</h3>
+                  <p>Clear your search or switch back to All Modules.</p>
                 </div>
-              ) : visibleSections.map(sec => {
+              ) : (amzModuleFilter === 'all' ? visibleSections : visibleSections.filter(s => s.title === amzModuleFilter)).map(sec => {
                 const entry = sectionData[sec.title] || {};
                 const shotGroups = sec.shots || ['Screenshots'];
                 const findings = analyzeSection(sec, entry);
                 const recAction = activeRecommended[sec.title];
                 const showAdvice = (entry.status && entry.status !== 'Good') || findings.length > 0;
                 const filledFields = sec.fields.filter(([f]) => String(entry.values?.[f] || '').trim()).length;
-                const isCollapsed = Boolean(collapsedSections[sec.title]);
                 const secNumber = activeSections.findIndex(x => x.title === sec.title) + 1;
+                const isFilled = Boolean(entry.status || filledFields > 0 || entry.remarks?.trim());
 
                 return (
                   <section
                     key={sec.title}
                     id={sectionDomId(sec.title)}
                     data-s={entry.status || ''}
-                    className="card aa-sec-card"
+                    className={`card aa-bk-section-card ${isFilled ? 'is-filled' : ''}`}
                     onPaste={e => {
                       if (!sec.shots && e.clipboardData?.files?.length) {
                         addShots(sec.title, shotGroups[0], e.clipboardData.files);
                       }
                     }}
                   >
-                    <header className="aa-sec-head">
-                      <div className="aa-sec-title-wrap">
-                        <span className="aa-sec-num">{String(secNumber).padStart(2, '0')}</span>
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <h3>{sec.title}</h3>
-                            <span className="aa-pillar-tag">{sec.pillar}</span>
-                            <span className="muted" style={{ fontSize: 11.5 }}>{filledFields}/{sec.fields.length} filled</span>
-                          </div>
-                        </div>
+                    <div className="aa-bk-sec-head">
+                      <div>
+                        <span className="aa-bk-sec-num">Module {secNumber} of {activeSections.length} · {sec.pillar}</span>
+                        <h3>{sec.title}</h3>
                       </div>
                       <div className="aa-status-group">
                         {RATINGS.map(rating => (
@@ -1571,84 +1565,73 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                             {rating}
                           </button>
                         ))}
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => setCollapsedSections(prev => ({ ...prev, [sec.title]: !isCollapsed }))}
-                          title={isCollapsed ? 'Expand section' : 'Collapse section'}
-                        >
-                          {isCollapsed ? 'Expand' : 'Hide'}
-                        </button>
                       </div>
-                    </header>
+                    </div>
 
-                    {!isCollapsed && (
-                      <>
-                        <div className="aa-fields-grid">
-                          {sec.fields.map(([fieldName, options]) => {
-                            const value = entry.values?.[fieldName] || '';
-                            const onChange = e => {
-                              const v = e.target.value;
-                              updateSection(sec.title, cur => ({
-                                values: { ...(cur.values || {}), [fieldName]: v },
-                              }));
-                            };
-                            return (
-                              <label key={fieldName} className="aa-field-label">
-                                <span>{fieldName}</span>
-                                {options ? (
-                                  <select className="aa-input" value={value} onChange={onChange}>
-                                    <option value="">Select</option>
-                                    {options.map(opt => (
-                                      <option key={opt} value={opt}>{opt}</option>
-                                    ))}
-                                  </select>
-                                ) : (
-                                  <input
-                                    className="aa-input"
-                                    placeholder="Enter observation / metric"
-                                    value={value}
-                                    onChange={onChange}
-                                  />
-                                )}
-                              </label>
-                            );
-                          })}
-                        </div>
+                    <div className="aa-bk-grid">
+                      {sec.fields.map(([fieldName, options]) => {
+                        const value = entry.values?.[fieldName] || '';
+                        const onChange = e => {
+                          const v = e.target.value;
+                          updateSection(sec.title, cur => ({
+                            values: { ...(cur.values || {}), [fieldName]: v },
+                          }));
+                        };
+                        return (
+                          <label key={fieldName} className="aa-bk-field">
+                            {fieldName}
+                            {options ? (
+                              <select value={value} onChange={onChange}>
+                                <option value="">Select</option>
+                                {options.map(opt => (
+                                  <option key={opt} value={opt}>{opt}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                placeholder={`Enter ${fieldName.toLowerCase()}`}
+                                value={value}
+                                onChange={onChange}
+                              />
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
 
-                        {showAdvice && (
-                          <div className={`aa-insight-box ${entry.status === 'Critical' ? 'crit' : 'warn'}`}>
-                            {findings.length > 0 && (
-                              <div>
-                                <strong>Auto-detected flags:</strong> {findings.join(' · ')}
-                              </div>
-                            )}
-                            {recAction && (
-                              <div>
-                                <strong>Recommended action:</strong> {recAction}
-                              </div>
-                            )}
+                    {showAdvice && (
+                      <div className={`aa-insight-box ${entry.status === 'Critical' ? 'crit' : 'warn'}`}>
+                        {findings.length > 0 && (
+                          <div>
+                            <strong>Auto-detected flags:</strong> {findings.join(' · ')}
                           </div>
                         )}
+                        {recAction && (
+                          <div>
+                            <strong>Recommended action:</strong> {recAction}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
-                        <div className="aa-action-meta">
-                          <label className="aa-field-label aa-remarks-col">
-                            <span>Remarks &amp; Action Plan</span>
-                            <textarea
-                              rows={2}
-                              className="aa-input"
-                              placeholder="Write concrete next steps, ASINs to fix, or observations..."
-                              value={entry.remarks || ''}
-                              onChange={e => {
-                                const v = e.target.value;
-                                updateSection(sec.title, () => ({ remarks: v }));
-                              }}
-                            />
-                          </label>
-                          <label className="aa-field-label">
-                            <span>Priority</span>
+                    <div className="aa-bk-notes-shots">
+                      <div style={{ display: 'grid', gap: 10 }}>
+                        <label className="aa-bk-field">
+                          Auditor Remarks &amp; Action Plan
+                          <textarea
+                            rows={2}
+                            placeholder="Write concrete next steps, ASINs to fix, or observations..."
+                            value={entry.remarks || ''}
+                            onChange={e => {
+                              const v = e.target.value;
+                              updateSection(sec.title, () => ({ remarks: v }));
+                            }}
+                          />
+                        </label>
+                        <div className="aa-bk-grid">
+                          <label className="aa-bk-field">
+                            Priority
                             <select
-                              className="aa-input"
                               value={entry.priority || ''}
                               onChange={e => updateSection(sec.title, () => ({ priority: e.target.value }))}
                             >
@@ -1658,79 +1641,74 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                               <option value="Low">Low</option>
                             </select>
                           </label>
-                          <label className="aa-field-label">
-                            <span>Owner</span>
+                          <label className="aa-bk-field">
+                            Owner
                             <input
-                              className="aa-input"
                               placeholder="Assignee name"
                               value={entry.owner || ''}
                               onChange={e => updateSection(sec.title, () => ({ owner: e.target.value }))}
                             />
                           </label>
-                          <label className="aa-field-label">
-                            <span>Target Date</span>
+                          <label className="aa-bk-field">
+                            Target Date
                             <input
                               type="date"
-                              className="aa-input"
                               value={entry.dueDate || ''}
                               onChange={e => updateSection(sec.title, () => ({ dueDate: e.target.value }))}
                             />
                           </label>
                         </div>
+                      </div>
 
-                        <div className="aa-shots-grid">
-                          {shotGroups.map(group => (
-                            <div key={group}>
-                              <label
-                                className="aa-dropzone"
-                                onDragOver={e => e.preventDefault()}
-                                onDrop={e => {
-                                  e.preventDefault();
-                                  addShots(sec.title, group, e.dataTransfer.files);
+                      <div style={{ display: 'grid', gap: 8 }}>
+                        {shotGroups.map(group => (
+                          <div key={group}>
+                            <label
+                              className="aa-bk-drop"
+                              onDragOver={e => e.preventDefault()}
+                              onDrop={e => {
+                                e.preventDefault();
+                                addShots(sec.title, group, e.dataTransfer.files);
+                              }}
+                            >
+                              + Upload {sec.shots ? `${group} screenshot` : 'screenshots (or Ctrl+V inside card)'}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                hidden
+                                onChange={e => {
+                                  addShots(sec.title, group, e.target.files);
+                                  e.target.value = '';
                                 }}
-                              >
-                                <IconUpload size={14} />
-                                <span>
-                                  + Upload {sec.shots ? `${group} screenshot` : 'screenshots (or Ctrl+V inside card)'}
-                                </span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  multiple
-                                  hidden
-                                  onChange={e => {
-                                    addShots(sec.title, group, e.target.files);
-                                    e.target.value = '';
-                                  }}
-                                />
-                              </label>
-                              {(entry.shots?.[group]?.length || 0) > 0 && (
-                                <div className="aa-thumbs">
-                                  {entry.shots[group].map((src, sIdx) => (
-                                    <div key={sIdx} className="aa-thumb-btn">
-                                      <img
-                                        src={src}
-                                        alt={`${group} ${sIdx + 1}`}
-                                        title="Click to zoom"
-                                        onClick={() => setLightboxShot({ src, label: `${sec.title} · ${group} #${sIdx + 1}` })}
-                                      />
-                                      <button
-                                        type="button"
-                                        className="aa-thumb-remove"
-                                        title="Remove screenshot"
-                                        onClick={() => removeShot(sec.title, group, sIdx)}
-                                      >
-                                        &times;
-                                      </button>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </>
-                    )}
+                              />
+                            </label>
+                            {(entry.shots?.[group]?.length || 0) > 0 && (
+                              <div className="aa-bk-thumbs">
+                                {entry.shots[group].map((src, sIdx) => (
+                                  <div key={sIdx} className="aa-thumb-btn">
+                                    <img
+                                      src={src}
+                                      alt={`${group} ${sIdx + 1}`}
+                                      title="Click to zoom screenshot"
+                                      onClick={() => setLightboxShot({ src, label: `${sec.title} · ${group} #${sIdx + 1}` })}
+                                    />
+                                    <button
+                                      type="button"
+                                      className="aa-thumb-remove"
+                                      title="Remove screenshot"
+                                      onClick={() => removeShot(sec.title, group, sIdx)}
+                                    >
+                                      &times;
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </section>
                 );
               })}
@@ -1895,24 +1873,24 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
             </div>
           )}
 
-          {/* Sticky Bottom Export Bar */}
-          <div className="card aa-bottom-bar">
+          {/* Sticky Bottom Export Bar matching Blinkit & Social UI */}
+          <div className="card aa-bk-footer-bar">
             <div className="muted" style={{ fontSize: 13 }}>
-              <strong>{accountName}</strong> · Health Score: <strong>{summary.healthScore ?? '—'}/100</strong> ({summary.rated}/{summary.total} rated)
+              <strong>{summary.rated} / {summary.total} modules rated</strong> · Health Score: <strong>{summary.healthScore ?? '—'}/100</strong>
             </div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-primary" onClick={saveAudit} disabled={saving}>
-                {saving ? 'Saving...' : activeId ? 'Update Audit' : 'Save Audit'}
-              </button>
-              <button type="button" className="btn aa-excel-btn" onClick={handleExportExcel}>
-                <IconDownload size={15} /> Export Formatted Excel (.xlsx)
-              </button>
               <button type="button" className="btn" onClick={() => setShowReportModal(true)}>
                 <IconEye size={15} /> Preview / Print PDF Report
               </button>
+              <button type="button" className="btn aa-excel-btn" onClick={handleExportExcel}>
+                <IconDownload size={15} /> Export Excel (.xlsx)
+              </button>
+              <button type="button" className="btn btn-primary" onClick={saveAudit} disabled={saving}>
+                {saving ? 'Saving...' : activeId ? 'Update Saved Audit' : 'Save Audit'}
+              </button>
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* Image Lightbox Modal */}
@@ -1932,7 +1910,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       )}
 
       {/* Printable Report Preview Modal */}
-      {showReportModal && platform !== 'blinkit' && createPortal(
+      {showReportModal && platform !== 'blinkit' && !isSocialPlatform && createPortal(
         <div className="aa-report-overlay" onClick={() => setShowReportModal(false)}>
           <div className="aa-report-toolbar noprint" onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

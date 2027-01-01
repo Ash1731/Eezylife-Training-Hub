@@ -139,7 +139,7 @@ export const DEFAULT_ENABLED_PORTALS = {
   instamart: false,
   bigbasket: false,
   instagram: true,
-  facebook: false,
+  facebook: true,
   linkedin: false,
 };
 

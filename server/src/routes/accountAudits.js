@@ -9,8 +9,8 @@ const router = Router();
 router.use(requireAuth);
 
 const SECTION_COUNT = 16;
-const QUICK_SECTION_COUNT = 12;
-const SOCIAL_SECTION_COUNT = 10;
+const QUICK_SECTION_COUNT = 9;
+const SOCIAL_SECTION_COUNT = 9;
 const VALID_STATUS = new Set(['Good', 'Needs work', 'Critical']);
 
 const DEFAULT_PORTALS = {
@@ -24,7 +24,7 @@ const DEFAULT_PORTALS = {
   instamart: false,
   bigbasket: false,
   instagram: true,
-  facebook: false,
+  facebook: true,
   linkedin: false,
 };
 
@@ -46,6 +46,27 @@ function computeStats(sections = {}, platform = 'amazon') {
       if (!mod || typeof mod !== 'object') continue;
       const hasRows = Array.isArray(mod.rows) && mod.rows.some(r =>
         r && typeof r === 'object' && Object.values(r).some(v => v !== undefined && v !== null && String(v).trim() !== '' && (typeof v !== 'object' || Object.keys(v).length > 0))
+      );
+      if (hasRows || (typeof mod.remarks === 'string' && mod.remarks.trim())) filled += 1;
+      if (Array.isArray(mod.shots)) screenshotCount += mod.shots.length;
+    }
+    return {
+      healthScore: filled > 0 ? Math.round((filled / 9) * 100) : null,
+      ratedCount: filled,
+      totalSections: 9,
+      counts: { good: filled, needsWork: 9 - filled, critical: 0 },
+      screenshotCount,
+    };
+  }
+
+  if (SOCIAL_PLATFORMS.has(platform) && sections?._social && typeof sections._social === 'object') {
+    const modules = sections._social.modules && typeof sections._social.modules === 'object' ? sections._social.modules : {};
+    let filled = 0;
+    let screenshotCount = 0;
+    for (const mod of Object.values(modules)) {
+      if (!mod || typeof mod !== 'object') continue;
+      const hasRows = Array.isArray(mod.rows) && mod.rows.some(r =>
+        r && typeof r === 'object' && Object.values(r).some(v => v !== undefined && v !== null && String(v).trim() !== '')
       );
       if (hasRows || (typeof mod.remarks === 'string' && mod.remarks.trim())) filled += 1;
       if (Array.isArray(mod.shots)) screenshotCount += mod.shots.length;
@@ -132,8 +153,26 @@ function sanitizeSections(raw = {}) {
       modules: cleanMods,
     };
   }
+  if (raw._social && typeof raw._social === 'object') {
+    const rawMods = raw._social.modules && typeof raw._social.modules === 'object' ? raw._social.modules : {};
+    const cleanMods = {};
+    for (const [mKey, mod] of Object.entries(rawMods).slice(0, 15)) {
+      if (!mod || typeof mod !== 'object') continue;
+      cleanMods[String(mKey).slice(0, 40)] = {
+        rows: Array.isArray(mod.rows) ? mod.rows.slice(0, 80).map(sanitizeBlinkitModuleRow) : [{}],
+        remarks: String(mod.remarks ?? '').slice(0, 2000),
+        shots: Array.isArray(mod.shots)
+          ? mod.shots.filter(item => typeof item === 'string' && item.startsWith('data:image/')).slice(0, 12)
+          : [],
+      };
+    }
+    clean._social = {
+      portal: String(raw._social.portal ?? '').slice(0, 60),
+      modules: cleanMods,
+    };
+  }
   for (const [title, sec] of Object.entries(raw).slice(0, 30)) {
-    if (title === '_blinkit' || !sec || typeof sec !== 'object') continue;
+    if (title === '_blinkit' || title === '_social' || !sec || typeof sec !== 'object') continue;
     const status = VALID_STATUS.has(sec.status) ? sec.status : '';
     const values = {};
     if (sec.values && typeof sec.values === 'object') {
@@ -169,7 +208,7 @@ function stripShots(sections = {}) {
   if (!sections || typeof sections !== 'object') return out;
   for (const [title, sec] of Object.entries(sections)) {
     if (!sec || typeof sec !== 'object') continue;
-    if (title === '_blinkit') {
+    if (title === '_blinkit' || title === '_social') {
       const mods = {};
       for (const [mKey, mod] of Object.entries(sec.modules || {})) {
         if (!mod || typeof mod !== 'object') continue;
@@ -179,7 +218,7 @@ function stripShots(sections = {}) {
           shotCount: Array.isArray(mod.shots) ? mod.shots.length : 0,
         };
       }
-      out._blinkit = { ...sec, modules: mods };
+      out[title] = { ...sec, modules: mods };
       continue;
     }
     const shotCounts = {};
