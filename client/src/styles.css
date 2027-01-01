@@ -10497,6 +10497,20 @@ html, body {
   color: #475569;
 }
 
+/* Any employee assigned Admin role gets the glowing Manager violet pill */
+.emp-tier-badge.is-admin-glow {
+  background: linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #9333ea 100%);
+  border-color: #c4b5fd;
+  color: #ffffff;
+  animation: ezyAdminGlow 2.4s ease-in-out infinite;
+}
+
+.emp-tier-badge.tier-director.is-admin-glow {
+  background: linear-gradient(135deg, #2e1a2e 0%, #78350f 100%);
+  border-color: #fbbf24;
+  color: #fef3c7;
+}
+
 /* Mobile Responsive Card-Stack Layout for Employees Table */
 @media (max-width: 768px) {
   .emp-table-enhanced {

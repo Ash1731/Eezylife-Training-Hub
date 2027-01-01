@@ -1366,7 +1366,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                         </div>
                       </td>
                       <td data-label="Designation">
-                        <span className={`emp-tier-badge tier-${tierMeta.tier}`}>
+                        <span className={`emp-tier-badge tier-${tierMeta.tier}${isAdminRole ? ' is-admin-glow' : ''}`}>
                           <span className="emp-tier-dot" />
                           {tierMeta.label}
                         </span>
