@@ -268,7 +268,7 @@ export default function Layout({
       <div className="app-shell">
         {navItems.length > 0 && (
           <aside className={`sidebar${sidebarCollapsed ? ' is-collapsed' : ''}`} aria-label="Primary navigation">
-            <div className="sidebar-top-row" title={sidebarCollapsed ? 'Hover to expand sidebar' : undefined}>
+            <div className="sidebar-top-row">
               <div
                 className="sidebar-workspace"
                 onClick={() => sidebarCollapsed && toggleSidebar()}
@@ -290,7 +290,6 @@ export default function Layout({
                 className="sidebar-collapse-btn"
                 onClick={toggleSidebar}
                 aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'}
-                title={sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'}
               >
                 {sidebarCollapsed ? <IconChevronsRight size={15} /> : <IconChevronsLeft size={15} />}
               </button>
@@ -312,6 +311,16 @@ export default function Layout({
                 </button>
               ))}
             </nav>
+
+            <div className="sidebar-status-foot" data-tip="Live Workspace Sync Active">
+              <span className="sidebar-foot-dot" aria-hidden="true" />
+              {!sidebarCollapsed && (
+                <span className="sidebar-foot-text">
+                  <strong>Eezylife Hub</strong>
+                  <small>Real-Time Sync</small>
+                </span>
+              )}
+            </div>
           </aside>
         )}
 
