@@ -62,9 +62,10 @@ function baseLayout({ preheader, sectionTag = 'Employee Portal', heading, bodyHt
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                   <tr>
                     <td style="vertical-align:middle;">
-                      <span style="display:inline-block;background:#ffffff;border-radius:8px;padding:5px 10px;vertical-align:middle;">
-                        <img src="${logoUrl}" alt="Eezylife Systems" height="22" style="display:block;height:22px;width:auto;border:0;font-size:14px;font-weight:800;color:#2e1a2e;" />
+                      <span style="display:inline-block;background:#ffffff;border-radius:8px;padding:5px 10px;vertical-align:middle;margin-right:8px;">
+                        <img src="${logoUrl}" alt="Eezylife" height="22" style="display:block;height:22px;width:auto;border:0;font-size:13px;font-weight:800;color:#2e1a2e;" />
                       </span>
+                      <span style="color:#ffffff;font-size:15px;font-weight:800;letter-spacing:-0.01em;vertical-align:middle;">Eezylife Systems</span>
                     </td>
                     <td align="right" style="vertical-align:middle;">
                       <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);color:#f2e4f3;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">

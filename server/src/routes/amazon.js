@@ -539,6 +539,44 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
+// Delete a brand and its tracked ASINs (Owner deletes own ASINs; Admin deletes entire brand)
+router.delete('/brand/:brandKey', async (req, res) => {
+  try {
+    const rawKey = decodeURIComponent(String(req.params.brandKey || '')).trim();
+    if (!rawKey) return res.status(400).json({ message: 'Brand key is required' });
+
+    const escaped = rawKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const brandFilter = { brandName: { $regex: `^\\s*${escaped}\\s*$`, $options: 'i' } };
+    const query = req.user.role === 'admin' ? brandFilter : { ...brandFilter, owner: req.user.id };
+
+    const result = await AmazonProduct.deleteMany(query);
+    if (!result.deletedCount) {
+      return res.status(403).json({ message: 'No matching ASINs you own under this brand (or ask Admin).' });
+    }
+
+    const remaining = await AmazonProduct.countDocuments(brandFilter);
+    if (remaining === 0) {
+      await AmazonBrand.deleteOne({ brandKey: rawKey.toLowerCase() });
+    }
+
+    res.json({ ok: true, deletedCount: result.deletedCount, remaining });
+
+    User.findById(req.user.id).select('name email role').lean().then(actor =>
+      logAudit({
+        req,
+        user: actor,
+        action: 'AMAZON_BRAND_DELETED',
+        category: 'amazon',
+        targetType: 'AmazonBrand',
+        targetLabel: rawKey,
+        details: `Deleted brand "${rawKey}" (${result.deletedCount} ASINs)`,
+      })
+    ).catch(() => {});
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Could not delete brand' });
+  }
+});
+
 // Delete an ASIN (Owner or Admin)
 router.delete('/:id', async (req, res) => {
   const item = await AmazonProduct.findById(req.params.id);

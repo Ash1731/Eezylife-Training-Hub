@@ -4,6 +4,7 @@ import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
+import CompetitorAnalysisWorkspace from '../components/CompetitorAnalysisWorkspace.jsx';
 import { exportSettlementWorkbook, exportStyledTableWorkbook } from '../utils/excelExport.js';
 import {
   IconCheckCircle,
@@ -335,6 +336,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
   const [saving, setSaving] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);
   const [delBusy, setDelBusy] = useState(false);
+  const [confirmDelBrand, setConfirmDelBrand] = useState(null);
+  const [brandDelBusy, setBrandDelBusy] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
@@ -674,6 +677,39 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
     return isAdmin || String(p.owner?._id || p.owner) === String(user?.id);
   }
 
+  async function handleConfirmDeleteBrand() {
+    if (!confirmDelBrand) return;
+    setBrandDelBusy(true);
+    const key = confirmDelBrand.key;
+    try {
+      const { data } = await api.delete(`/amazon/brand/${encodeURIComponent(key)}`);
+      const count = data?.deletedCount || 0;
+      setProducts(prev => prev.filter(p => {
+        const match = String(p.brandName || '').trim().toLowerCase() === key;
+        if (!match) return true;
+        return !canModify(p);
+      }));
+      if (data?.remaining === 0) {
+        setBrandLogos(prev => {
+          const next = { ...prev };
+          delete next[key];
+          setCached('amazon:brand-logos', next);
+          return next;
+        });
+      }
+      if (selectedBrand && selectedBrand.toLowerCase() === key) {
+        setSelectedBrand(null);
+        setTab('tracker');
+      }
+      setConfirmDelBrand(null);
+      toast?.success(`Deleted brand "${confirmDelBrand.name}" (${count} ASIN${count === 1 ? '' : 's'})`);
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not delete brand.');
+    } finally {
+      setBrandDelBusy(false);
+    }
+  }
+
   function addFormKeyword() {
     const clean = kwInput.trim();
     if (!clean) return;
@@ -907,6 +943,16 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
           </button>
           <button
             type="button"
+            className={`btn btn-sm ${tab === 'competitor' ? 'btn-brand' : 'aa-hero-btn'}`}
+            onClick={() => {
+              setTab(t => (t === 'competitor' ? 'tracker' : 'competitor'));
+            }}
+          >
+            <IconTrendingUp size={14} />
+            {tab === 'competitor' ? '← Back to Hub' : 'Competitor Analysis'}
+          </button>
+          <button
+            type="button"
             className={`btn btn-sm ${tab === 'extension' ? 'btn-brand' : 'aa-hero-btn'}`}
             onClick={() => {
               setSelectedBrand(null);
@@ -1047,6 +1093,9 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
               <button type="button" className={`tab-btn${tab === 'lqs' ? ' active' : ''}`} onClick={() => setTab('lqs')}>
                 LQS &amp; SEO Audit
               </button>
+              <button type="button" className={`tab-btn${tab === 'competitor' ? ' active' : ''}`} onClick={() => setTab('competitor')}>
+                Competitor Analysis
+              </button>
             </div>
           </>
         );
@@ -1173,6 +1222,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
               <div className="amz-brand-grid">
                 {matchingBrands.map(brand => {
                   const logoSrc = brandLogos[brand.key];
+                  const canDeleteBrand = isAdmin || (brand.items || []).some(p => canModify(p));
                   return (
                     <article
                       key={brand.key}
@@ -1199,6 +1249,20 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                         }
                       }}
                     >
+                      {canDeleteBrand && (
+                        <button
+                          type="button"
+                          className="amz-brand-del-btn"
+                          title={`Delete brand ${brand.name}`}
+                          aria-label={`Delete brand ${brand.name}`}
+                          onClick={e => {
+                            e.stopPropagation();
+                            setConfirmDelBrand(brand);
+                          }}
+                        >
+                          <IconTrash size={14} />
+                        </button>
+                      )}
                       <div className="amz-brand-crest-wrap">
                         <div className="amz-brand-crest">
                           {logoSrc ? (
@@ -2329,6 +2393,14 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
         </div>
       )}
 
+      {tab === 'competitor' && (
+        <CompetitorAnalysisWorkspace
+          products={products}
+          selectedBrand={selectedBrand}
+          toast={toast}
+        />
+      )}
+
       {tab === 'extension' && (
         <div className="amz-ext-page">
           <section className="panel amz-ext-hero">
@@ -2649,6 +2721,17 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
         confirmLabel="Delete"
         onCancel={() => setConfirmDel(null)}
         onConfirm={handleConfirmDelete}
+      />
+
+      <ConfirmModal
+        open={!!confirmDelBrand}
+        danger
+        busy={brandDelBusy}
+        title="Delete brand & tracked ASINs?"
+        message={confirmDelBrand ? `Delete "${confirmDelBrand.name}" and its ${isAdmin ? confirmDelBrand.total : (confirmDelBrand.items || []).filter(canModify).length} tracked ASIN(s) from Amazon.in Seller Hub?` : ''}
+        confirmLabel="Delete Brand"
+        onCancel={() => setConfirmDelBrand(null)}
+        onConfirm={handleConfirmDeleteBrand}
       />
 
       <ConfirmModal
