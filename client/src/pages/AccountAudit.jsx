@@ -447,7 +447,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     }
   });
 
-  const [step, setStep] = useState(() => (accountName.trim() ? 'audit' : 'setup'));
+  const [step, setStep] = useState('setup');
   const [workspaceTab, setWorkspaceTab] = useState('checklist'); // 'checklist' | 'action-plan' | 'history'
   const [sectionFilter, setSectionFilter] = useState('all'); // 'all' | 'issues' | 'unrated' | 'good'
   const [pillarFilter, setPillarFilter] = useState('all');
@@ -1038,6 +1038,15 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
           <p>Check seller account health across 16 marketplace pillars, sync real ASIN metrics from Seller Hub, track action owners, and export formatted multi-sheet Excel &amp; PDF reports.</p>
         </div>
         <div className="aa-hero-actions">
+          {step === 'audit' && (
+            <button
+              type="button"
+              className="btn btn-sm aa-hero-btn"
+              onClick={() => setStep('setup')}
+            >
+              &larr; All Portals
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-sm aa-hero-btn"
