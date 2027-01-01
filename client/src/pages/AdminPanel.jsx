@@ -1117,31 +1117,37 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
 
       {section === 'employees' && (
         <div style={{ display: 'grid', gap: 18 }}>
-          <div className="page-header" style={{ marginBottom: 0 }}>
-            <div>
+          <div className="amz-hub-hero">
+            <div className="amz-hub-hero-left">
+              <div className="amz-hub-badges">
+                <span className="amz-hub-badge-main">Eezylife Systems · Team Directory</span>
+                <span className="amz-hub-badge-inr">{empStats.active} Active</span>
+              </div>
               <h1>Employees</h1>
-              <p className="page-subtitle">Manage team accounts, roles, and assigned monthly trainings.</p>
+              <p>Manage team accounts, seniority tiers, admin permissions, and monthly training assignments.</p>
             </div>
-            <button
-              type="button"
-              className={`btn ${showAddEmp ? '' : 'btn-brand'}`}
-              onClick={() => setShowAddEmp(s => !s)}
-            >
-              {showAddEmp ? (
-                <>
-                  <IconX size={15} />
-                  Close form
-                </>
-              ) : (
-                <>+ Register employee</>
-              )}
-            </button>
+            <div className="amz-hub-hero-actions">
+              <button
+                type="button"
+                className={`btn btn-sm ${showAddEmp ? 'aa-hero-btn' : 'btn-primary'}`}
+                onClick={() => setShowAddEmp(s => !s)}
+              >
+                {showAddEmp ? (
+                  <>
+                    <IconX size={15} />
+                    Close form
+                  </>
+                ) : (
+                  <>+ Register employee</>
+                )}
+              </button>
+            </div>
           </div>
 
-          <div className="stat-grid" style={{ marginBottom: 0 }}>
+          <div className="stat-grid acct-stat-grid" style={{ marginBottom: 0 }}>
             <button
               type="button"
-              className="stat-card stat-card-btn"
+              className={`stat-card stat-card-btn${empRoleFilter === 'all' && empStatusFilter === 'all' ? ' is-active-stat' : ''}`}
               onClick={() => { setEmpRoleFilter('all'); setEmpStatusFilter('all'); }}
             >
               <div className="stat-label">Total Members</div>
@@ -1149,24 +1155,24 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             </button>
             <button
               type="button"
-              className="stat-card stat-card-btn"
-              onClick={() => { setEmpRoleFilter('all'); setEmpStatusFilter('active'); }}
+              className={`stat-card stat-card-btn${empStatusFilter === 'active' ? ' is-active-stat' : ''}`}
+              onClick={() => { setEmpRoleFilter('all'); setEmpStatusFilter(s => (s === 'active' ? 'all' : 'active')); }}
             >
               <div className="stat-label">Active Accounts</div>
               <div className="stat-value" style={{ color: 'var(--green)' }}>{empStats.active}</div>
             </button>
             <button
               type="button"
-              className="stat-card stat-card-btn"
-              onClick={() => { setEmpRoleFilter('all'); setEmpStatusFilter('inactive'); }}
+              className={`stat-card stat-card-btn${empStatusFilter === 'inactive' ? ' is-active-stat' : ''}`}
+              onClick={() => { setEmpRoleFilter('all'); setEmpStatusFilter(s => (s === 'inactive' ? 'all' : 'inactive')); }}
             >
               <div className="stat-label">Inactive</div>
               <div className="stat-value" style={{ color: 'var(--red)' }}>{empStats.inactive}</div>
             </button>
             <button
               type="button"
-              className="stat-card stat-card-btn"
-              onClick={() => { setEmpRoleFilter('admin'); setEmpStatusFilter('all'); }}
+              className={`stat-card stat-card-btn${empRoleFilter === 'admin' ? ' is-active-stat' : ''}`}
+              onClick={() => { setEmpRoleFilter(r => (r === 'admin' ? 'all' : 'admin')); setEmpStatusFilter('all'); }}
             >
               <div className="stat-label">Admins</div>
               <div className="stat-value" style={{ color: 'var(--brand)' }}>{empStats.admins}</div>
@@ -1195,7 +1201,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   <input
                     id="emp-name"
                     required
-                    placeholder="e.g. Rahul Verma"
+                    placeholder="Enter employee full name"
                     value={empForm.name}
                     onChange={e => setEmpForm({ ...empForm, name: e.target.value })}
                   />
@@ -1206,7 +1212,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     id="emp-email"
                     type="email"
                     required
-                    placeholder="rahul@company.in"
+                    placeholder="name@eezylife.in"
                     value={empForm.email}
                     onChange={e => setEmpForm({ ...empForm, email: e.target.value })}
                   />
@@ -1433,32 +1439,54 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       )}
 
       {section === 'library' && (
-        <>
-          <div className="page-header">
-            <div>
+        <div style={{ display: 'grid', gap: 18 }}>
+          <div className="amz-hub-hero">
+            <div className="amz-hub-hero-left">
+              <div className="amz-hub-badges">
+                <span className="amz-hub-badge-main">Eezylife Systems · Content Hub</span>
+                <span className="amz-hub-badge-inr">{libStats.total} Videos</span>
+              </div>
               <h1>Video Library</h1>
-              <p className="page-subtitle">Manage all published and team-submitted videos across OneDrive and YouTube.</p>
+              <p>Manage all published and team-submitted training videos across YouTube, OneDrive &amp; Google Drive.</p>
             </div>
-            <button type="button" className="btn btn-brand" onClick={() => setSection('create')}>
-              <IconUpload size={16} />
-              Add training
-            </button>
+            <div className="amz-hub-hero-actions">
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => setSection('create')}>
+                <IconUpload size={15} />
+                Add training video
+              </button>
+            </div>
           </div>
 
-          <div className="stat-grid" style={{ marginBottom: 16 }}>
-            <button type="button" className="stat-card stat-card-btn" onClick={() => { setLibTopic('All'); setLibProvider('all'); }}>
+          <div className="stat-grid acct-stat-grid" style={{ marginBottom: 0 }}>
+            <button
+              type="button"
+              className={`stat-card stat-card-btn${libTopic === 'All' && libProvider === 'all' ? ' is-active-stat' : ''}`}
+              onClick={() => { setLibTopic('All'); setLibProvider('all'); }}
+            >
               <div className="stat-label">Total Videos</div>
               <div className="stat-value">{libStats.total}</div>
             </button>
-            <button type="button" className="stat-card stat-card-btn" onClick={() => setLibProvider('youtube')}>
+            <button
+              type="button"
+              className={`stat-card stat-card-btn${libProvider === 'youtube' ? ' is-active-stat' : ''}`}
+              onClick={() => setLibProvider(p => (p === 'youtube' ? 'all' : 'youtube'))}
+            >
               <div className="stat-label">YouTube</div>
               <div className="stat-value" style={{ color: '#dc2626' }}>{libStats.youtube}</div>
             </button>
-            <button type="button" className="stat-card stat-card-btn" onClick={() => setLibProvider('onedrive')}>
+            <button
+              type="button"
+              className={`stat-card stat-card-btn${libProvider === 'onedrive' ? ' is-active-stat' : ''}`}
+              onClick={() => setLibProvider(p => (p === 'onedrive' ? 'all' : 'onedrive'))}
+            >
               <div className="stat-label">OneDrive / SharePoint</div>
               <div className="stat-value" style={{ color: '#0078d4' }}>{libStats.onedrive}</div>
             </button>
-            <button type="button" className="stat-card stat-card-btn" onClick={() => setLibProvider('gdrive')}>
+            <button
+              type="button"
+              className={`stat-card stat-card-btn${libProvider === 'gdrive' ? ' is-active-stat' : ''}`}
+              onClick={() => setLibProvider(p => (p === 'gdrive' ? 'all' : 'gdrive'))}
+            >
               <div className="stat-label">Google Drive</div>
               <div className="stat-value" style={{ color: '#059669' }}>{libStats.gdrive}</div>
             </button>
@@ -1614,21 +1642,27 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               })}
             </div>
           )}
-        </>
+        </div>
       )}
 
       {section === 'create' && (
-        <div>
-          <div className="page-header">
-            <div>
+        <div style={{ display: 'grid', gap: 18 }}>
+          <div className="amz-hub-hero">
+            <div className="amz-hub-hero-left">
+              <div className="amz-hub-badges">
+                <span className="amz-hub-badge-main">Eezylife Systems · Publish Session</span>
+                <span className="amz-hub-badge-inr">Auto-Thumbnail &amp; Sync</span>
+              </div>
               <h1>Add Training Video</h1>
-              <p className="page-subtitle">
-                Publish a OneDrive or YouTube video and assign it automatically to all active employees.
+              <p>
+                Publish a YouTube, OneDrive, or Google Drive training video and assign it automatically to active employees.
               </p>
             </div>
-            <button type="button" className="btn btn-sm" onClick={() => setSection('library')}>
-              Back to library
-            </button>
+            <div className="amz-hub-hero-actions">
+              <button type="button" className="btn btn-sm aa-hero-btn" onClick={() => setSection('library')}>
+                &larr; Back to library
+              </button>
+            </div>
           </div>
 
           <div className="submit-split">

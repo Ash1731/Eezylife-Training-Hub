@@ -116,36 +116,44 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
       navItems={navItems}
       activeKey="feed"
     >
-      <div className="page-header">
-        <div>
-          <h1>All Videos Feed</h1>
-          <p className="page-subtitle">
-            Shared company learning hub — watch YouTube, Google Drive &amp; OneDrive trainings shared by your team.
-          </p>
+      <div style={{ display: 'grid', gap: 18, marginBottom: 18 }}>
+        <div className="amz-hub-hero">
+          <div className="amz-hub-hero-left">
+            <div className="amz-hub-badges">
+              <span className="amz-hub-badge-main">Eezylife Systems · Learning Hub</span>
+              <span className="amz-hub-badge-inr">{stats.totalVideos} Videos</span>
+            </div>
+            <h1>All Videos Feed</h1>
+            <p>
+              Shared company learning hub — watch YouTube, Google Drive &amp; OneDrive trainings shared by your team.
+            </p>
+          </div>
+          <div className="amz-hub-hero-actions">
+            <Link to="/dashboard" className="btn btn-sm aa-hero-btn">
+              <IconArrowLeft size={14} />
+              Dashboard
+            </Link>
+          </div>
         </div>
-        <Link to="/dashboard" className="btn btn-sm">
-          <IconArrowLeft size={14} />
-          Dashboard
-        </Link>
-      </div>
 
-      {/* KPI Summary Strip */}
-      <div className="stat-grid" style={{ marginBottom: 18 }}>
-        <button type="button" className="stat-card stat-card-btn" onClick={resetFilters}>
-          <div className="stat-label">Total Videos</div>
-          <div className="stat-value">{stats.totalVideos}</div>
-        </button>
-        <button type="button" className="stat-card stat-card-btn" onClick={() => setSortBy('views')}>
-          <div className="stat-label">Total Views</div>
-          <div className="stat-value" style={{ color: 'var(--brand)' }}>{stats.totalViews}</div>
-        </button>
-        <button type="button" className="stat-card stat-card-btn" onClick={() => setSortBy('likes')}>
-          <div className="stat-label">Helpful Votes</div>
-          <div className="stat-value" style={{ color: '#059669' }}>{stats.totalLikes}</div>
-        </button>
-        <div className="stat-card">
-          <div className="stat-label">Team Q&amp;A Comments</div>
-          <div className="stat-value" style={{ color: '#5b21b6' }}>{stats.totalComments}</div>
+        {/* KPI Summary Strip */}
+        <div className="stat-grid acct-stat-grid" style={{ marginBottom: 0 }}>
+          <button type="button" className={`stat-card stat-card-btn${providerFilter === 'all' && topicFilter === 'All' && sortBy === 'newest' ? ' is-active-stat' : ''}`} onClick={resetFilters}>
+            <div className="stat-label">Total Videos</div>
+            <div className="stat-value">{stats.totalVideos}</div>
+          </button>
+          <button type="button" className={`stat-card stat-card-btn${sortBy === 'views' ? ' is-active-stat' : ''}`} onClick={() => setSortBy('views')}>
+            <div className="stat-label">Total Views</div>
+            <div className="stat-value" style={{ color: 'var(--brand)' }}>{stats.totalViews}</div>
+          </button>
+          <button type="button" className={`stat-card stat-card-btn${sortBy === 'likes' ? ' is-active-stat' : ''}`} onClick={() => setSortBy('likes')}>
+            <div className="stat-label">Helpful Votes</div>
+            <div className="stat-value" style={{ color: '#059669' }}>{stats.totalLikes}</div>
+          </button>
+          <div className="stat-card">
+            <div className="stat-label">Team Q&amp;A Comments</div>
+            <div className="stat-value" style={{ color: '#5b21b6' }}>{stats.totalComments}</div>
+          </div>
         </div>
       </div>
 

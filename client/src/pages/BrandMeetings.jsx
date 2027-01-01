@@ -832,18 +832,22 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
 
   return (
     <div style={{ display: 'grid', gap: 18 }}>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <div>
+      <div className="amz-hub-hero">
+        <div className="amz-hub-hero-left">
+          <div className="amz-hub-badges">
+            <span className="amz-hub-badge-main">Eezylife Systems · Client Cadence</span>
+            <span className="amz-hub-badge-inr">{stats.total} Scheduled</span>
+          </div>
           <h1>{isAdmin ? 'Brand Meetings Hub' : 'My Brand Meetings'}</h1>
-          <p className="page-subtitle">
+          <p>
             {isAdmin
-              ? 'Schedule all weekly & monthly brand meetings, send automated email reminders, and track employee Done / Not Done remarks.'
-              : 'Meetings are scheduled by Admin with automatic weekly/monthly email reminders. Submit your remark as Done or Not Done with a reason.'}
+              ? 'Schedule all weekly & monthly brand meetings, send automated email reminders, and track Done / Not Done remarks.'
+              : 'Meetings are scheduled by Admin with automatic day-before reminders. Submit remarks as Done or Not Done with reason.'}
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={filtered.length === 0}>
+        <div className="amz-hub-hero-actions">
+          <button type="button" className="btn btn-sm aa-hero-btn" onClick={exportCsv} disabled={filtered.length === 0}>
             <IconDownload size={14} />
             Export Excel
           </button>
@@ -958,16 +962,16 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
       )}
 
       {/* Stat Cards */}
-      <div className="stat-grid" style={{ marginBottom: 0 }}>
-        <button type="button" className="stat-card stat-card-btn" onClick={() => { setFreqFilter('all'); setStatusFilter('all'); }}>
+      <div className="stat-grid acct-stat-grid" style={{ marginBottom: 0 }}>
+        <button type="button" className={`stat-card stat-card-btn${freqFilter === 'all' && statusFilter === 'all' ? ' is-active-stat' : ''}`} onClick={() => { setFreqFilter('all'); setStatusFilter('all'); }}>
           <div className="stat-label">Total Meetings</div>
           <div className="stat-value">{stats.total}</div>
         </button>
-        <button type="button" className="stat-card stat-card-btn" onClick={() => setFreqFilter(freqFilter === 'weekly' ? 'all' : 'weekly')}>
+        <button type="button" className={`stat-card stat-card-btn${freqFilter === 'weekly' ? ' is-active-stat' : ''}`} onClick={() => setFreqFilter(freqFilter === 'weekly' ? 'all' : 'weekly')}>
           <div className="stat-label">Weekly Syncs</div>
           <div className="stat-value" style={{ color: 'var(--brand)' }}>{stats.weekly}</div>
         </button>
-        <button type="button" className="stat-card stat-card-btn" onClick={() => setFreqFilter(freqFilter === 'monthly' ? 'all' : 'monthly')}>
+        <button type="button" className={`stat-card stat-card-btn${freqFilter === 'monthly' ? ' is-active-stat' : ''}`} onClick={() => setFreqFilter(freqFilter === 'monthly' ? 'all' : 'monthly')}>
           <div className="stat-label">Monthly Reviews</div>
           <div className="stat-value" style={{ color: '#5b21b6' }}>{stats.monthly}</div>
         </button>
