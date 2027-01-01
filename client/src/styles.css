@@ -9512,18 +9512,16 @@ html, body {
 }
 
 .chip,
-.view-toggle-btn,
 .aa-chip {
   border-radius: 999px;
-  border: 1px solid #d2a7c8;
-  background: #f9f3fa;
+  border: 1px solid #dec7e0;
+  background: #faf5fb;
   color: #563054;
   font-weight: 600;
   transition: all 0.16s var(--ease-out);
 }
 
 .chip:hover,
-.view-toggle-btn:hover,
 .aa-chip:hover {
   border-color: #a56b9f;
   background: #f2e4f3;
@@ -9532,7 +9530,6 @@ html, body {
 }
 
 .chip.active,
-.view-toggle-btn.active,
 .aa-chip.on,
 .aa-view-tab.on,
 .aa-pill-btn.on {
@@ -11301,6 +11298,294 @@ html, body {
   }
   .audit-limit-select {
     flex: 1 1 130px;
+  }
+}
+
+/* ---- Global Segmented Toggles, Filter Chips, Tab Bars & Button System ---- */
+.view-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  height: 40px;
+  border-radius: 11px;
+  border: 1px solid #dec7e0;
+  background: #f6ecf7;
+  box-shadow: inset 0 1px 2px rgba(46, 26, 46, 0.04);
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.view-toggle-btn {
+  border: 0 !important;
+  background: transparent;
+  border-radius: 8px;
+  height: 32px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: #6b4c69;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.view-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.78);
+  color: #2e1a2e;
+  transform: none;
+}
+
+.view-toggle-btn.active {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
+  color: #ffffff;
+  box-shadow: 0 3px 10px -3px rgba(46, 26, 46, 0.45);
+}
+
+.chip-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.chip,
+.aa-chip {
+  height: 36px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid #dec7e0;
+  background: #faf5fb;
+  color: #563054;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.chip:hover,
+.aa-chip:hover {
+  background: #f2e4f3;
+  border-color: #a56b9f;
+  color: #2e1a2e;
+  transform: translateY(-1px);
+}
+
+.chip.active,
+.aa-chip.on {
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%);
+  border-color: #563054;
+  color: #ffffff;
+  box-shadow: 0 4px 12px -4px rgba(86, 48, 84, 0.48);
+}
+
+.chip.active-done {
+  background: #059669;
+  border-color: #059669;
+  color: #ffffff;
+  box-shadow: 0 4px 12px -4px rgba(5, 150, 105, 0.42);
+}
+
+.chip.active-not-done {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 4px 12px -4px rgba(220, 38, 38, 0.42);
+}
+
+.chip-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(86, 48, 84, 0.1);
+  color: #563054;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 1;
+}
+
+.chip.active .chip-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.btn {
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.14s ease;
+}
+
+:where(.btn) {
+  border: 1px solid #dec7e0;
+  background: #ffffff;
+  color: #2e1a2e;
+  box-shadow: 0 1px 2px rgba(46, 26, 46, 0.04);
+}
+
+:where(.btn:hover:not(:disabled)) {
+  background: #f8f1f9;
+  border-color: #a56b9f;
+  color: #2e1a2e;
+}
+
+.btn-sm {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
+  border-color: #563054;
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%);
+  border-color: #7d4a78;
+  color: #ffffff;
+}
+
+.btn-brand {
+  background: linear-gradient(135deg, #7d4a78 0%, #a56b9f 100%);
+  border-color: #7d4a78;
+  color: #ffffff;
+}
+
+.btn-brand:hover:not(:disabled) {
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%);
+  border-color: #563054;
+  color: #ffffff;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: #6b4c69;
+  box-shadow: none;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: #f5eaf6;
+  border-color: transparent;
+  color: #2e1a2e;
+}
+
+.btn-danger {
+  border-color: #fecaca;
+  background: #fff5f5;
+  color: #dc2626;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #b91c1c;
+}
+
+.btn-danger-solid {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+  margin-bottom: 18px;
+  background: #ffffff;
+  border: 1px solid #e2cde3;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px -15px rgba(46, 26, 46, 0.22);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.tab-btn {
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #6b4c69;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.tab-btn:hover {
+  background: #faf3fb;
+  color: #2e1a2e;
+}
+
+.tab-btn.active {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px -4px rgba(46, 26, 46, 0.48);
+}
+
+@media (max-width: 640px) {
+  .view-toggle-group {
+    width: 100%;
+  }
+  .view-toggle-btn {
+    flex: 1 1 0;
+    padding: 0 10px;
+  }
+  .chip-row {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .chip-row::-webkit-scrollbar {
+    display: none;
+  }
+  .chip,
+  .aa-chip {
+    flex-shrink: 0;
+    height: 36px;
+  }
+  .btn {
+    min-height: 40px;
+  }
+  .btn-sm {
+    min-height: 36px;
   }
 }
 
