@@ -12881,6 +12881,193 @@ select {
   }
 }
 
+/* ---- Global Multi-Screen Responsiveness: Account Managers, Amazon Seller Hub & Account Audit ---- */
+.acct-page-wrap {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+}
+
+.stat-card-btn.is-active-stat {
+  border-color: #7d4a78;
+  box-shadow: 0 10px 24px -14px rgba(125, 74, 120, 0.35);
+  background: linear-gradient(155deg, #ffffff 0%, #f8effa 100%);
+}
+
+.aa-wrap {
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Big / Wide / 4K Desktop Screens */
+@media (min-width: 1440px) {
+  .main-inner {
+    max-width: min(1760px, 100%);
+  }
+  .aa-portal-grid {
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  }
+  .amz-brand-grid {
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  }
+  .aa-bk-kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+
+@media (min-width: 1840px) {
+  .main-inner {
+    max-width: min(1980px, 100%);
+  }
+  .amz-grid {
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  }
+}
+
+/* Tablet & Small Laptop Screens */
+@media (max-width: 1024px) {
+  .amz-split,
+  .amz-lqs-layout {
+    grid-template-columns: 1fr;
+  }
+  .aa-setup-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Mobile & Compact Screens (320px - 680px) */
+@media (max-width: 680px) {
+  .amz-hub-hero {
+    padding: 16px;
+    gap: 14px;
+    border-radius: 14px;
+  }
+  .amz-hub-hero-left h1 {
+    font-size: 20px;
+  }
+  .amz-hub-hero-actions {
+    width: 100%;
+  }
+  .amz-hub-hero-actions .btn {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+  }
+  .amz-brand-banner {
+    padding: 14px;
+    gap: 12px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .amz-brand-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .amz-brand-card {
+    padding: 16px 12px 14px;
+  }
+  .amz-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .tab-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tab-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .tab-bar .tab-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .aa-portal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .aa-channel-section-card,
+  .aa-setup-card-v2,
+  .aa-bk-hero-card,
+  .aa-bk-section-card,
+  .aa-bk-footer-bar {
+    padding: 14px;
+    border-radius: 14px;
+  }
+  .aa-bk-title-row h2 {
+    font-size: 18px;
+  }
+  .aa-bk-seller-inline {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .aa-bk-seller-inline input {
+    width: 100%;
+  }
+  .aa-bk-btn-row,
+  .aa-bk-footer-bar > div {
+    width: 100%;
+  }
+  .aa-bk-btn-row .btn,
+  .aa-bk-footer-bar .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .aa-bk-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aa-bk-grid {
+    grid-template-columns: 1fr;
+  }
+  .aa-bk-store-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .aa-bk-store-check {
+    min-width: 0;
+    width: 100%;
+  }
+  .aa-bk-store-metrics input {
+    flex: 1 1 95px;
+    width: auto;
+    min-width: 0;
+  }
+  .aa-bk-preview-bar-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .aa-report-toolbar {
+    padding: 10px 12px;
+  }
+  .stat-grid.acct-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .team-tree-card {
+    padding: 14px;
+  }
+  .team-children {
+    margin-left: 4px;
+    padding-left: 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .amz-brand-grid,
+  .aa-portal-grid,
+  .aa-bk-kpi-grid,
+  .stat-grid.acct-stat-grid {
+    grid-template-columns: 1fr;
+  }
+  .amz-hub-hero-actions .btn {
+    flex: 1 1 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

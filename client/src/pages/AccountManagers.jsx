@@ -18,6 +18,20 @@ import { exportStyledTableWorkbook } from '../utils/excelExport.js';
 
 const ECOM_PRESETS = ['Amazon', 'Flipkart', 'Meesho', 'Myntra', 'Ajio', 'Nykaa'];
 const QCOM_PRESETS = ['Blinkit', 'Zepto', 'Swiggy Instamart', 'BigBasket'];
+const SOCIAL_PRESETS = ['Instagram', 'Facebook', 'LinkedIn'];
+
+function getDesignationRank(designation = '') {
+  const d = String(designation || '').trim().toLowerCase();
+  if (!d) return 99;
+  if (d.includes('director')) return 1;
+  if (d.includes('manager')) return 2;
+  if (d === 'tl' || d.includes('team lead') || /\btl\b/.test(d)) return 3;
+  if (d.includes('atl') || d.includes('assistant team lead')) return 4;
+  if (d.includes('senior') || d.includes('sr')) return 5;
+  if (d.includes('executive') || d.includes('excutive') || d.includes('commerce')) return 6;
+  if (d.includes('trainee') || d.includes('intern')) return 7;
+  return 8;
+}
 
 const CATEGORY_META = {
   ecommerce: { label: 'Ecommerce', cls: 'acct-ecom' },
@@ -135,21 +149,27 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return employees.filter(emp => {
-      const list = emp.managedAccounts || [];
-      if (catFilter === 'ecommerce' && !list.some(a => a.category === 'ecommerce')) return false;
-      if (catFilter === 'quickcommerce' && !list.some(a => a.category === 'quickcommerce')) return false;
-      if (catFilter === 'unassigned' && list.length > 0) return false;
-      if (!q) return true;
-      return (
-        emp.name?.toLowerCase().includes(q) ||
-        emp.department?.toLowerCase().includes(q) ||
-        list.some(a =>
-          a.name?.toLowerCase().includes(q) ||
-          a.accountName?.toLowerCase().includes(q)
-        )
+    return employees
+      .filter(emp => {
+        const list = emp.managedAccounts || [];
+        if (catFilter === 'ecommerce' && !list.some(a => a.category === 'ecommerce')) return false;
+        if (catFilter === 'quickcommerce' && !list.some(a => a.category === 'quickcommerce')) return false;
+        if (catFilter === 'unassigned' && list.length > 0) return false;
+        if (!q) return true;
+        return (
+          emp.name?.toLowerCase().includes(q) ||
+          emp.designation?.toLowerCase().includes(q) ||
+          emp.department?.toLowerCase().includes(q) ||
+          list.some(a =>
+            a.name?.toLowerCase().includes(q) ||
+            a.accountName?.toLowerCase().includes(q)
+          )
+        );
+      })
+      .sort((a, b) =>
+        getDesignationRank(a.designation) - getDesignationRank(b.designation) ||
+        (a.name || '').localeCompare(b.name || '')
       );
-    });
   }, [employees, search, catFilter]);
 
   const empMap = useMemo(() => {
@@ -213,7 +233,11 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
         }
       }
     }
-    return roots.sort((a, b) => b.reports.length - a.reports.length || a.leader.name.localeCompare(b.leader.name));
+    return roots.sort((a, b) =>
+      getDesignationRank(a.leader.designation) - getDesignationRank(b.leader.designation) ||
+      b.reports.length - a.reports.length ||
+      a.leader.name.localeCompare(b.leader.name)
+    );
   }, [employees, empMap, empNameMap, filtered]);
 
   const groupedDraft = useMemo(() => groupByBrand(draftAccounts), [draftAccounts]);
@@ -363,26 +387,28 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
   const pendingPickCount = pickedEcom.length + pickedQcom.length + (otherInput.trim() ? 1 : 0);
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <h1>Account Managers</h1>
+    <div className="acct-page-wrap">
+      {/* Branded Berry Plum Hero matching Seller Hub & Account Audit */}
+      <div className="amz-hub-hero">
+        <div className="amz-hub-hero-left">
+          <div className="amz-hub-badges">
+            <span className="amz-hub-badge-main">Eezylife Systems · Team Portfolio</span>
             {!readOnly && (
-              <span className={`badge ${isLive ? 'completed' : 'pending'}`}>
-                {isLive ? 'Live for all employees' : 'Hidden from employees'}
+              <span className={`badge ${isLive ? 'completed' : 'pending'}`} style={{ fontSize: 11 }}>
+                {isLive ? '● Live for Employees' : 'Hidden from Employees'}
               </span>
             )}
-            {readOnly && <span className="badge info">Read only</span>}
+            {readOnly && <span className="badge info">Read Only</span>}
           </div>
-          <p className="page-subtitle">
+          <h1>Account Managers</h1>
+          <p>
             {readOnly
-              ? 'View assigned brand accounts, Ecommerce, and Quick Commerce channels across the team.'
-              : 'Add multiple brand accounts under each employee and click Go Live to share read-only with all employees.'}
+              ? 'View assigned brand portfolios across Ecommerce, Quick Commerce & Social channels.'
+              : 'Assign brand accounts & marketplace channels under each leader and click Go Live to publish team visibility.'}
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="amz-hub-hero-actions">
           {!readOnly && (
             <button
               type="button"
@@ -394,29 +420,29 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
               {liveBusy ? 'Updating…' : isLive ? 'Hide from employees' : 'Go Live for employees'}
             </button>
           )}
-          <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={filtered.length === 0}>
+          <button type="button" className="btn btn-sm aa-hero-btn" onClick={exportCsv} disabled={filtered.length === 0}>
             <IconDownload size={14} />
             Export Excel
           </button>
         </div>
       </div>
 
-      <div className="stat-grid" style={{ marginBottom: 0 }}>
-        <button type="button" className="stat-card stat-card-btn" onClick={() => setCatFilter('all')}>
+      <div className="stat-grid acct-stat-grid" style={{ marginBottom: 0 }}>
+        <button type="button" className={`stat-card stat-card-btn${catFilter === 'all' ? ' is-active-stat' : ''}`} onClick={() => setCatFilter('all')}>
           <div className="stat-label">Registered Members</div>
           <div className="stat-value">{stats.managers}</div>
         </button>
         <div className="stat-card">
           <div className="stat-label">Brand Accounts</div>
-          <div className="stat-value" style={{ color: 'var(--navy)' }}>{stats.brandCount}</div>
+          <div className="stat-value" style={{ color: '#563054' }}>{stats.brandCount}</div>
         </div>
-        <button type="button" className="stat-card stat-card-btn" onClick={() => setCatFilter('ecommerce')}>
+        <button type="button" className={`stat-card stat-card-btn${catFilter === 'ecommerce' ? ' is-active-stat' : ''}`} onClick={() => setCatFilter(c => (c === 'ecommerce' ? 'all' : 'ecommerce'))}>
           <div className="stat-label">Ecommerce Channels</div>
-          <div className="stat-value" style={{ color: 'var(--brand)' }}>{stats.ecomCount}</div>
+          <div className="stat-value" style={{ color: '#1d4ed8' }}>{stats.ecomCount}</div>
         </button>
-        <button type="button" className="stat-card stat-card-btn" onClick={() => setCatFilter('quickcommerce')}>
+        <button type="button" className={`stat-card stat-card-btn${catFilter === 'quickcommerce' ? ' is-active-stat' : ''}`} onClick={() => setCatFilter(c => (c === 'quickcommerce' ? 'all' : 'quickcommerce'))}>
           <div className="stat-label">Quick Commerce</div>
-          <div className="stat-value" style={{ color: 'var(--green)' }}>{stats.qcomCount}</div>
+          <div className="stat-value" style={{ color: '#047857' }}>{stats.qcomCount}</div>
         </button>
       </div>
 
@@ -482,7 +508,8 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
               return (
                 <div key={leader._id} className={`panel team-tree-card ${leaderTheme.card}`}>
                   <div className="team-leader-row">
-                    <div className="emp-cell-user" style={{ flex: 1, minWidth: 200 }}>
+                    <div className="emp-cell-user" style={{ flex: 1, minWidth: 180 }}>
+                      <span className={`emp-avatar ${leaderTheme.avatar}`}>{initials(leader.name)}</span>
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                           <strong style={{ fontSize: 15.5, color: '#2e1a2e' }}>{leader.name}</strong>
@@ -531,7 +558,8 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                         return (
                           <div key={member._id} className={`team-member-card ${memberTheme.card}`}>
                             <div className="team-member-head">
-                              <div className="emp-cell-user" style={{ flex: 1, minWidth: 180 }}>
+                              <div className="emp-cell-user" style={{ flex: 1, minWidth: 160 }}>
+                                <span className={`emp-avatar ${memberTheme.avatar}`} style={{ width: 32, height: 32, fontSize: 12 }}>{initials(member.name)}</span>
                                 <div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                                     <strong style={{ color: '#2e1a2e' }}>{member.name}</strong>
@@ -805,7 +833,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                   <label htmlFor="acct-brand-name">1. Account / Brand Name</label>
                   <input
                     id="acct-brand-name"
-                    placeholder="e.g. Sujata, Shivaji, Prestige"
+                    placeholder="Enter brand or account name"
                     value={brandInput}
                     onChange={e => setBrandInput(e.target.value)}
                   />
@@ -847,6 +875,27 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                           onClick={() => togglePick(pickedQcom, setPickedQcom, p)}
                         >
                           {on ? '✓ ' : '+ '}{p}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="acct-preset-label" style={{ marginBottom: 6 }}>
+                    Select Social Media channels (quick add)
+                  </div>
+                  <div className="acct-toggle-row">
+                    {SOCIAL_PRESETS.map(p => {
+                      const active = otherInput.toLowerCase() === p.toLowerCase();
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`acct-toggle-chip${active ? ' selected' : ''}`}
+                          onClick={() => setOtherInput(active ? '' : p)}
+                        >
+                          {active ? '✓ ' : '+ '}{p}
                         </button>
                       );
                     })}
