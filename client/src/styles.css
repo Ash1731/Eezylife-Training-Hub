@@ -14033,7 +14033,7 @@ select {
 }
 
 .sidebar:not(.is-collapsed) .sidebar-nav-list {
-  gap: 5px;
+  gap: 8px;
 }
 
 .sidebar:not(.is-collapsed) .nav-item {
@@ -14107,21 +14107,21 @@ select {
 }
 
 .sidebar.is-collapsed .sidebar-nav-list {
-  gap: 5px;
+  gap: 10px;
 }
 
 .sidebar.is-collapsed .nav-item {
   position: relative;
   width: 44px;
-  height: 40px;
+  height: 38px;
   margin: 0 auto;
   transform: none !important;
 }
 
 .sidebar.is-collapsed .nav-item .nav-icon-wrap {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
   background: rgba(242, 228, 243, 0.055) !important;
   border: 1px solid rgba(210, 167, 200, 0.12) !important;
   transition: transform 0.18s var(--ease-out), background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
@@ -14372,6 +14372,93 @@ html, body {
   .panel {
     border-radius: 12px;
   }
+}
+
+/* ============================================================================
+   EMPLOYEES TABLE FIT (NO SCROLLBAR), ACTION ALIGNMENT & REGISTER MODAL FIT
+   ============================================================================ */
+.emp-table-enhanced {
+  overflow-x: auto;
+}
+
+@media (min-width: 1025px) {
+  .emp-table-enhanced {
+    overflow-x: visible;
+  }
+}
+
+.emp-table-enhanced thead th {
+  padding: 14px 12px;
+}
+
+.emp-table-enhanced tbody td {
+  padding: 14px 12px;
+}
+
+.emp-table-enhanced .emp-cell-user {
+  min-width: 0;
+  gap: 10px;
+}
+
+.emp-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.emp-table-enhanced .emp-email-chip {
+  padding: 4px 8px;
+  font-size: 12px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emp-table-enhanced .emp-email-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emp-table-enhanced .emp-row-actions {
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.emp-table-enhanced .emp-row-actions .btn {
+  height: 31px;
+  min-height: 31px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.emp-table-enhanced .emp-row-actions .btn-danger.btn-sm {
+  padding: 0 8px;
+}
+
+/* Ensure Register New Team Member Modal never clips top/bottom on compact viewports */
+.emp-reg-modal {
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+}
+
+.emp-reg-head,
+.emp-reg-footer {
+  flex-shrink: 0;
+}
+
+.emp-reg-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d2a7c8 #faf4fa;
 }
 
 .app-footer-full {

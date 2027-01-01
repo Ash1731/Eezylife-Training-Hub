@@ -1149,7 +1149,10 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               <button
                 type="button"
                 className={`btn btn-sm ${showAddEmp ? 'aa-hero-btn' : 'btn-primary'}`}
-                onClick={() => setShowAddEmp(s => !s)}
+                onClick={() => {
+                  setAddCustomDesig(false);
+                  setShowAddEmp(s => !s);
+                }}
               >
                 {showAddEmp ? (
                   <>
@@ -1450,7 +1453,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   <th>Designation</th>
                   <th>Work Email</th>
                   <th>Account</th>
-                  <th>Actions</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -1479,7 +1482,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                             {initials}
                           </span>
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                            <div className="emp-name-line">
                               <strong className={isAdminRole ? 'emp-name-admin' : 'emp-name-plain'}>{emp.name}</strong>
                               {isAdminRole && <span className="emp-admin-pill">Admin</span>}
                               {isSelf && <span className="me-tag">You</span>}
@@ -1541,8 +1544,13 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                             <IconEdit size={13} />
                             Edit
                           </button>
-                          <button type="button" className="btn btn-sm" onClick={() => resetEmployeePassword(emp)}>
-                            Reset pass
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => resetEmployeePassword(emp)}
+                            title="Reset & email temporary password"
+                          >
+                            Reset
                           </button>
                           {!isSelf && (
                             <button type="button" className="btn btn-sm" onClick={() => toggleActive(emp)}>
