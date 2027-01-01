@@ -136,8 +136,8 @@ export default function Layout({
           </Link>
           {activeNavLabel && (
             <span className="topbar-active-section" title={`Current section: ${activeNavLabel}`}>
-              <span className="topbar-sep">/</span>
-              {activeNavLabel}
+              <span className="topbar-sep">›</span>
+              <span>{activeNavLabel}</span>
             </span>
           )}
         </div>

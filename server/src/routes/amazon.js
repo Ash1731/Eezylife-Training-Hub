@@ -191,7 +191,7 @@ router.get('/ext-status', async (req, res) => {
   }
   const meta = readExtensionMeta();
   const [users, asinCounts] = await Promise.all([
-    User.find({ email: { $ne: 'your.name@yourcompany.com' } })
+    User.find({ email: { $nin: ['your.name@yourcompany.com', 'admin@example.com'] } })
       .select('name email role department designation active extensionStatus createdAt')
       .sort({ 'extensionStatus.lastSeenAt': -1, name: 1 })
       .lean(),

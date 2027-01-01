@@ -7,6 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const extDir = path.join(rootDir, 'chrome-extension');
 const outFile = path.join(rootDir, 'client', 'public', 'eezylife-amazon.user.js');
+const payloadOutFile = path.join(rootDir, 'client', 'public', 'eezylife-amazon-payload.json');
 const zipOutFile = path.join(rootDir, 'client', 'public', 'eezylife-amazon-extension.zip');
 const serverMetaFile = path.join(rootDir, 'server', 'src', 'extension-meta.json');
 
@@ -451,24 +452,87 @@ const userscript = `// ==UserScript==
   window.__EEZY_VERSION__ = '${EXT_VERSION}';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
-  // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
-${indiaMapJs}
+  function cmpCloudVer(a = '0.0.0', b = '0.0.0') {
+    const pa = String(a).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    const pb = String(b).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+      if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+    }
+    return 0;
+  }
+
+  function injectCssString(cssStr) {
+    if (!cssStr) return;
+    if (typeof GM_addStyle === 'function') {
+      GM_addStyle(cssStr);
+    } else {
+      const st = document.createElement('style');
+      st.textContent = cssStr;
+      document.head.appendChild(st);
+    }
+  }
 
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Eezylife: Sign In / Account', openLoginModal);
     GM_registerMenuCommand('Eezylife: Sign Out', () => gmRemove(['eezyToken', 'eezyUser']));
   }
 
-  // Run the exact extension content script with GM-backed chrome + fetch shims
-  (function (chrome, fetch) {
+  // Run cached cloud payload if newer than bundled version; otherwise run bundled script immediately
+  const cachedCloud = GM_getValue('eezyCloudPayload', null);
+  let ranCloud = false;
+  if (cachedCloud && cachedCloud.version && cachedCloud.code && cmpCloudVer(cachedCloud.version, '${EXT_VERSION}') > 0) {
+    try {
+      if (cachedCloud.css) injectCssString(cachedCloud.css);
+      window.__EEZY_VERSION__ = cachedCloud.version;
+      const runner = new Function('chrome', 'fetch', 'window', 'document', cachedCloud.code);
+      runner(chromeShim, eezyFetch, window, document);
+      ranCloud = true;
+    } catch (_) {
+      window.__EEZY_VERSION__ = '${EXT_VERSION}';
+      ranCloud = false;
+    }
+  }
+
+  if (!ranCloud) {
+    // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
+${indiaMapJs}
+    (function (chrome, fetch) {
 ${contentJs}
-  })(chromeShim, eezyFetch);
+    })(chromeShim, eezyFetch);
+  }
+
+  // Silently fetch latest cloud payload in background so all laptops auto-update with zero clicks
+  if (typeof GM_xmlhttpRequest === 'function') {
+    GM_xmlhttpRequest({
+      method: 'GET',
+      url: 'https://eezylife-training-hub.vercel.app/eezylife-amazon-payload.json?t=' + Date.now(),
+      onload: res => {
+        if (!res || res.status < 200 || res.status >= 300) return;
+        try {
+          const payload = JSON.parse(res.responseText || '{}');
+          if (payload && payload.version && payload.code && cmpCloudVer(payload.version, window.__EEZY_VERSION__) > 0) {
+            GM_setValue('eezyCloudPayload', payload);
+          }
+        } catch (_) {}
+      },
+    });
+  }
 })();
 `;
 
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, userscript, 'utf8');
 console.log(`Generated ${outFile} (v${EXT_VERSION}, ${Buffer.byteLength(userscript, 'utf8')} bytes)`);
+
+const cloudPayload = {
+  version: EXT_VERSION,
+  updatedAt: new Date().toISOString(),
+  css: contentCss + '\n' + extraCss,
+  code: `${indiaMapJs}\n${contentJs}`,
+};
+fs.writeFileSync(payloadOutFile, JSON.stringify(cloudPayload), 'utf8');
+console.log(`Generated ${payloadOutFile} (v${EXT_VERSION}, ${Buffer.byteLength(JSON.stringify(cloudPayload), 'utf8')} bytes)`);
 
 // Keep server/src/extension-meta.json synced to chrome-extension/manifest.json version
 try {

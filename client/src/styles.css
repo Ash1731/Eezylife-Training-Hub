@@ -6248,6 +6248,128 @@ table tbody tr:hover {
   color: #7d95ad;
 }
 
+.amz-ext-health-panel {
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #ffffff 0%, #faf5fb 100%);
+  border: 1px solid #d2a7c8;
+  border-left: 4px solid #563054;
+}
+
+.amz-ext-health-main {
+  flex: 1 1 320px;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.amz-ext-health-main h3 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  color: #2e1a2e;
+}
+
+.amz-ext-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  max-width: 360px;
+}
+
+.amz-ext-progress-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: #563054;
+  white-space: nowrap;
+}
+
+.amz-ext-health-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.amz-emp-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.amz-emp-avatar {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f2e4f3 0%, #e7d5e8 100%);
+  border: 1px solid #d2a7c8;
+  color: #563054;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.amz-emp-avatar.is-today {
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%);
+  color: #ffffff;
+  border-color: #563054;
+}
+
+.amz-emp-avatar.is-online {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
+  color: #ffffff;
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28);
+}
+
+.amz-role-pill {
+  display: inline-flex;
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2e1a2e;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #faf5fb;
+  border: 1px solid #e7d5e8;
+}
+
+.amz-ver-pill {
+  display: inline-flex;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2e1a2e;
+  background: #f3eff4;
+  border: 1px solid #d2a7c8;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.amz-activity-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.amz-act-chip {
+  font-size: 12px;
+  color: #563054;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #faf5fb;
+  border: 1px solid #e7d5e8;
+  white-space: nowrap;
+}
+
 @media (max-width: 900px) {
   .aff-inner {
     grid-template-columns: 1fr 1fr;
@@ -7084,6 +7206,128 @@ table tbody tr:hover {
   background: #fffbeb;
   border: 1px solid #fde68a;
   color: #92400e;
+}
+
+.amz-ext-health-panel {
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #ffffff 0%, #faf5fb 100%);
+  border: 1px solid #d2a7c8;
+  border-left: 4px solid #563054;
+}
+
+.amz-ext-health-main {
+  flex: 1 1 320px;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.amz-ext-health-main h3 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  color: #2e1a2e;
+}
+
+.amz-ext-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  max-width: 360px;
+}
+
+.amz-ext-progress-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: #563054;
+  white-space: nowrap;
+}
+
+.amz-ext-health-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.amz-emp-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.amz-emp-avatar {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f2e4f3 0%, #e7d5e8 100%);
+  border: 1px solid #d2a7c8;
+  color: #563054;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.amz-emp-avatar.is-today {
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%);
+  color: #ffffff;
+  border-color: #563054;
+}
+
+.amz-emp-avatar.is-online {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
+  color: #ffffff;
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28);
+}
+
+.amz-role-pill {
+  display: inline-flex;
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2e1a2e;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #faf5fb;
+  border: 1px solid #e7d5e8;
+}
+
+.amz-ver-pill {
+  display: inline-flex;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2e1a2e;
+  background: #f3eff4;
+  border: 1px solid #d2a7c8;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.amz-activity-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.amz-act-chip {
+  font-size: 12px;
+  color: #563054;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #faf5fb;
+  border: 1px solid #e7d5e8;
+  white-space: nowrap;
 }
 
 @media (max-width: 900px) {
@@ -9143,6 +9387,128 @@ table tbody tr:hover {
   padding: 10px 14px;
   font-size: 13px;
   color: #0e2436;
+}
+
+.amz-ext-health-panel {
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #ffffff 0%, #faf5fb 100%);
+  border: 1px solid #d2a7c8;
+  border-left: 4px solid #563054;
+}
+
+.amz-ext-health-main {
+  flex: 1 1 320px;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.amz-ext-health-main h3 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  color: #2e1a2e;
+}
+
+.amz-ext-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  max-width: 360px;
+}
+
+.amz-ext-progress-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: #563054;
+  white-space: nowrap;
+}
+
+.amz-ext-health-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.amz-emp-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.amz-emp-avatar {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f2e4f3 0%, #e7d5e8 100%);
+  border: 1px solid #d2a7c8;
+  color: #563054;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.amz-emp-avatar.is-today {
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%);
+  color: #ffffff;
+  border-color: #563054;
+}
+
+.amz-emp-avatar.is-online {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
+  color: #ffffff;
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28);
+}
+
+.amz-role-pill {
+  display: inline-flex;
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2e1a2e;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #faf5fb;
+  border: 1px solid #e7d5e8;
+}
+
+.amz-ver-pill {
+  display: inline-flex;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2e1a2e;
+  background: #f3eff4;
+  border: 1px solid #d2a7c8;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.amz-activity-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.amz-act-chip {
+  font-size: 12px;
+  color: #563054;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #faf5fb;
+  border: 1px solid #e7d5e8;
+  white-space: nowrap;
 }
 
 @media (max-width: 900px) {
@@ -12944,6 +13310,128 @@ select {
   background: #f8fafc;
 }
 
+.amz-ext-health-panel {
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #ffffff 0%, #faf5fb 100%);
+  border: 1px solid #d2a7c8;
+  border-left: 4px solid #563054;
+}
+
+.amz-ext-health-main {
+  flex: 1 1 320px;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.amz-ext-health-main h3 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  color: #2e1a2e;
+}
+
+.amz-ext-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  max-width: 360px;
+}
+
+.amz-ext-progress-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: #563054;
+  white-space: nowrap;
+}
+
+.amz-ext-health-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.amz-emp-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.amz-emp-avatar {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f2e4f3 0%, #e7d5e8 100%);
+  border: 1px solid #d2a7c8;
+  color: #563054;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.amz-emp-avatar.is-today {
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%);
+  color: #ffffff;
+  border-color: #563054;
+}
+
+.amz-emp-avatar.is-online {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
+  color: #ffffff;
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28);
+}
+
+.amz-role-pill {
+  display: inline-flex;
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2e1a2e;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #faf5fb;
+  border: 1px solid #e7d5e8;
+}
+
+.amz-ver-pill {
+  display: inline-flex;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2e1a2e;
+  background: #f3eff4;
+  border: 1px solid #d2a7c8;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.amz-activity-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.amz-act-chip {
+  font-size: 12px;
+  color: #563054;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #faf5fb;
+  border: 1px solid #e7d5e8;
+  white-space: nowrap;
+}
+
 @media (max-width: 900px) {
   .aa-setup-grid.is-three-col,
   .aa-bk-notes-shots {
@@ -13175,23 +13663,20 @@ select {
 .topbar-active-section {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
+  gap: 8px;
+  font-size: 13px;
   font-weight: 700;
   color: #563054;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: #faf5fb;
-  border: 1px solid #e7d5e8;
   white-space: nowrap;
-  max-width: 210px;
+  max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .topbar-sep {
   color: #a56b9f;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .topbar-center-spacer {
@@ -13458,6 +13943,128 @@ select {
   background: #f2e4f3;
   color: #563054;
   border: 1px solid #d2a7c8;
+}
+
+.amz-ext-health-panel {
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #ffffff 0%, #faf5fb 100%);
+  border: 1px solid #d2a7c8;
+  border-left: 4px solid #563054;
+}
+
+.amz-ext-health-main {
+  flex: 1 1 320px;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.amz-ext-health-main h3 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  color: #2e1a2e;
+}
+
+.amz-ext-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  max-width: 360px;
+}
+
+.amz-ext-progress-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: #563054;
+  white-space: nowrap;
+}
+
+.amz-ext-health-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.amz-emp-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.amz-emp-avatar {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f2e4f3 0%, #e7d5e8 100%);
+  border: 1px solid #d2a7c8;
+  color: #563054;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.amz-emp-avatar.is-today {
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%);
+  color: #ffffff;
+  border-color: #563054;
+}
+
+.amz-emp-avatar.is-online {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
+  color: #ffffff;
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28);
+}
+
+.amz-role-pill {
+  display: inline-flex;
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2e1a2e;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #faf5fb;
+  border: 1px solid #e7d5e8;
+}
+
+.amz-ver-pill {
+  display: inline-flex;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #2e1a2e;
+  background: #f3eff4;
+  border: 1px solid #d2a7c8;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.amz-activity-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.amz-act-chip {
+  font-size: 12px;
+  color: #563054;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #faf5fb;
+  border: 1px solid #e7d5e8;
+  white-space: nowrap;
 }
 
 @media (max-width: 900px) {

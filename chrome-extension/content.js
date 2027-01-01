@@ -41,22 +41,7 @@
   }
 
   function renderUpdateBannerHtml() {
-    if (!remoteExtMeta?.version || compareSemver(EXT_VERSION, remoteExtMeta.version) >= 0) return '';
-    const nextV = esc(remoteExtMeta.version);
-    const scriptUrl = esc(`${remoteExtMeta.userscriptUrl || 'https://eezylife-training-hub.vercel.app/eezylife-amazon.user.js'}?v=${encodeURIComponent(remoteExtMeta.version)}`);
-    const zipUrl = esc(remoteExtMeta.zipUrl || 'https://eezylife-training-hub.vercel.app/eezylife-amazon-extension.zip');
-    const isExtZip = EXT_SOURCE === 'extension';
-    return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px;border-radius:10px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1px solid #f59e0b;color:#78350f;font-size:12px;">
-        <div>
-          <strong>Update Available (v${nextV}):</strong> You are running <code>v${esc(EXT_VERSION)}</code>. ${isExtZip ? 'Install the auto-updating script once so every laptop updates automatically, or grab latest .zip.' : 'Click to install the latest release.'}
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <a href="${scriptUrl}" target="_blank" rel="noreferrer" style="padding:4px 10px;border-radius:7px;background:#563054;color:#ffffff;font-weight:700;text-decoration:none;font-size:11.5px;">Auto-Update Now ↗</a>
-          ${isExtZip ? `<a href="${zipUrl}" target="_blank" rel="noreferrer" style="padding:4px 9px;border-radius:7px;background:#ffffff;color:#78350f;border:1px solid #d97706;font-weight:700;text-decoration:none;font-size:11.5px;">Download .zip</a>` : ''}
-        </div>
-      </div>
-    `;
+    return '';
   }
 
   async function syncRemoteExtensionMeta(force = false) {
