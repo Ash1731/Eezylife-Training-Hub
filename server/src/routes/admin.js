@@ -769,7 +769,7 @@ router.get('/audit-logs', async (req, res) => {
     AuditLog.aggregate([{ $group: { _id: '$category', count: { $sum: 1 } } }]),
   ]);
 
-  const counts = { all: 0, auth: 0, employee: 0, training: 0, compliance: 0, system: 0 };
+  const counts = { all: 0, auth: 0, employee: 0, training: 0, compliance: 0, meeting: 0, amazon: 0, system: 0 };
   for (const g of grouped) {
     counts[g._id] = g.count;
     counts.all += g.count;
