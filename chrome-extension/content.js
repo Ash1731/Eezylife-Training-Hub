@@ -3,7 +3,7 @@
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.41';
+    '2.0.42';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   function getActiveVersion() {
     return (typeof window !== 'undefined' && window.__EEZY_VERSION__) || EXT_VERSION;
@@ -1133,6 +1133,7 @@
     const pincode = pinMatch ? pinMatch[1] : '';
 
     const keywordRows = extractKeywordRows(title, bullets, description);
+    const adsContext = scrapeAdsContext(asin);
     const reviews = scrapeReviews();
     const imageUrl = extractMainImage();
 
@@ -1174,8 +1175,168 @@
       pincode,
       keywordRows,
       keywords: keywordRows.slice(0, 20).map(k => k.term),
+      adsContext,
       reviews,
       scannedAt: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    };
+  }
+
+  function scrapeAdsContext(ownAsin) {
+    const sponsoredBoxes = document.querySelectorAll('#sp_detail, #sp_detail2, #sp_detail_thematic, [id*="sp_detail"], [data-a-carousel-options*="sp_"]');
+    const seen = new Set([ownAsin]);
+    const competitors = [];
+
+    const candidateRoots = [
+      ...Array.from(sponsoredBoxes),
+      ...Array.from(document.querySelectorAll('#similarities_feature_div, #HLCXComparisonWidget_feature_div, #comparison_feature_div')),
+    ];
+
+    for (const root of candidateRoots) {
+      const isSp = /sp_detail|sponsored/i.test(`${root.id || ''} ${root.className || ''}`);
+      root.querySelectorAll('[data-asin], li.a-carousel-card a[href*="/dp/"]').forEach(node => {
+        if (competitors.length >= 10) return;
+        const href = node.getAttribute?.('href') || '';
+        const rawAsin = (node.getAttribute?.('data-asin') || (href.match(/\/dp\/([A-Z0-9]{10})/i)?.[1] || '')).trim().toUpperCase();
+        if (!/^[A-Z0-9]{10}$/.test(rawAsin) || seen.has(rawAsin)) return;
+        seen.add(rawAsin);
+        const card = node.closest('li.a-carousel-card, [data-asin], td, .a-box') || node;
+        const txt = cleanNodeText(card);
+        const priceM = txt.match(/₹\s*([\d,]+(?:\.\d{1,2})?)/);
+        const rateM = txt.match(/([1-5](?:\.\d)?)\s*(?:out of 5|★)/i);
+        const titleEl = card.querySelector('.sponsored-products-truncator-truncated, .a-truncate-full, [title], a span');
+        const cTitle = cleanNodeText(titleEl).slice(0, 72) || `Competitor ${rawAsin}`;
+        competitors.push({
+          asin: rawAsin,
+          title: cTitle,
+          price: priceM ? Math.round(parseNumber(priceM[1])) : 0,
+          rating: rateM ? Number(rateM[1]) : 0,
+          sponsored: isSp || /sponsored/i.test(txt),
+        });
+      });
+    }
+
+    const spAdBadgeCount = document.querySelectorAll('#sp_detail, #sp_detail2, #sp_detail_thematic, [id*="sp_detail"]').length;
+    return {
+      competitors,
+      sponsoredWidgets: spAdBadgeCount,
+      competitionLevel: spAdBadgeCount >= 2 || competitors.filter(c => c.sponsored).length >= 5
+        ? 'High'
+        : spAdBadgeCount === 1 || competitors.length >= 3
+          ? 'Moderate'
+          : 'Low',
+    };
+  }
+
+  function computeAdsAnalysis(p, lqi, profState, aState) {
+    const sp = Number(p.sellingPrice) || 500;
+    const prof = calcProfit({ price: sp, ...profState, adPct: 0 });
+    const breakEvenAcos = Math.max(5, Number(prof.acos) || 22);
+    const targetAcos = Math.max(4, Math.min(80, Number(aState.targetAcos) || 18));
+    const cvr = Math.max(2, Math.min(35, Number(aState.cvrPct) || 10));
+    const goal = aState.goal || 'balanced';
+    const modeMult = goal === 'launch' ? 1.28 : goal === 'profit' ? 0.78 : 1.0;
+
+    // Max CPC before losing profit = SP * (BreakEven ACoS%) * (CVR%)
+    const maxBreakEvenCpc = Math.max(2, +(sp * (breakEvenAcos / 100) * (cvr / 100)).toFixed(2));
+    // Target CPC bid = SP * (Target ACoS%) * (CVR%) * mode
+    const rawTargetCpc = +(sp * (targetAcos / 100) * (cvr / 100) * modeMult).toFixed(2);
+    const baseBid = Math.max(2.5, Math.min(goal === 'launch' ? maxBreakEvenCpc * 1.15 : maxBreakEvenCpc, rawTargetCpc));
+
+    // Daily Budget heuristic based on price, BSR velocity, and campaign goal
+    const bsr = Number(p.bsr) || 0;
+    const velBase = bsr > 0 && bsr <= 500 ? 1500 : bsr > 0 && bsr <= 3000 ? 950 : bsr > 0 && bsr <= 15000 ? 600 : 400;
+    const priceScale = sp >= 2000 ? 1.35 : sp >= 1000 ? 1.15 : 1.0;
+    const totalDailyBudget = Math.round((velBase * priceScale * modeMult) / 50) * 50;
+
+    const exactBudget = Math.round(totalDailyBudget * 0.45);
+    const phraseBudget = Math.round(totalDailyBudget * 0.35);
+    const autoPatBudget = Math.max(100, totalDailyBudget - exactBudget - phraseBudget);
+
+    const allSourceKw = [
+      ...customKeywords.map(term => ({ term, ngram: term.trim().split(/\s+/).length || 2, count: 1, inT: true, inB: true, inD: false, weight: 8, relevancy: 'High' })),
+      ...(p.keywordRows || []),
+    ];
+
+    const topKeywords = allSourceKw.slice(0, 32).map((k, idx) => {
+      const matchType = k.ngram >= 2 && (k.inT || k.weight >= 7 || idx < 6)
+        ? 'Exact'
+        : k.ngram >= 2
+          ? 'Phrase'
+          : 'Broad';
+      const matchFactor = matchType === 'Exact' ? 1.14 : matchType === 'Phrase' ? 0.94 : 0.76;
+      const intentBoost = k.inT ? 1.08 : 0.95;
+      const suggestedBid = Math.max(2, +(baseBid * matchFactor * intentBoost).toFixed(2));
+      const minBid = Math.max(1.5, +(suggestedBid * 0.72).toFixed(2));
+      const maxBid = +(suggestedBid * 1.32).toFixed(2);
+      const priority = idx < 6 ? 'Core Winner' : idx < 16 ? 'Scale' : 'Test';
+      const poolBudget = matchType === 'Exact' ? exactBudget : matchType === 'Phrase' ? phraseBudget : autoPatBudget;
+      const kwDailyBudget = Math.max(60, Math.round((poolBudget / (matchType === 'Exact' ? 5 : matchType === 'Phrase' ? 6 : 8)) / 10) * 10);
+      const estClicks = Math.max(3, Math.round(kwDailyBudget / Math.max(1, suggestedBid)));
+      return {
+        term: k.term,
+        ngram: k.ngram,
+        inT: k.inT,
+        inB: k.inB,
+        inD: k.inD,
+        weight: k.weight,
+        matchType,
+        minBid,
+        maxBid,
+        suggestedBid,
+        kwDailyBudget,
+        estClicks,
+        priority,
+      };
+    });
+
+    const campaigns = [
+      {
+        name: 'SP · Exact Match Winners',
+        share: '45% Budget',
+        budget: exactBudget,
+        bidding: lqi.score >= 8 && p.rating >= 4.0 ? 'Dynamic Bids – Up & Down (+25% Top of Search)' : 'Dynamic Bids – Down Only',
+        targetCount: topKeywords.filter(k => k.matchType === 'Exact').length,
+        desc: 'High-intent buying terms found directly in Title & primary Bullets for profitable ACOS.',
+      },
+      {
+        name: 'SP · Phrase Discovery',
+        share: '35% Budget',
+        budget: phraseBudget,
+        bidding: 'Dynamic Bids – Down Only',
+        targetCount: topKeywords.filter(k => k.matchType === 'Phrase').length,
+        desc: 'Captures long-tail buyer phrasing variations to harvest new converting exact search terms.',
+      },
+      {
+        name: 'SP · Auto + Competitor ASIN PAT',
+        share: '20% Budget',
+        budget: autoPatBudget,
+        bidding: 'Fixed / Down Only (Close + Substitutes + PAT)',
+        targetCount: Math.max(4, p.adsContext?.competitors?.length || 4),
+        desc: 'Targets rival listings on your page with Product Targeting + Amazon Auto discovery.',
+      },
+    ];
+
+    const warnings = [];
+    if (p.isOutOfStock || !p.hasBuyBox) warnings.push('Buy Box missing / Out of Stock — pause Sponsored Ads until inventory & Buy Box recover.');
+    if (lqi.score < 7) warnings.push(`Listing LQI is ${lqi.score}/10 — improve images/bullets/A+ before aggressive scaling to avoid wasted clicks.`);
+    if ((p.rating || 0) > 0 && p.rating < 3.8) warnings.push(`Rating (${p.rating}★) is below 3.8★ — keep bids conservative until review rating improves.`);
+    if (targetAcos > breakEvenAcos) warnings.push(`Target ACoS (${targetAcos}%) exceeds your Break-Even ACoS (${breakEvenAcos}%) — lower target ACoS or raise price.`);
+    if (warnings.length === 0) warnings.push('Listing health (LQI), Buy Box & margin are ready — safe to launch Exact Winners + Competitor PAT.');
+
+    const negativeStarters = ['free', 'used', 'second hand', 'refurbished', 'repair', 'spare part', 'cheap', 'fake', 'diy', 'wholesale', 'manual pdf'];
+
+    return {
+      breakEvenAcos,
+      targetAcos,
+      cvr,
+      maxBreakEvenCpc,
+      baseBid: +baseBid.toFixed(2),
+      totalDailyBudget,
+      campaigns,
+      topKeywords,
+      warnings,
+      negativeStarters,
+      patBid: +(baseBid * 0.85).toFixed(2),
     };
   }
 
@@ -1343,6 +1504,7 @@
   let customKeywords = [];
   let kwSearch = '';
   let profitState = { cogs: 350, refPct: 9, ship: 65, gstPct: 0, misc: 2, adPct: 5, zeroRefUnder1k: true, brandTag: '' };
+  let adsState = { targetAcos: 18, cvrPct: 10, goal: 'balanced', matchFilter: 'all', kwSearch: '' };
   let deliveryView = 'map'; // 'map' | 'table'
   let selectedStateCode = '';
   let stateOrdersMap = {}; // { [ASIN]: { [stateCode]: unitsSold } }
@@ -1635,8 +1797,9 @@
     const searchTerms = buildSearchTerms250(p.keywordRows);
     const bytes = new Blob([searchTerms]).size;
     const prof = calcProfit({ price: p.sellingPrice, ...profitState });
+    const adsPlan = computeAdsAnalysis(p, lqi, profitState, adsState);
 
-    const tabTitle = activeModalTab === 'delivery' ? 'Delivery Timelines' : activeModalTab === 'keywords' ? 'Product Keyword Tracker' : activeModalTab === 'profit' ? 'FBA / Easy Ship Profit Calculator (₹)' : activeModalTab === 'reviews' ? 'Review Insights' : 'LQI Score Breakdown';
+    const tabTitle = activeModalTab === 'delivery' ? 'Delivery Timelines' : activeModalTab === 'keywords' ? 'Product Keyword Tracker' : activeModalTab === 'ads' ? 'Ads & PPC Bid Analysis' : activeModalTab === 'profit' ? 'FBA / Easy Ship Profit Calculator (₹)' : activeModalTab === 'reviews' ? 'Review Insights' : 'LQI Score Breakdown';
 
     // Reuse persistent modal shell so switching tabs is 100% flicker-free and smooth!
     let bg = document.getElementById('eezy-modal-backdrop');
@@ -1696,12 +1859,13 @@
         <button class="eezy-m-tab ${activeModalTab === 'lqi' ? 'active' : ''}" data-mtab="lqi">LQI Score (${lqi.score}/10)</button>
         <button class="eezy-m-tab ${activeModalTab === 'delivery' ? 'active' : ''}" data-mtab="delivery">Delivery Timelines</button>
         <button class="eezy-m-tab ${activeModalTab === 'keywords' ? 'active' : ''}" data-mtab="keywords">Keywords (${allKw.length})</button>
+        <button class="eezy-m-tab ${activeModalTab === 'ads' ? 'active' : ''}" data-mtab="ads">Ads Analysis (${adsPlan.topKeywords.length})</button>
         <button class="eezy-m-tab ${activeModalTab === 'profit' ? 'active' : ''}" data-mtab="profit">Profit Calc (₹)</button>
         <button class="eezy-m-tab ${activeModalTab === 'reviews' ? 'active' : ''}" data-mtab="reviews">Reviews (${p.reviews.items.length || p.reviews.topics?.length || 0})</button>
       `;
     }
 
-    const TAB_ORDER = ['lqi', 'delivery', 'keywords', 'profit', 'reviews'];
+    const TAB_ORDER = ['lqi', 'delivery', 'keywords', 'ads', 'profit', 'reviews'];
     const bodyEl = document.getElementById('eezy-m-body');
     const prevIdx = TAB_ORDER.indexOf(lastModalTab);
     const nextIdx = TAB_ORDER.indexOf(activeModalTab);
@@ -1969,7 +2133,153 @@
             <div style="font-size:11px;color:#64748b;">
               Legend: <strong>T</strong> = Title · <strong>B</strong> = Bullet Points · <strong>D</strong> = Description. Real keywords extracted directly from this listing (no fake search volume estimates).
             </div>
-          ` : activeModalTab === 'profit' ? `
+          ` : activeModalTab === 'ads' ? (() => {
+            const visibleKw = adsPlan.topKeywords.filter(k => {
+              if (adsState.matchFilter !== 'all' && k.matchType.toLowerCase() !== adsState.matchFilter) return false;
+              if (adsState.kwSearch && !k.term.toLowerCase().includes(adsState.kwSearch)) return false;
+              return true;
+            });
+            const competitors = p.adsContext?.competitors || [];
+            return `
+              <div class="eezy-ads-banner">
+                <div>
+                  <strong>Amazon.in Sponsored Ads &amp; Bid Planner</strong> · Competition Detected: <strong>${esc(p.adsContext?.competitionLevel || 'Moderate')}</strong> (${p.adsContext?.sponsoredWidgets || 0} sponsored placements · ${competitors.length} rival ASINs found)
+                  <div style="font-size:11px;color:#563054;margin-top:2px;">Note: Amazon does not disclose private seller bids publicly — CPC bids &amp; daily budgets below are <strong>PPC model recommendations</strong> calculated live from your Selling Price, Break-Even ACoS, LQI &amp; BSR velocity.</div>
+                </div>
+                <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                  <button type="button" class="eezy-sbtn" id="eezy-ads-copy-exact">Copy Exact Keywords</button>
+                  <button type="button" class="eezy-sbtn primary" id="eezy-ads-export">↓ Export PPC Plan CSV</button>
+                </div>
+              </div>
+
+              <div class="eezy-ads-ctrl-bar">
+                <div class="eezy-fld">
+                  <label>Target ACoS (%)</label>
+                  <input id="ea-acos" type="number" min="4" max="80" step="1" value="${adsState.targetAcos}" />
+                </div>
+                <div class="eezy-fld">
+                  <label>Est. Conversion Rate (CVR %)</label>
+                  <input id="ea-cvr" type="number" min="2" max="35" step="0.5" value="${adsState.cvrPct}" />
+                </div>
+                <div class="eezy-fld">
+                  <label>Product Yield / COGS (₹)</label>
+                  <input id="ea-cogs" type="number" min="0" value="${profitState.cogs}" />
+                </div>
+                <div class="eezy-fld">
+                  <label>Campaign Strategy</label>
+                  <select id="ea-goal">
+                    <option value="balanced" ${adsState.goal === 'balanced' ? 'selected' : ''}>Balanced Scale (Recommended)</option>
+                    <option value="launch" ${adsState.goal === 'launch' ? 'selected' : ''}>Aggressive Launch (Top Rank)</option>
+                    <option value="profit" ${adsState.goal === 'profit' ? 'selected' : ''}>Profit Defense (Low ACoS)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="eezy-deliv-kpis">
+                <div class="eezy-dkpi"><small>Recommended Daily Budget</small><strong id="ea-tot-budget">₹${adsPlan.totalDailyBudget.toLocaleString('en-IN')}/day</strong></div>
+                <div class="eezy-dkpi"><small>Suggested Target Bid</small><strong id="ea-base-bid">₹${adsPlan.baseBid} / click</strong></div>
+                <div class="eezy-dkpi"><small>Max Break-Even CPC</small><strong id="ea-max-cpc" style="color:#047857;">₹${adsPlan.maxBreakEvenCpc} / click</strong></div>
+                <div class="eezy-dkpi"><small>Break-Even ACoS Ceiling</small><strong id="ea-be-acos">${adsPlan.breakEvenAcos}%</strong></div>
+              </div>
+
+              <div class="eezy-ads-camp-grid" id="ea-camp-grid">
+                ${adsPlan.campaigns.map(c => `
+                  <div class="eezy-ads-camp-card">
+                    <div class="eezy-ads-camp-top">
+                      <strong style="font-size:12.5px;color:#2E1A2E;">${esc(c.name)}</strong>
+                      <span class="eezy-ads-camp-share">${esc(c.share)}</span>
+                    </div>
+                    <div style="font-size:19px;font-weight:800;color:#563054;">₹${c.budget.toLocaleString('en-IN')}<span style="font-size:11.5px;font-weight:600;color:#7D4A78;"> / day</span></div>
+                    <div style="font-size:11px;font-weight:700;color:#047857;">${esc(c.bidding)}</div>
+                    <div style="font-size:11.5px;color:#475569;line-height:1.4;">${esc(c.desc)} (${c.targetCount} targets)</div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="eezy-kw-toolbar">
+                <div style="display:flex;gap:8px;align-items:center;flex:1;flex-wrap:wrap;">
+                  <input id="ea-kw-search" type="search" placeholder="Filter targeting keywords…" value="${esc(adsState.kwSearch)}" style="flex:1;min-width:170px;padding:7px 11px;border:1px solid #D2A7C8;border-radius:8px;font-size:12.5px;" />
+                  ${['all', 'exact', 'phrase', 'broad'].map(m => `
+                    <button type="button" class="eezy-sbtn ${adsState.matchFilter === m ? 'primary' : ''}" data-ea-match="${m}">${m === 'all' ? 'All Match' : m.charAt(0).toUpperCase() + m.slice(1)}</button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="eezy-kw-table-wrap">
+                <table class="eezy-kw-table">
+                  <thead>
+                    <tr>
+                      <th>Target Keyword</th>
+                      <th style="text-align:center;">Match Type</th>
+                      <th style="text-align:right;">Bid Range (₹)</th>
+                      <th style="text-align:right;">Suggested Bid</th>
+                      <th style="text-align:right;">Daily Budget</th>
+                      <th style="text-align:center;">Est. Clicks/Day</th>
+                      <th style="text-align:center;">Priority</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ea-kw-tbody">
+                    ${visibleKw.map(k => `
+                      <tr>
+                        <td>
+                          <strong>${esc(k.term)}</strong>
+                          <div style="font-size:10.5px;color:#7D4A78;">${k.inT ? 'Title' : k.inB ? 'Bullets' : 'Description'} · ${k.ngram}-gram</div>
+                        </td>
+                        <td style="text-align:center;"><span class="eezy-match-pill ${k.matchType.toLowerCase()}">${k.matchType}</span></td>
+                        <td style="text-align:right;color:#563054;">₹${k.minBid} – ₹${k.maxBid}</td>
+                        <td style="text-align:right;"><strong style="color:#2E1A2E;">₹${k.suggestedBid}</strong></td>
+                        <td style="text-align:right;"><strong>₹${k.kwDailyBudget}/day</strong></td>
+                        <td style="text-align:center;">~${k.estClicks}</td>
+                        <td style="text-align:center;"><span class="eezy-lqi-pill ${k.priority === 'Core Winner' ? 'high' : k.priority === 'Scale' ? 'med' : 'low'}">${k.priority}</span></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="eezy-ads-subgrid">
+                <div class="eezy-ads-box">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                    <strong style="font-size:13px;color:#2E1A2E;">Live Competitor ASIN Targeting (PAT · ${competitors.length})</strong>
+                    <button type="button" class="eezy-sbtn" id="eezy-ads-copy-pat" ${competitors.length === 0 ? 'disabled' : ''}>Copy ASINs</button>
+                  </div>
+                  <div style="font-size:11.5px;color:#563054;">Target these competitor ASINs detected on this page at <strong>₹${adsPlan.patBid}/click</strong>:</div>
+                  ${competitors.length === 0 ? `
+                    <div style="font-size:11.5px;color:#64748b;padding:8px 0;">Scroll Amazon page down once to load Sponsored carousel ASINs, then click refresh.</div>
+                  ` : `
+                    <div class="eezy-ads-pat-list">
+                      ${competitors.map(c => `
+                        <div class="eezy-ads-pat-row">
+                          <div style="min-width:0;">
+                            <a href="https://www.amazon.in/dp/${c.asin}" target="_blank" rel="noreferrer" style="font-weight:800;color:#563054;text-decoration:none;">${c.asin} ↗</a>
+                            <span style="font-size:10.5px;color:#64748b;margin-left:5px;">${c.sponsored ? 'Sponsored' : 'Related'}</span>
+                            <div style="font-size:11px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;">${esc(c.title)}</div>
+                          </div>
+                          <div style="text-align:right;white-space:nowrap;">
+                            <strong>${c.price ? `₹${c.price.toLocaleString('en-IN')}` : '—'}</strong>
+                            ${c.rating ? `<div style="font-size:10.5px;color:#d97706;">${c.rating}★</div>` : ''}
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  `}
+                </div>
+
+                <div class="eezy-ads-box">
+                  <strong style="font-size:13px;color:#2E1A2E;">Ad-Readiness Guardrails &amp; Negative Keywords</strong>
+                  <div style="display:grid;gap:6px;">
+                    ${adsPlan.warnings.map(w => `
+                      <div style="font-size:11.5px;padding:7px 9px;border-radius:8px;background:#FAF5FB;border:1px solid #D2A7C8;color:#2E1A2E;line-height:1.4;">• ${esc(w)}</div>
+                    `).join('')}
+                  </div>
+                  <div style="font-size:11px;font-weight:700;color:#563054;margin-top:4px;">Starter Negative Phrase List (prevent wasted clicks):</div>
+                  <div class="eezy-neg-wrap">
+                    ${adsPlan.negativeStarters.map(n => `<span class="eezy-neg-chip">-${esc(n)}</span>`).join('')}
+                  </div>
+                </div>
+              </div>
+            `;
+          })() : activeModalTab === 'profit' ? `
             <div class="eezy-prof-grid">
               <div style="display:grid;gap:10px;">
                 <div class="eezy-form-row">
@@ -2357,6 +2667,86 @@
       };
     }
 
+    if (activeModalTab === 'ads') {
+      const bindAdsNum = (id, setter) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.onchange = () => {
+          const v = parseFloat(el.value);
+          if (Number.isFinite(v) && v >= 0) setter(v);
+          renderModal();
+        };
+      };
+      bindAdsNum('ea-acos', v => { adsState.targetAcos = Math.max(4, Math.min(80, v)); });
+      bindAdsNum('ea-cvr', v => { adsState.cvrPct = Math.max(2, Math.min(35, v)); });
+      bindAdsNum('ea-cogs', v => { profitState.cogs = v; });
+
+      const goalEl = document.getElementById('ea-goal');
+      if (goalEl) goalEl.onchange = () => { adsState.goal = goalEl.value; renderModal(); };
+
+      const kwSrch = document.getElementById('ea-kw-search');
+      if (kwSrch) {
+        kwSrch.oninput = () => {
+          adsState.kwSearch = kwSrch.value.trim().toLowerCase();
+          const tbody = document.getElementById('ea-kw-tbody');
+          if (!tbody) return;
+          const rows = adsPlan.topKeywords.filter(k => {
+            if (adsState.matchFilter !== 'all' && k.matchType.toLowerCase() !== adsState.matchFilter) return false;
+            if (adsState.kwSearch && !k.term.toLowerCase().includes(adsState.kwSearch)) return false;
+            return true;
+          });
+          tbody.innerHTML = rows.map(k => `
+            <tr>
+              <td><strong>${esc(k.term)}</strong><div style="font-size:10.5px;color:#7D4A78;">${k.inT ? 'Title' : k.inB ? 'Bullets' : 'Description'} · ${k.ngram}-gram</div></td>
+              <td style="text-align:center;"><span class="eezy-match-pill ${k.matchType.toLowerCase()}">${k.matchType}</span></td>
+              <td style="text-align:right;color:#563054;">₹${k.minBid} – ₹${k.maxBid}</td>
+              <td style="text-align:right;"><strong style="color:#2E1A2E;">₹${k.suggestedBid}</strong></td>
+              <td style="text-align:right;"><strong>₹${k.kwDailyBudget}/day</strong></td>
+              <td style="text-align:center;">~${k.estClicks}</td>
+              <td style="text-align:center;"><span class="eezy-lqi-pill ${k.priority === 'Core Winner' ? 'high' : k.priority === 'Scale' ? 'med' : 'low'}">${k.priority}</span></td>
+            </tr>
+          `).join('');
+        };
+      }
+
+      bg.querySelectorAll('[data-ea-match]').forEach(btn => {
+        btn.onclick = () => {
+          adsState.matchFilter = btn.dataset.eaMatch;
+          renderModal();
+        };
+      });
+
+      const copyExact = document.getElementById('eezy-ads-copy-exact');
+      if (copyExact) {
+        copyExact.onclick = () => {
+          const exactTerms = adsPlan.topKeywords.filter(k => k.matchType === 'Exact').map(k => k.term);
+          navigator.clipboard?.writeText(exactTerms.join('\n'));
+          setStatus(`✓ Copied ${exactTerms.length} Exact target keywords!`, false);
+        };
+      }
+
+      const copyPat = document.getElementById('eezy-ads-copy-pat');
+      if (copyPat) {
+        copyPat.onclick = () => {
+          const asins = (p.adsContext?.competitors || []).map(c => c.asin);
+          navigator.clipboard?.writeText(asins.join('\n'));
+          setStatus(`✓ Copied ${asins.length} competitor ASINs for PAT campaign!`, false);
+        };
+      }
+
+      const expAds = document.getElementById('eezy-ads-export');
+      if (expAds) {
+        expAds.onclick = () => {
+          downloadCsv(
+            `ppc-ads-plan-${p.asin}.csv`,
+            ['Keyword', 'Match Type', 'Min Bid (INR)', 'Suggested Bid (INR)', 'Max Bid (INR)', 'Recommended Daily Budget (INR)', 'Est Daily Clicks', 'Priority'],
+            adsPlan.topKeywords.map(k => [k.term, k.matchType, k.minBid, k.suggestedBid, k.maxBid, k.kwDailyBudget, k.estClicks, k.priority])
+          );
+          setStatus(`✓ Exported ${adsPlan.topKeywords.length} keyword PPC plan CSV!`, false);
+        };
+      }
+    }
+
     if (activeModalTab === 'profit') {
       // Update ONLY the computed outputs in-place — NEVER call renderModal() while typing!
       const updateProfitOutputs = () => {
@@ -2588,6 +2978,7 @@
           <div class="eezy-strip-actions">
             <button type="button" class="eezy-sbtn" id="eezy-s-deliv">🚚 Delivery Timelines</button>
             <button type="button" class="eezy-sbtn" id="eezy-s-kw">⌕ Keywords</button>
+            <button type="button" class="eezy-sbtn" id="eezy-s-ads">📊 Ads Analysis</button>
             <button type="button" class="eezy-sbtn" id="eezy-s-prof">₹ Profit Calc</button>
             <button type="button" class="eezy-sbtn primary" id="eezy-s-save">+ Track Product</button>
           </div>
@@ -2698,6 +3089,7 @@
       });
       strip.querySelector('#eezy-s-deliv').onclick = () => openModal('delivery');
       strip.querySelector('#eezy-s-kw').onclick = () => openModal('keywords');
+      strip.querySelector('#eezy-s-ads').onclick = () => openModal('ads');
       strip.querySelector('#eezy-s-prof').onclick = () => openModal('profit');
       strip.querySelector('#eezy-cell-lqi').onclick = () => openModal('lqi');
       strip.querySelector('#eezy-cell-kw').onclick = () => openModal('keywords');
@@ -3069,6 +3461,9 @@
       sendExtensionPing(fresh.asin, true);
       profitState.cogs = Math.round(fresh.sellingPrice * 0.35) || 250;
       profitState.brandTag = fresh.brandName;
+      adsState.cvrPct = currentLqi.score >= 8 ? 12 : currentLqi.score >= 6 ? 9 : 6;
+      adsState.matchFilter = 'all';
+      adsState.kwSearch = '';
       selectedTopicLabel = '';
       reviewsNote = '';
       if (fresh.pincode) selectedStateCode = pincodeToStateCode(fresh.pincode) || selectedStateCode;
@@ -3132,6 +3527,13 @@
         zeroRefUnder1k: true,
         brandTag: currentProduct.brandName,
       };
+      adsState = {
+        targetAcos: 18,
+        cvrPct: currentLqi.score >= 8 ? 12 : currentLqi.score >= 6 ? 9 : 6,
+        goal: 'balanced',
+        matchFilter: 'all',
+        kwSearch: '',
+      };
       injectProductTopStrip(currentProduct, currentLqi);
       mountFab();
       startVariationWatcher();
@@ -3189,6 +3591,7 @@
             intelligence: 'lqi',
             lqi: 'lqi',
             keywords: 'keywords',
+            ads: 'ads',
             profit: 'profit',
             reviews: 'reviews',
             delivery: 'delivery',

@@ -33,7 +33,7 @@ chrome.storage.local.get(['eezyToken', 'eezyUser', 'eezyEnabled'], data => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.eezyToken}` },
       body: JSON.stringify({
-        version: chrome.runtime?.getManifest?.().version || '2.0.41',
+        version: chrome.runtime?.getManifest?.().version || '2.0.42',
         source: 'extension',
         isAudit: false,
       }),
@@ -41,7 +41,7 @@ chrome.storage.local.get(['eezyToken', 'eezyUser', 'eezyEnabled'], data => {
   }
 });
 
-const currentVer = chrome.runtime?.getManifest?.().version || '2.0.41';
+const currentVer = chrome.runtime?.getManifest?.().version || '2.0.42';
 const verLabelEl = document.getElementById('p-ext-version');
 if (verLabelEl) verLabelEl.textContent = `v${currentVer} · Live Sync`;
 
@@ -131,7 +131,7 @@ document.getElementById('login-btn').addEventListener('click', async () => {
     fetch(`${API_BASE}/amazon/ext-ping`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.token}` },
-      body: JSON.stringify({ version: chrome.runtime?.getManifest?.().version || '2.0.41', source: 'extension', isAudit: false }),
+      body: JSON.stringify({ version: chrome.runtime?.getManifest?.().version || '2.0.42', source: 'extension', isAudit: false }),
     }).catch(() => {});
     renderAuth({ eezyToken: data.token, eezyUser: data.user, eezyEnabled: enabledEl.checked });
     showMsg('Signed in! Amazon.in audit suite unlocked.');

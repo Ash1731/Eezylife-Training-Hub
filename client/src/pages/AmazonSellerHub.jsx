@@ -44,7 +44,7 @@ function compressBrandLogo(file) {
   });
 }
 
-const BUNDLED_EXT_VERSION = '2.0.41';
+const BUNDLED_EXT_VERSION = '2.0.42';
 
 function maxSemver(...versions) {
   const valid = versions.map(v => String(v || '').trim()).filter(Boolean);
@@ -87,9 +87,14 @@ const EXTENSION_FEATURES = [
     desc: 'Parses live pincode delivery promise dates, Buy Box seller, transit days, and state-wise coverage — zero estimated data.',
   },
   {
+    tag: 'ADS & PPC',
+    title: 'Ads & Keyword Bid Planner',
+    desc: 'Estimates Exact, Phrase & Broad keyword bids (₹), recommended campaign daily budgets, break-even CPC, negative keyword guardrails & competitor ASIN targeting.',
+  },
+  {
     tag: 'REAL-TIME SYNC',
     title: 'Direct Eezylife Hub Sync',
-    desc: 'Heartbeats active status, ASIN saves, and ETA checks back to this portal automatically every 90s and on every focus/save.',
+    desc: 'Heartbeats active status, ASIN saves, and ETA checks back to this portal automatically every 60s and on every focus/save.',
   },
 ];
 
@@ -2695,7 +2700,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                   Every tool runs natively on Amazon.in product &amp; search pages and syncs live to this Seller Hub.
                 </p>
               </div>
-              <span className="badge info">6 Live Modules</span>
+              <span className="badge info">{EXTENSION_FEATURES.length} Live Modules</span>
             </div>
             <div className="amz-ext-features">
               {EXTENSION_FEATURES.map(feat => (
