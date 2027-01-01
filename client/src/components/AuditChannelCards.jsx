@@ -128,6 +128,21 @@ const LinkedInLogo = () => (
   </svg>
 );
 
+export const DEFAULT_ENABLED_PORTALS = {
+  amazon: true,
+  flipkart: false,
+  myntra: false,
+  meesho: false,
+  jiomart: false,
+  blinkit: true,
+  zepto: false,
+  instamart: false,
+  bigbasket: false,
+  instagram: true,
+  facebook: false,
+  linkedin: false,
+};
+
 export const CHANNEL_GROUPS = [
   {
     key: 'ecom',
@@ -135,11 +150,11 @@ export const CHANNEL_GROUPS = [
     subtitle: 'Marketplaces',
     dotColor: '#f59e0b',
     portals: [
-      { id: 'amazon', name: 'Amazon', live: true, Logo: AmazonLogo },
-      { id: 'flipkart', name: 'Flipkart', live: false, Logo: FlipkartLogo },
-      { id: 'myntra', name: 'Myntra', live: false, Logo: MyntraLogo },
-      { id: 'meesho', name: 'Meesho', live: false, Logo: MeeshoLogo },
-      { id: 'jiomart', name: 'JioMart', live: false, Logo: JioMartLogo },
+      { id: 'amazon', name: 'Amazon', Logo: AmazonLogo },
+      { id: 'flipkart', name: 'Flipkart', Logo: FlipkartLogo },
+      { id: 'myntra', name: 'Myntra', Logo: MyntraLogo },
+      { id: 'meesho', name: 'Meesho', Logo: MeeshoLogo },
+      { id: 'jiomart', name: 'JioMart', Logo: JioMartLogo },
     ],
   },
   {
@@ -148,10 +163,10 @@ export const CHANNEL_GROUPS = [
     subtitle: '10-minute delivery apps',
     dotColor: '#eab308',
     portals: [
-      { id: 'blinkit', name: 'Blinkit', live: true, Logo: BlinkitLogo },
-      { id: 'zepto', name: 'Zepto', live: false, Logo: ZeptoLogo },
-      { id: 'instamart', name: 'Instamart', live: false, Logo: InstamartLogo },
-      { id: 'bigbasket', name: 'Big Basket', live: false, Logo: BigBasketLogo },
+      { id: 'blinkit', name: 'Blinkit', Logo: BlinkitLogo },
+      { id: 'zepto', name: 'Zepto', Logo: ZeptoLogo },
+      { id: 'instamart', name: 'Instamart', Logo: InstamartLogo },
+      { id: 'bigbasket', name: 'Big Basket', Logo: BigBasketLogo },
     ],
   },
   {
@@ -160,18 +175,25 @@ export const CHANNEL_GROUPS = [
     subtitle: 'Brand & performance channels',
     dotColor: '#9333ea',
     portals: [
-      { id: 'instagram', name: 'Instagram', live: false, Logo: InstagramLogo },
-      { id: 'facebook', name: 'Facebook', live: false, Logo: FacebookLogo },
-      { id: 'linkedin', name: 'LinkedIn', live: false, Logo: LinkedInLogo },
+      { id: 'instagram', name: 'Instagram', Logo: InstagramLogo },
+      { id: 'facebook', name: 'Facebook', Logo: FacebookLogo },
+      { id: 'linkedin', name: 'LinkedIn', Logo: LinkedInLogo },
     ],
   },
 ];
 
-export default function AuditChannelCards({ selectedPlatform, onSelectPortal }) {
+export default function AuditChannelCards({
+  selectedPlatform,
+  enabledPortals = DEFAULT_ENABLED_PORTALS,
+  isAdmin = false,
+  togglingPortalId = '',
+  onSelectPortal,
+  onTogglePortal,
+}) {
   return (
     <div className="aa-channels-showcase">
       {CHANNEL_GROUPS.map(group => {
-        const liveCount = group.portals.filter(p => p.live).length;
+        const liveCount = group.portals.filter(p => Boolean(enabledPortals[p.id])).length;
         return (
           <section key={group.key} className="aa-channel-section-card">
             <div className="aa-channel-section-head">
@@ -194,23 +216,47 @@ export default function AuditChannelCards({ selectedPlatform, onSelectPortal }) 
 
             <div className="aa-portal-grid">
               {group.portals.map(portal => {
-                const isSelected = portal.live && selectedPlatform === portal.id;
+                const isLive = Boolean(enabledPortals[portal.id]);
+                const isSelected = isLive && selectedPlatform === portal.id;
+                const isBusy = togglingPortalId === portal.id;
                 const Logo = portal.Logo;
                 return (
-                  <button
+                  <div
                     key={portal.id}
-                    type="button"
-                    className={`aa-portal-tile${portal.live ? ' is-live' : ' is-soon'}${isSelected ? ' is-selected' : ''}`}
-                    onClick={() => onSelectPortal?.(portal, group)}
+                    role="button"
+                    tabIndex={0}
+                    className={`aa-portal-tile${isLive ? ' is-live' : ' is-soon'}${isSelected ? ' is-selected' : ''}`}
+                    onClick={() => onSelectPortal?.({ ...portal, live: isLive }, group)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectPortal?.({ ...portal, live: isLive }, group);
+                      }
+                    }}
                   >
-                    <span className={`aa-portal-status${portal.live ? (isSelected ? ' is-active' : ' is-ready') : ' is-coming'}`}>
-                      {isSelected ? 'Active' : portal.live ? 'Live' : 'Coming Soon'}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        className={`aa-admin-portal-toggle${isLive ? ' is-on' : ''}`}
+                        disabled={isBusy}
+                        title={isLive ? `Disable ${portal.name} (mark Coming Soon)` : `Enable ${portal.name} for audit`}
+                        onClick={e => {
+                          e.stopPropagation();
+                          onTogglePortal?.(portal.id, !isLive, portal.name);
+                        }}
+                      >
+                        <span className="aa-toggle-knob" />
+                        <span>{isBusy ? '…' : isLive ? 'On' : 'Off'}</span>
+                      </button>
+                    )}
+                    <span className={`aa-portal-status${isLive ? (isSelected ? ' is-active' : ' is-ready') : ' is-coming'}`}>
+                      {isSelected ? 'Active' : isLive ? 'Live' : 'Coming Soon'}
                     </span>
                     <div className="aa-portal-logo-box">
                       <Logo />
                     </div>
                     <span className="aa-portal-name">{portal.name}</span>
-                  </button>
+                  </div>
                 );
               })}
             </div>

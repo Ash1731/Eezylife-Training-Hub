@@ -17,7 +17,7 @@ import {
   IconTrendingUp,
 } from '../components/Icons.jsx';
 import { exportAccountAuditWorkbook } from '../utils/excelExport.js';
-import AuditChannelCards from '../components/AuditChannelCards.jsx';
+import AuditChannelCards, { CHANNEL_GROUPS, DEFAULT_ENABLED_PORTALS } from '../components/AuditChannelCards.jsx';
 
 const CHANNELS = [
   ['ecom', 'E-Commerce'],
@@ -225,6 +225,83 @@ const BLINKIT_RECOMMENDED_ACTIONS = {
   'Payouts & settlements': 'Reconcile commission, promo co-funding, and damage deductions every payout cycle.',
 };
 
+const INSTAGRAM_AUDIT_SECTIONS = [
+  {
+    pillar: 'Catalog',
+    title: 'Profile & bio optimization',
+    fields: [['Bio & USP clear', YES_NO_PARTLY], ['Link-in-bio / storefront active', YES_NO_PARTLY], ['Branded highlights organized', YES_NO_PARTLY]],
+  },
+  {
+    pillar: 'Growth',
+    title: 'Content mix & Reels cadence',
+    fields: [['Reels published / week'], ['Carousels & product posts / week'], ['Visual brand consistency', YES_NO_PARTLY]],
+  },
+  {
+    pillar: 'Growth',
+    title: 'Engagement rate & reach',
+    fields: [['Avg Reel views'], ['Engagement rate (%)'], ['Saves & shares trend']],
+  },
+  {
+    pillar: 'Growth',
+    title: 'Paid Meta ads & boosted posts',
+    fields: [['Monthly ad spend'], ['CTR / CPC'], ['ROAS / conversions']],
+  },
+  {
+    pillar: 'Growth',
+    title: 'Creator & influencer collabs',
+    fields: [['Creators onboarded'], ['UGC reels live']],
+  },
+  {
+    pillar: 'Catalog',
+    title: 'Instagram Shop & product tags',
+    fields: [['Catalog connected', YES_NO_PARTLY], ['Product tagging on posts', YES_NO_PARTLY]],
+  },
+  {
+    pillar: 'CX',
+    title: 'DM & comment response SLA',
+    fields: [['Avg reply time'], ['Unanswered DMs / comments']],
+  },
+  {
+    pillar: 'CX',
+    title: 'Audience sentiment & feedback',
+    fields: [['Common product questions'], ['Negative feedback handled', YES_NO_PARTLY]],
+  },
+  {
+    pillar: 'Compliance',
+    title: 'Account security & permissions',
+    fields: [['2FA & Business Manager secured', YES_NO_PARTLY], ['Copyright / music rights clean', YES_NO_PARTLY]],
+  },
+  {
+    pillar: 'Growth',
+    title: 'Competitor & trend tracking',
+    fields: [['Top competing handles'], ['Content gaps found']],
+  },
+];
+
+const INSTAGRAM_RECOMMENDED_ACTIONS = {
+  'Profile & bio optimization': 'Refine the bio hook, include a trackable link-in-bio, and organize highlights (Reviews, Bestsellers, Offers).',
+  'Content mix & Reels cadence': 'Publish 4–5 problem-solution Reels + 2 educational carousels weekly in consistent brand styling.',
+  'Engagement rate & reach': 'Hook viewers in the first 2 seconds and add clear save/share CTAs to lift organic distribution.',
+  'Paid Meta ads & boosted posts': 'Scale winning organic Reels inside Ads Manager with Advantage+ shopping or traffic campaigns.',
+  'Creator & Influencer Collabs': 'Seed products to micro-creators monthly to build a steady UGC library.',
+  'Creator & influencer collabs': 'Seed products to micro-creators monthly to build a steady UGC library.',
+  'Instagram Shop & product tags': 'Sync the product catalog so users can tap directly from Reels/posts to purchase.',
+  'DM & comment response SLA': 'Keep DM/comment replies under 4 hours and set automated FAQ quick-replies.',
+  'Audience sentiment & feedback': 'Convert top repeated DM questions into pinned FAQ highlights and product carousels.',
+  'Account security & permissions': 'Enforce 2FA and remove former staff/agency access from Meta Business Suite.',
+  'Competitor & trend tracking': 'Adopt trending audio formats early and bridge content hooks competitors miss.',
+};
+
+const QUICK_PLATFORM_IDS = new Set(['blinkit', 'zepto', 'instamart', 'bigbasket']);
+const SOCIAL_PLATFORM_IDS = new Set(['instagram', 'facebook', 'linkedin']);
+
+const PORTAL_META_BY_ID = CHANNEL_GROUPS.reduce((acc, grp) => {
+  grp.portals.forEach(p => {
+    acc[p.id] = { name: p.name, groupTitle: grp.title, groupKey: grp.key };
+  });
+  return acc;
+}, {});
+
 const toNum = val => {
   const n = parseFloat(String(val ?? '').replace(/[^0-9.]/g, ''));
   return Number.isFinite(n) ? n : NaN;
@@ -324,11 +401,17 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
   const [platform, setPlatform] = useState(() => {
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
-      return raw && JSON.parse(raw).platform === 'blinkit' ? 'blinkit' : 'amazon';
+      const savedPlat = raw ? JSON.parse(raw).platform : '';
+      return savedPlat && PORTAL_META_BY_ID[savedPlat] ? savedPlat : 'amazon';
     } catch {
       return 'amazon';
     }
   });
+  const [enabledPortals, setEnabledPortals] = useState(() => ({
+    ...DEFAULT_ENABLED_PORTALS,
+    ...(getCached('account-audit-portals') || {}),
+  }));
+  const [togglingPortalId, setTogglingPortalId] = useState('');
   const [channels, setChannels] = useState(() => {
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
@@ -405,10 +488,24 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     }
   }
 
+  async function fetchEnabledPortals() {
+    try {
+      const { data } = await api.get('/account-audits/portals');
+      if (data?.portals) {
+        const merged = { ...DEFAULT_ENABLED_PORTALS, ...data.portals };
+        setEnabledPortals(merged);
+        setCached('account-audit-portals', merged);
+      }
+    } catch {
+      // keep cached/defaults
+    }
+  }
+
   useEffect(() => {
     if (!isVisible) return;
     fetchSavedList(Boolean(getCached('account-audits')));
     fetchAmazonCatalog();
+    fetchEnabledPortals();
   }, [isVisible]);
 
   // Quick brand suggestions combined from Seller Hub ASINs, Saved Audits, & Employees
@@ -607,9 +704,20 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     }));
   }
 
-  const activeSections = platform === 'blinkit' ? BLINKIT_AUDIT_SECTIONS : AUDIT_SECTIONS;
-  const activeRecommended = platform === 'blinkit' ? BLINKIT_RECOMMENDED_ACTIONS : RECOMMENDED_ACTIONS;
-  const activePlatformLabel = platform === 'blinkit' ? 'Blinkit · Quick Commerce' : 'Amazon · E-Commerce';
+  const isQuickPlatform = QUICK_PLATFORM_IDS.has(platform);
+  const isSocialPlatform = SOCIAL_PLATFORM_IDS.has(platform);
+  const activeSections = isSocialPlatform
+    ? INSTAGRAM_AUDIT_SECTIONS
+    : isQuickPlatform
+      ? BLINKIT_AUDIT_SECTIONS
+      : AUDIT_SECTIONS;
+  const activeRecommended = isSocialPlatform
+    ? INSTAGRAM_RECOMMENDED_ACTIONS
+    : isQuickPlatform
+      ? BLINKIT_RECOMMENDED_ACTIONS
+      : RECOMMENDED_ACTIONS;
+  const activeMeta = PORTAL_META_BY_ID[platform] || { name: 'Amazon', groupTitle: 'E-Commerce', groupKey: 'ecom' };
+  const activePlatformLabel = `${activeMeta.name} · ${activeMeta.groupTitle}`;
 
   // Metrics & Pillar summary
   const summary = useMemo(() => {
@@ -694,19 +802,39 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
 
   function handleSelectPortal(portal, group) {
     if (!portal.live) {
-      toast?.info(`${portal.name} (${group.title}) audit is coming soon! Currently live: Amazon & Blinkit.`);
+      toast?.info(`${portal.name} (${group.title}) audit is coming soon!${isAdmin ? ' Use the On/Off switch on the card to enable it.' : ''}`);
       return;
     }
-    const nextPlatform = portal.id === 'blinkit' ? 'blinkit' : 'amazon';
+    const nextPlatform = portal.id;
     setPlatform(nextPlatform);
     setChannels({
-      ecom: nextPlatform === 'amazon',
-      quick: nextPlatform === 'blinkit',
-      social: false,
+      ecom: group.key === 'ecom',
+      quick: group.key === 'quick',
+      social: group.key === 'social',
     });
     setPillarFilter('all');
     setSectionFilter('all');
     toast?.success(`Selected ${portal.name} (${group.title}) audit`);
+  }
+
+  async function handleTogglePortal(portalId, nextEnabled, portalName) {
+    if (!isAdmin) return;
+    setTogglingPortalId(portalId);
+    try {
+      const { data } = await api.patch('/account-audits/portals', { portalId, enabled: nextEnabled });
+      const nextMap = { ...DEFAULT_ENABLED_PORTALS, ...(data?.portals || {}), [portalId]: nextEnabled };
+      setEnabledPortals(nextMap);
+      setCached('account-audit-portals', nextMap);
+      if (!nextEnabled && platform === portalId) {
+        const fallback = Object.keys(nextMap).find(k => nextMap[k]) || 'amazon';
+        setPlatform(fallback);
+      }
+      toast?.success(`${portalName} is now ${nextEnabled ? 'enabled (Live)' : 'marked Coming Soon'}.`);
+    } catch (err) {
+      toast?.error(err.response?.data?.message || 'Could not update portal permission');
+    } finally {
+      setTogglingPortalId('');
+    }
   }
 
   async function saveAudit() {
@@ -749,7 +877,10 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       setActiveId(asDuplicate ? null : data._id);
       setAccountName(data.accountName || '');
       setAuditorName(asDuplicate ? (user?.name || '') : (data.auditorName || data.auditor?.name || ''));
-      setPlatform(data.platform === 'blinkit' || data.channels?.quick ? 'blinkit' : 'amazon');
+      const loadedPlat = data.platform && PORTAL_META_BY_ID[data.platform]
+        ? data.platform
+        : (data.channels?.social ? 'instagram' : data.channels?.quick ? 'blinkit' : 'amazon');
+      setPlatform(loadedPlat);
       setChannels(data.channels || { ecom: true, quick: false, social: false });
       setSectionData(data.sections || {});
       setStep('audit');
@@ -977,7 +1108,11 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
         <div className="aa-setup-stack">
           <AuditChannelCards
             selectedPlatform={platform}
+            enabledPortals={enabledPortals}
+            isAdmin={isAdmin}
+            togglingPortalId={togglingPortalId}
             onSelectPortal={handleSelectPortal}
+            onTogglePortal={handleTogglePortal}
           />
 
           <div className="card aa-setup-card">
@@ -1040,7 +1175,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                 disabled={!accountName.trim()}
                 onClick={() => setStep('audit')}
               >
-                Start {platform === 'blinkit' ? 'Blinkit' : 'Amazon'} Audit &rarr;
+                Start {activeMeta.name} Audit &rarr;
               </button>
             </div>
           </div>

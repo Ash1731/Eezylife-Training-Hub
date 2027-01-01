@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import AccountAudit from '../models/AccountAudit.js';
+import Setting from '../models/Setting.js';
 import { requireAuth } from '../middleware/auth.js';
 import { logAudit } from '../utils/audit.js';
 
@@ -7,7 +8,33 @@ const router = Router();
 router.use(requireAuth);
 
 const SECTION_COUNT = 16;
+const QUICK_SECTION_COUNT = 12;
+const SOCIAL_SECTION_COUNT = 10;
 const VALID_STATUS = new Set(['Good', 'Needs work', 'Critical']);
+
+const DEFAULT_PORTALS = {
+  amazon: true,
+  flipkart: false,
+  myntra: false,
+  meesho: false,
+  jiomart: false,
+  blinkit: true,
+  zepto: false,
+  instamart: false,
+  bigbasket: false,
+  instagram: true,
+  facebook: false,
+  linkedin: false,
+};
+
+const QUICK_PLATFORMS = new Set(['blinkit', 'zepto', 'instamart', 'bigbasket']);
+const SOCIAL_PLATFORMS = new Set(['instagram', 'facebook', 'linkedin']);
+
+function sectionCountForPlatform(platform = 'amazon') {
+  if (QUICK_PLATFORMS.has(platform)) return QUICK_SECTION_COUNT;
+  if (SOCIAL_PLATFORMS.has(platform)) return SOCIAL_SECTION_COUNT;
+  return SECTION_COUNT;
+}
 
 function computeStats(sections = {}, platform = 'amazon') {
   let good = 0;
@@ -29,7 +56,7 @@ function computeStats(sections = {}, platform = 'amazon') {
   }
   const ratedCount = good + needsWork + critical;
   const healthScore = ratedCount > 0 ? Math.round((good * 100 + needsWork * 50) / ratedCount) : null;
-  const totalSections = platform === 'blinkit' ? 12 : SECTION_COUNT;
+  const totalSections = sectionCountForPlatform(platform);
   return {
     healthScore,
     ratedCount,
@@ -90,6 +117,41 @@ function stripShots(sections = {}) {
   return out;
 }
 
+router.get('/portals', async (req, res) => {
+  const doc = await Setting.findOne({ key: 'account_audit_portals' }).lean();
+  const portals = { ...DEFAULT_PORTALS, ...(doc?.value && typeof doc.value === 'object' ? doc.value : {}) };
+  res.json({ portals });
+});
+
+router.patch('/portals', async (req, res) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Only admins can enable or disable audit portals' });
+  }
+  const doc = await Setting.findOne({ key: 'account_audit_portals' }).lean();
+  const current = { ...DEFAULT_PORTALS, ...(doc?.value && typeof doc.value === 'object' ? doc.value : {}) };
+  const portalId = String(req.body?.portalId || '').trim().toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(DEFAULT_PORTALS, portalId)) {
+    return res.status(400).json({ message: 'Unknown audit portal' });
+  }
+  const nextVal = Boolean(req.body?.enabled);
+  current[portalId] = nextVal;
+  await Setting.findOneAndUpdate(
+    { key: 'account_audit_portals' },
+    { value: current },
+    { upsert: true, new: true },
+  );
+  logAudit({
+    req,
+    user: req.user,
+    action: nextVal ? 'AUDIT_PORTAL_ENABLED' : 'AUDIT_PORTAL_DISABLED',
+    category: 'system',
+    targetType: 'Setting',
+    targetLabel: portalId,
+    details: `${nextVal ? 'Enabled' : 'Disabled'} Account Audit portal: ${portalId}`,
+  });
+  res.json({ ok: true, portals: current });
+});
+
 router.get('/', async (req, res) => {
   const list = await AccountAudit.find()
     .populate('auditor', 'name email role')
@@ -111,11 +173,12 @@ router.post('/', async (req, res) => {
   try {
     const accountName = String(req.body.accountName || '').trim().slice(0, 140);
     if (!accountName) return res.status(400).json({ message: 'Account / brand name is required' });
-    const platform = req.body.platform === 'blinkit' ? 'blinkit' : 'amazon';
+    const rawPlatform = String(req.body.platform || 'amazon').trim().toLowerCase();
+    const platform = Object.prototype.hasOwnProperty.call(DEFAULT_PORTALS, rawPlatform) ? rawPlatform : 'amazon';
     const channels = {
-      ecom: req.body.channels?.ecom !== undefined ? Boolean(req.body.channels.ecom) : platform === 'amazon',
-      quick: req.body.channels?.quick !== undefined ? Boolean(req.body.channels.quick) : platform === 'blinkit',
-      social: Boolean(req.body.channels?.social),
+      ecom: req.body.channels?.ecom !== undefined ? Boolean(req.body.channels.ecom) : (!QUICK_PLATFORMS.has(platform) && !SOCIAL_PLATFORMS.has(platform)),
+      quick: req.body.channels?.quick !== undefined ? Boolean(req.body.channels.quick) : QUICK_PLATFORMS.has(platform),
+      social: req.body.channels?.social !== undefined ? Boolean(req.body.channels.social) : SOCIAL_PLATFORMS.has(platform),
     };
     const sections = sanitizeSections(req.body.sections);
     const stats = computeStats(sections, platform);
@@ -141,8 +204,9 @@ router.put('/:id', async (req, res) => {
     if (!existing) return res.status(404).json({ message: 'Audit not found' });
     const accountName = String(req.body.accountName || existing.accountName).trim().slice(0, 140);
     if (!accountName) return res.status(400).json({ message: 'Account / brand name is required' });
-    if (req.body.platform === 'blinkit' || req.body.platform === 'amazon') {
-      existing.platform = req.body.platform;
+    const rawPlat = String(req.body.platform || '').trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(DEFAULT_PORTALS, rawPlat)) {
+      existing.platform = rawPlat;
     }
     if (req.body.channels && typeof req.body.channels === 'object') {
       existing.channels = {

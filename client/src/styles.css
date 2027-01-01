@@ -10660,6 +10660,47 @@ html, body {
   letter-spacing: 0.02em;
 }
 
+.aa-admin-portal-toggle {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 3px;
+  border-radius: 999px;
+  border: 1px solid #d2a7c8;
+  background: #f5eaf6;
+  color: #563054;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 2;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.aa-admin-portal-toggle .aa-toggle-knob {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #9ca3af;
+  transition: background 0.16s ease;
+}
+
+.aa-admin-portal-toggle.is-on {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #065f46;
+}
+
+.aa-admin-portal-toggle.is-on .aa-toggle-knob {
+  background: #10b981;
+}
+
+.aa-admin-portal-toggle:hover:not(:disabled) {
+  border-color: #563054;
+}
+
 .aa-portal-status.is-active {
   background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
   color: #ffffff;
