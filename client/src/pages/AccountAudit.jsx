@@ -1183,7 +1183,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
           {(() => {
             const SelectedLogo = PORTAL_LOGOS[platform];
             const isBlinkit = platform === 'blinkit';
-            const moduleCountLabel = isBlinkit ? '9 Blinkit Operational Modules + .docx Report' : `${activeSections.length} Audit Sections`;
+            const moduleCountLabel = `${isBlinkit ? 9 : activeSections.length} Audit Sections`;
             return (
               <div className="card aa-setup-card aa-setup-card-v2">
                 <div className="aa-setup-head">
@@ -1199,8 +1199,11 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                     </div>
                   </div>
                   <div className="aa-setup-badges">
+                    <span className="aa-bk-pill-badge" style={{ marginBottom: 0 }}>
+                      <span className="aa-bk-dot" />
+                      {activeMeta.name.toUpperCase()} · {activeMeta.groupTitle.toUpperCase()}
+                    </span>
                     <span className="aa-portal-count-pill">{moduleCountLabel}</span>
-                    {isBlinkit && <span className="aa-portal-live-pill">Dark Store &amp; Fee Calc Ready</span>}
                   </div>
                 </div>
 
@@ -1210,7 +1213,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                       Account / Brand Name *
                       <input
                         className="aa-input"
-                        placeholder="e.g. Hira Sweets, Fanovation, Longway"
+                        placeholder="Enter brand or account name"
                         value={accountName}
                         onChange={e => setAccountName(e.target.value)}
                       />
@@ -1222,7 +1225,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                         Seller / Entity Name (Optional)
                         <input
                           className="aa-input"
-                          placeholder="e.g. Longway Enterprises"
+                          placeholder="Enter seller or entity name"
                           value={sellerName}
                           onChange={e => setSellerName(e.target.value)}
                         />
@@ -1242,37 +1245,12 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                   </div>
                 </div>
 
-                {quickBrandSuggestions.length > 0 && (
-                  <div className="aa-chip-row aa-setup-brands">
-                    <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>Tracked brands:</span>
-                    {quickBrandSuggestions.map(b => (
-                      <button
-                        key={b}
-                        type="button"
-                        className={`aa-chip ${accountName.toLowerCase() === b.toLowerCase() ? 'on' : ''}`}
-                        onClick={() => setAccountName(b)}
-                      >
-                        {b}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
                 {platform === 'amazon' && brandSnapshot && (
                   <div className="aa-hub-sync-banner">
                     <div>
                       <strong>Seller Hub Data Found for {accountName}:</strong> {brandSnapshot.totalAsins} tracked ASINs · Avg Rating {brandSnapshot.avgRating}★ ({brandSnapshot.totalReviews.toLocaleString('en-IN')} reviews) · Avg LQS {brandSnapshot.avgLqs}/100 · FBA {brandSnapshot.fbaSharePct}%
                     </div>
                     <span className="badge completed">Ready to auto-sync</span>
-                  </div>
-                )}
-
-                {isBlinkit && (
-                  <div className="aa-hub-sync-banner aa-blinkit-ready-banner">
-                    <div>
-                      <strong>Blinkit Full Audit Suite:</strong> Includes Listing Status, Sales, Complaints &amp; Returns, Replenishment Orders (RO), Seller Tier, Product Expansion Levels, 9-Cluster Dark Store Coverage, Automated Platform Fee Slab Calculator, Payout Tracking &amp; Formatted <strong>Word (.docx) Report</strong>.
-                    </div>
-                    <span className="badge completed">9 Modules Ready</span>
                   </div>
                 )}
 
@@ -1345,9 +1323,12 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                 </text>
               </svg>
               <div>
+                <div className="aa-bk-pill-badge">
+                  <span className="aa-bk-dot" />
+                  {activeMeta.name.toUpperCase()} · {activeMeta.groupTitle.toUpperCase()} AUDIT
+                </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <h2 style={{ margin: 0, fontSize: 19 }}>{accountName}</h2>
-                  <span className="aa-portal-count-pill">{activePlatformLabel}</span>
                   {scoreDelta !== null && (
                     <span className={`badge ${scoreDelta >= 0 ? 'completed' : 'missed'}`}>
                       {scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta} pts vs last audit
