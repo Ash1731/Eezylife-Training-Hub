@@ -194,10 +194,6 @@ function BlinkitPreviewModal({
           <div className="aa-bk-preview-meta-pill">Blinkit · Quick Commerce</div>
         </div>
 
-        <p style={{ margin: 0, fontSize: 12.5, fontStyle: 'italic', color: '#64748b' }}>
-          Source: Blinkit seller panel screenshots and details shared by the seller
-        </p>
-
         <div className="aa-bk-preview-sec">
           <h3>1. Executive summary</h3>
           <div className="aa-bk-preview-table-wrap">

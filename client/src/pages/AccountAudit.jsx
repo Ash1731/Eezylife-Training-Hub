@@ -472,6 +472,12 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
   const [lightboxShot, setLightboxShot] = useState(null); // { src, label }
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.querySelector('.main-content')?.scrollTo({ top: 0, behavior: 'smooth' });
+    document.documentElement.scrollTop = 0;
+  }, [step, activeId]);
+
+  useEffect(() => {
     if (!showReportModal && !lightboxShot) return undefined;
     const onKey = e => {
       if (e.key === 'Escape') {
@@ -1057,15 +1063,6 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
           <p>Run structured audits across E-Commerce, Quick Commerce &amp; Social Media portals, and export formatted Word (.docx) &amp; PDF reports.</p>
         </div>
         <div className="aa-hero-actions">
-          {step === 'audit' && (
-            <button
-              type="button"
-              className="btn btn-sm aa-hero-btn"
-              onClick={() => setStep('setup')}
-            >
-              &larr; All Portals
-            </button>
-          )}
           <button
             type="button"
             className="btn btn-sm aa-hero-btn"
@@ -1073,42 +1070,6 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
           >
             Saved Audits ({savedList.length})
           </button>
-          {(activeId || accountName.trim()) && (
-            <button type="button" className="btn btn-sm aa-hero-btn" onClick={startNewAudit}>
-              <IconPlus size={14} /> New Audit
-            </button>
-          )}
-          {accountName.trim() && (
-            <>
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
-                onClick={saveAudit}
-                disabled={saving}
-              >
-                {saving ? 'Saving...' : activeId ? 'Update Audit' : 'Save Audit'}
-              </button>
-              {platform !== 'blinkit' && !isSocialPlatform && (
-                <button
-                  type="button"
-                  className="btn btn-sm aa-excel-btn"
-                  disabled={busyDocx}
-                  onClick={handleDownloadWord}
-                >
-                  <IconDownload size={14} /> {busyDocx ? 'Building .docx…' : 'Word Report (.docx)'}
-                </button>
-              )}
-              {step === 'audit' && (
-                <button
-                  type="button"
-                  className="btn btn-sm aa-hero-btn"
-                  onClick={() => setShowReportModal(true)}
-                >
-                  <IconEye size={14} /> Preview / PDF
-                </button>
-              )}
-            </>
-          )}
         </div>
       </div>
 

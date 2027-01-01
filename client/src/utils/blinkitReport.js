@@ -285,7 +285,6 @@ export async function buildBlinkitReport({ brand, seller, data }) {
       children: [...label('Seller: ', `${seller || brand}  |  `), ...label('Brand: ', `${brand}  |  `), ...label('Report date: ', date)],
       border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: 'F5B700', space: 6 } },
     }),
-    P('Source: Blinkit seller panel screenshots and details shared by the seller', { italics: true, color: '595959' }),
     H('1. Executive summary'),
     table(['Area', 'Position'], executiveRows),
   ];

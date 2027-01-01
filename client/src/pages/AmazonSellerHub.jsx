@@ -485,6 +485,11 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
   }, [isAdmin, tab]);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.querySelector('.main-content')?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [selectedBrand]);
+
+  useEffect(() => {
     if (!modalOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
