@@ -2,7 +2,18 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import { IconDownload, IconSearch, IconX, IconEdit } from '../components/Icons.jsx';
+
+const DESIGNATION_OPTIONS = [
+  'Director',
+  'Manager',
+  'Team Lead (TL)',
+  'ATL',
+  'Senior E-Commerce Executive',
+  'E-Commerce Executive',
+  'Trainee',
+];
 import { exportStyledTableWorkbook } from '../utils/excelExport.js';
 
 const ECOM_PRESETS = ['Amazon', 'Flipkart', 'Meesho', 'Myntra', 'Ajio', 'Nykaa'];
@@ -60,6 +71,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
   const [editing, setEditing] = useState(null);
   const [draftAccounts, setDraftAccounts] = useState([]);
   const [draftDesignation, setDraftDesignation] = useState('');
+  const [acctCustomDesig, setAcctCustomDesig] = useState(false);
   const [draftManagerName, setDraftManagerName] = useState('');
   const [brandInput, setBrandInput] = useState('');
   const [pickedEcom, setPickedEcom] = useState([]);
@@ -213,9 +225,11 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
       name: a.name,
       category: a.category || 'ecommerce',
     }));
+    const desigVal = emp.designation || '';
     setEditing(emp);
     setDraftAccounts(existing);
-    setDraftDesignation(emp.designation || '');
+    setDraftDesignation(desigVal);
+    setAcctCustomDesig(Boolean(desigVal && !DESIGNATION_OPTIONS.includes(desigVal)));
     setDraftManagerName(getManagerLabel(emp));
     setBrandInput('');
     setPickedEcom([]);
@@ -744,14 +758,34 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
             <div className="modal-body" style={{ display: 'grid', gap: 16 }}>
               <div className="form-row-2">
                 <div className="field">
-                  <label htmlFor="acct-designation">Designation / Role Title</label>
-                  <input
-                    id="acct-designation"
-                    type="text"
-                    placeholder="Type role (e.g. Senior TL, Trainee)"
-                    value={draftDesignation}
-                    onChange={e => setDraftDesignation(e.target.value)}
+                  <label>Designation / Role Title</label>
+                  <CustomSelect
+                    value={acctCustomDesig ? '__custom__' : (draftDesignation || '')}
+                    placeholder="Select role…"
+                    ariaLabel="Designation role title"
+                    onChange={val => {
+                      if (val === '__custom__') {
+                        setAcctCustomDesig(true);
+                      } else {
+                        setAcctCustomDesig(false);
+                        setDraftDesignation(val);
+                      }
+                    }}
+                    options={[
+                      ...DESIGNATION_OPTIONS.map(d => ({ value: d, label: d })),
+                      { value: '__custom__', label: 'Custom role…' },
+                    ]}
                   />
+                  {acctCustomDesig && (
+                    <input
+                      id="acct-designation"
+                      type="text"
+                      style={{ marginTop: 6 }}
+                      placeholder="Type role title…"
+                      value={draftDesignation}
+                      onChange={e => setDraftDesignation(e.target.value)}
+                    />
+                  )}
                 </div>
 
                 <div className="field">

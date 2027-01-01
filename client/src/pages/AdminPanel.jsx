@@ -57,17 +57,10 @@ const DESIGNATION_PRESETS = [
 ];
 
 function getClientHierarchyMeta(emp = {}) {
-  const exactLabel = String(emp.designation || '').trim() || String(emp.department || '').trim();
-  if (emp.hierarchyRank && emp.hierarchyTier) {
-    return {
-      rank: emp.hierarchyRank,
-      tier: emp.hierarchyTier,
-      label: exactLabel || emp.hierarchyLabel || 'Team Member',
-    };
-  }
   const raw = String(emp.designation || '').trim().toLowerCase();
   const dept = String(emp.department || '').trim().toLowerCase();
   const text = `${raw} ${dept}`.trim();
+  const exactLabel = String(emp.designation || '').trim() || String(emp.department || '').trim();
   if (/\b(director|founder|co-founder|ceo|cxo|vp|vice president|head)\b/.test(text)) {
     return { rank: 1, tier: 'director', label: exactLabel || 'Director' };
   }
@@ -88,6 +81,13 @@ function getClientHierarchyMeta(emp = {}) {
   }
   if (/\b(executive|excutive|exicutive|e-commerce|ecommerce|web dev|developer|designer|analyst|specialist|associate)\b/.test(text)) {
     return { rank: 6, tier: 'executive', label: exactLabel || 'E-Commerce Executive' };
+  }
+  if (emp.hierarchyRank && emp.hierarchyTier) {
+    return {
+      rank: emp.hierarchyRank,
+      tier: emp.hierarchyTier,
+      label: exactLabel || emp.hierarchyLabel || 'Team Member',
+    };
   }
   return { rank: 8, tier: 'member', label: exactLabel || 'Team Member' };
 }
@@ -130,6 +130,9 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
   const [notice, setNotice] = useState({ type: '', text: '' });
   const [editingEmp, setEditingEmp] = useState(null);
   const [editSaving, setEditSaving] = useState(false);
+  const [editEmpError, setEditEmpError] = useState('');
+  const [editCustomDesig, setEditCustomDesig] = useState(false);
+  const [addCustomDesig, setAddCustomDesig] = useState(false);
   const [editingTr, setEditingTr] = useState(null);
   const [editTrSaving, setEditTrSaving] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
@@ -230,10 +233,11 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
   }
 
   async function loadAll(targetMonth = month) {
+    const bust = { _t: Date.now() };
     const [compRes, empRes, trRes] = await Promise.all([
-      api.get(`/admin/reports/compliance?month=${targetMonth}`),
-      api.get('/admin/employees'),
-      api.get('/admin/trainings'),
+      api.get(`/admin/reports/compliance?month=${targetMonth}`, { params: bust }),
+      api.get('/admin/employees', { params: bust }),
+      api.get('/admin/trainings', { params: bust }),
     ]);
     setCompliance(compRes.data);
     setEmployees(empRes.data);
@@ -601,12 +605,15 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         formattedDate = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
       }
     }
+    const prefillDesig = emp.designation || emp.department || '';
+    setEditEmpError('');
+    setEditCustomDesig(Boolean(prefillDesig && !DESIGNATION_PRESETS.includes(prefillDesig)));
     setEditingEmp({
       _id: emp._id,
       email: emp.email || '',
       name: emp.name || '',
       department: emp.department || '',
-      designation: emp.designation || emp.department || '',
+      designation: prefillDesig,
       role: emp.role || 'employee',
       managerName: emp.managerName || '',
       assignedTopic: emp.assignedTopic || '',
@@ -618,6 +625,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     e.preventDefault();
     if (!editingEmp) return;
     setEditSaving(true);
+    setEditEmpError('');
     try {
       const { data: updated } = await api.patch(`/admin/employees/${editingEmp._id}`, {
         name: editingEmp.name,
@@ -631,19 +639,32 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       });
 
       setEmployees(prev => {
-        const merged = prev.map(item =>
-          String(item._id) === String(editingEmp._id)
-            ? {
-                ...item,
-                ...updated,
-                stats: item.stats,
-                latestAssignment: item.latestAssignment,
-              }
-            : item
-        );
+        const merged = prev.map(item => {
+          if (String(item._id) !== String(editingEmp._id)) return item;
+          const combined = {
+            ...item,
+            ...updated,
+            name: updated?.name ?? editingEmp.name,
+            email: updated?.email ?? editingEmp.email,
+            department: updated?.department ?? editingEmp.department,
+            designation: updated?.designation ?? editingEmp.designation,
+            role: updated?.role ?? editingEmp.role,
+            managerName: updated?.managerName ?? editingEmp.managerName,
+            assignedTopic: updated?.assignedTopic ?? editingEmp.assignedTopic,
+            stats: item.stats,
+            latestAssignment: item.latestAssignment,
+          };
+          const freshMeta = getClientHierarchyMeta(combined);
+          return {
+            ...combined,
+            hierarchyRank: freshMeta.rank,
+            hierarchyTier: freshMeta.tier,
+            hierarchyLabel: freshMeta.label,
+          };
+        });
         merged.sort((a, b) => {
-          const rA = a.hierarchyRank || 99;
-          const rB = b.hierarchyRank || 99;
+          const rA = getClientHierarchyMeta(a).rank;
+          const rB = getClientHierarchyMeta(b).rank;
           if (rA !== rB) return rA - rB;
           if (a.role !== b.role) return a.role === 'admin' ? -1 : 1;
           return String(a.name || '').localeCompare(String(b.name || ''));
@@ -667,9 +688,11 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
 
       toast?.success(`Updated ${updated?.name || editingEmp.name}.`);
       setEditingEmp(null);
-      loadAll().catch(() => {});
+      await loadAll().catch(() => {});
     } catch (err) {
-      toast?.error(err.response?.data?.message || 'Could not update employee');
+      const msg = err.response?.data?.message || 'Could not update employee';
+      setEditEmpError(msg);
+      toast?.error(msg);
     } finally {
       setEditSaving(false);
     }
@@ -1141,10 +1164,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             </button>
           </div>
 
-          <datalist id="emp-designation-presets">
-            {DESIGNATION_PRESETS.map(d => <option key={d} value={d} />)}
-          </datalist>
-
           {showAddEmp && (
             <form className="panel form-grid emp-add-card" onSubmit={addEmployee}>
               <div className="emp-add-head">
@@ -1196,14 +1215,34 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="emp-desig">Designation / Role Tier</label>
-                  <input
-                    id="emp-desig"
-                    list="emp-designation-presets"
-                    placeholder="Director, Manager, TL, ATL, Senior, Trainee"
-                    value={empForm.designation}
-                    onChange={e => setEmpForm({ ...empForm, designation: e.target.value })}
+                  <label>Designation / Role Tier</label>
+                  <CustomSelect
+                    value={addCustomDesig ? '__custom__' : (empForm.designation || '')}
+                    placeholder="Select role…"
+                    ariaLabel="Designation"
+                    onChange={val => {
+                      if (val === '__custom__') {
+                        setAddCustomDesig(true);
+                        setEmpForm({ ...empForm, designation: '' });
+                      } else {
+                        setAddCustomDesig(false);
+                        setEmpForm({ ...empForm, designation: val });
+                      }
+                    }}
+                    options={[
+                      ...DESIGNATION_PRESETS.map(d => ({ value: d, label: d })),
+                      { value: '__custom__', label: 'Custom role…' },
+                    ]}
                   />
+                  {addCustomDesig && (
+                    <input
+                      id="emp-desig"
+                      style={{ marginTop: 6 }}
+                      placeholder="Type custom role title…"
+                      value={empForm.designation}
+                      onChange={e => setEmpForm({ ...empForm, designation: e.target.value })}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -1873,14 +1912,33 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="edit-desig">Designation (sets hierarchy order)</label>
-                  <input
-                    id="edit-desig"
-                    list="emp-designation-presets"
-                    placeholder="Director, Manager, TL, ATL, Senior, Trainee"
-                    value={editingEmp.designation}
-                    onChange={e => setEditingEmp({ ...editingEmp, designation: e.target.value })}
+                  <label>Designation (sets hierarchy order)</label>
+                  <CustomSelect
+                    value={editCustomDesig ? '__custom__' : (editingEmp.designation || '')}
+                    placeholder="Select role…"
+                    ariaLabel="Edit designation"
+                    onChange={val => {
+                      if (val === '__custom__') {
+                        setEditCustomDesig(true);
+                      } else {
+                        setEditCustomDesig(false);
+                        setEditingEmp({ ...editingEmp, designation: val });
+                      }
+                    }}
+                    options={[
+                      ...DESIGNATION_PRESETS.map(d => ({ value: d, label: d })),
+                      { value: '__custom__', label: 'Custom role…' },
+                    ]}
                   />
+                  {editCustomDesig && (
+                    <input
+                      id="edit-desig"
+                      style={{ marginTop: 6 }}
+                      placeholder="Type custom role title…"
+                      value={editingEmp.designation}
+                      onChange={e => setEditingEmp({ ...editingEmp, designation: e.target.value })}
+                    />
+                  )}
                 </div>
               </div>
               <div className="form-row-2">
@@ -1926,6 +1984,9 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   />
                 </div>
               </div>
+              {editEmpError && (
+                <Alert type="error" onClose={() => setEditEmpError('')}>{editEmpError}</Alert>
+              )}
             </div>
             <div className="modal-foot confirm-actions">
               <button type="button" className="btn" onClick={() => setEditingEmp(null)} disabled={editSaving}>

@@ -198,6 +198,7 @@ router.get('/employees', async (req, res) => {
     return String(a.name || '').localeCompare(String(b.name || ''));
   });
 
+  res.set('Cache-Control', 'no-store');
   res.json(enriched);
 });
 
