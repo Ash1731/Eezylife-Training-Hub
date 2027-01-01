@@ -16,13 +16,16 @@ import { logAudit } from '../utils/audit.js';
 const router = Router();
 router.use(requireAuth, requireRole('admin'));
 
-// Organizational hierarchy resolver (Director/Manager -> TL -> ATL -> Senior -> E-Commerce Executive -> Trainee)
+// Organizational hierarchy resolver (Admin -> Director -> Manager -> TL -> ATL -> Senior -> Executive -> Trainee)
 function getHierarchyMeta(user = {}) {
   const raw = String(user.designation || '').trim().toLowerCase();
   const dept = String(user.department || '').trim().toLowerCase();
   const text = `${raw} ${dept}`.trim();
   const exactLabel = String(user.designation || '').trim() || String(user.department || '').trim();
 
+  if (/\b(admin|administrator|super\s*admin|sys\s*admin)\b/.test(text)) {
+    return { rank: 0, tier: 'admin', label: exactLabel || 'Admin' };
+  }
   if (/\b(director|founder|co-founder|ceo|cxo|vp|vice president|head)\b/.test(text)) {
     return { rank: 1, tier: 'director', label: exactLabel || 'Director' };
   }
@@ -193,7 +196,7 @@ router.get('/employees', async (req, res) => {
     };
   });
 
-  // Sort strictly by organizational hierarchy (Director -> Manager -> TL -> ATL -> Senior -> Executive -> Trainee)
+  // Sort strictly by organizational hierarchy (Admin -> Director -> Manager -> TL -> ATL -> Senior -> Executive -> Trainee)
   enriched.sort((a, b) => {
     if (a.hierarchyRank !== b.hierarchyRank) return a.hierarchyRank - b.hierarchyRank;
     if (a.role !== b.role) return a.role === 'admin' ? -1 : 1;

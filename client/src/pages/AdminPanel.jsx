@@ -47,6 +47,7 @@ function currentMonthValue() {
 }
 
 const DESIGNATION_PRESETS = [
+  'Admin',
   'Director',
   'Manager',
   'Team Lead (TL)',
@@ -61,6 +62,9 @@ function getClientHierarchyMeta(emp = {}) {
   const dept = String(emp.department || '').trim().toLowerCase();
   const text = `${raw} ${dept}`.trim();
   const exactLabel = String(emp.designation || '').trim() || String(emp.department || '').trim();
+  if (/\b(admin|administrator|super\s*admin|sys\s*admin)\b/.test(text)) {
+    return { rank: 0, tier: 'admin', label: exactLabel || 'Admin' };
+  }
   if (/\b(director|founder|co-founder|ceo|cxo|vp|vice president|head)\b/.test(text)) {
     return { rank: 1, tier: 'director', label: exactLabel || 'Director' };
   }
