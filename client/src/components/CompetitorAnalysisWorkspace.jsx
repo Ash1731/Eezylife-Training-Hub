@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { buildCompetitorExcel, buildCompetitorWordReport } from '../utils/competitorReport';
+import { buildCompetitorExcel, buildCompetitorWordReport, productLinkForItem } from '../utils/competitorReport';
 import { IconDownload, IconEye, IconPlus, IconTrash, IconX } from './Icons.jsx';
 
 const makeBlankItem = () => ({
   id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
   asin: '',
   name: '',
+  productUrl: '',
   price: '',
   rating: '',
   reviews: '',
+  custom: {},
   shots: [],
 });
 
@@ -46,25 +48,23 @@ function analyseCompetitors(items, weights = { price: 35, rating: 35, reviews: 3
     }))
     .filter((p) => p.price > 0 && p.rating > 0 && p.rating <= 5 && p.reviews >= 0 && p.asin);
 
-  if (!list.length) return { ranked: [], insights: [] };
+  if (!list.length) return { rows: [], insights: [] };
 
   const lowPrice = Math.min(...list.map((p) => p.price));
   const maxReviews = Math.max(...list.map((p) => p.reviews), 1);
 
-  const ranked = list
-    .map((p) => {
-      const score = Math.round(
-        (wP * lowPrice) / p.price +
-          (wR * p.rating) / 5 +
-          (wV * Math.log(p.reviews + 1)) / Math.log(maxReviews + 1),
-      );
-      return { ...p, score };
-    })
-    .sort((a, b) => b.score - a.score);
+  const rows = list.map((p) => {
+    const score = Math.round(
+      (wP * lowPrice) / p.price +
+        (wR * p.rating) / 5 +
+        (wV * Math.log(p.reviews + 1)) / Math.log(maxReviews + 1),
+    );
+    return { ...p, score };
+  });
 
-  const me = ranked.find((p) => p.mine);
-  const others = ranked.filter((p) => !p.mine);
-  if (!me || !others.length) return { ranked, insights: [] };
+  const me = rows.find((p) => p.mine);
+  const others = rows.filter((p) => !p.mine);
+  if (!me || !others.length) return { rows, insights: [] };
 
   const avgCompPrice = avg(others.map((p) => p.price));
   const avgCompRating = avg(others.map((p) => p.rating));
@@ -72,7 +72,7 @@ function analyseCompetitors(items, weights = { price: 35, rating: 35, reviews: 3
   const priceGapPct = ((me.price - avgCompPrice) / avgCompPrice) * 100;
 
   const insights = [
-    `Your product ranks #${ranked.indexOf(me) + 1} of ${ranked.length} with a competitiveness score of ${me.score}/100.`,
+    `Your product score is ${me.score}/100 against ${others.length} compared competitor${others.length === 1 ? '' : 's'}.`,
     `Price is ${Math.abs(priceGapPct).toFixed(1)}% ${priceGapPct > 0 ? 'above' : 'below'} the competitor average of ${rs(Math.round(avgCompPrice))}.` +
       (priceGapPct > 10 ? ' Consider testing a coupon, deal badge, or strengthening image/A+ value justification.' : ''),
     `Rating is ${me.rating}★ vs competitor average ${avgCompRating.toFixed(1)}★.` +
@@ -82,7 +82,7 @@ function analyseCompetitors(items, weights = { price: 35, rating: 35, reviews: 3
       : 'You lead or match every tracked competitor in total review volume.',
   ];
 
-  return { ranked, insights, avgCompPrice, avgCompRating, maxCompReviews };
+  return { rows, insights };
 }
 
 export default function CompetitorAnalysisWorkspace({
@@ -92,6 +92,8 @@ export default function CompetitorAnalysisWorkspace({
 }) {
   const [items, setItems] = useState([makeBlankItem(), makeBlankItem()]);
   const [weights, setWeights] = useState({ price: 35, rating: 35, reviews: 30 });
+  const [customCols, setCustomCols] = useState([]);
+  const [newColName, setNewColName] = useState('');
   const [busyXlsx, setBusyXlsx] = useState(false);
   const [busyDocx, setBusyDocx] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -108,17 +110,42 @@ export default function CompetitorAnalysisWorkspace({
     setItems((all) => all.map((p) => (p.id === id ? { ...p, ...fn(p) } : p)));
   };
 
+  function addCustomColumn() {
+    const clean = newColName.trim();
+    if (!clean) return;
+    if (customCols.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+      toast?.warning(`Column "${clean}" already exists.`);
+      return;
+    }
+    setCustomCols((cols) => [...cols, clean]);
+    setNewColName('');
+  }
+
+  function removeCustomColumn(colName) {
+    setCustomCols((cols) => cols.filter((c) => c !== colName));
+    setItems((all) =>
+      all.map((it) => {
+        if (!it.custom) return it;
+        const nextCustom = { ...it.custom };
+        delete nextCustom[colName];
+        return { ...it, custom: nextCustom };
+      }),
+    );
+  }
+
   function fillFromTrackedAsin(id, productId) {
     const found = products.find((p) => p._id === productId);
     if (!found) return;
+    const asinClean = String(found.asin || '').trim().toUpperCase();
     updateItem(id, () => ({
-      asin: found.asin || '',
+      asin: asinClean,
       name: found.title || found.brandName || '',
+      productUrl: asinClean ? `https://www.amazon.in/dp/${asinClean}` : '',
       price: found.sellingPrice > 0 ? String(found.sellingPrice) : found.mrp > 0 ? String(found.mrp) : '',
       rating: found.rating > 0 ? String(found.rating) : '',
       reviews: found.reviewCount >= 0 ? String(found.reviewCount) : '',
     }));
-    toast?.success(`Loaded ${found.asin} metrics from Seller Hub`);
+    toast?.success(`Loaded ${asinClean} metrics from Seller Hub`);
   }
 
   async function addShots(id, fileList) {
@@ -128,9 +155,8 @@ export default function CompetitorAnalysisWorkspace({
     updateItem(id, (p) => ({ shots: [...(p.shots || []), ...urls].slice(0, 8) }));
   }
 
-  const { ranked, insights } = useMemo(() => analyseCompetitors(items, weights), [items, weights]);
-  const myRanked = ranked.find((p) => p.mine);
-  const myRankPos = myRanked ? ranked.indexOf(myRanked) + 1 : null;
+  const { rows, insights } = useMemo(() => analyseCompetitors(items, weights), [items, weights]);
+  const myRow = rows.find((p) => p.mine);
 
   useEffect(() => {
     if (!previewOpen) return undefined;
@@ -142,10 +168,10 @@ export default function CompetitorAnalysisWorkspace({
   }, [previewOpen]);
 
   async function handleDownloadExcel() {
-    if (!ranked.length) return toast?.warning('Enter ASIN, Price, Rating, and Reviews first.');
+    if (!rows.length) return toast?.warning('Enter ASIN, Price, Rating, and Reviews first.');
     setBusyXlsx(true);
     try {
-      const blob = await buildCompetitorExcel({ ranked, insights, items, weights });
+      const blob = await buildCompetitorExcel({ rows, insights, items, customCols, weights });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -161,10 +187,10 @@ export default function CompetitorAnalysisWorkspace({
   }
 
   async function handleDownloadWord() {
-    if (!ranked.length) return toast?.warning('Enter ASIN, Price, Rating, and Reviews first.');
+    if (!rows.length) return toast?.warning('Enter ASIN, Price, Rating, and Reviews first.');
     setBusyDocx(true);
     try {
-      const blob = await buildCompetitorWordReport({ brandName: selectedBrand || '', ranked, insights, items });
+      const blob = await buildCompetitorWordReport({ brandName: selectedBrand || '', rows, insights, items, customCols });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -191,14 +217,12 @@ export default function CompetitorAnalysisWorkspace({
             </div>
             <div className="aa-bk-title-row">
               <h2>{selectedBrand ? `${selectedBrand} — Competitor Analysis` : 'Competitor Analysis Matrix'}</h2>
-              {myRankPos && (
-                <span className={`badge ${myRankPos === 1 ? 'completed' : 'info'}`}>
-                  Your Rank: #{myRankPos} of {ranked.length}
-                </span>
+              {myRow && (
+                <span className="badge info">Your Score: {myRow.score}/100</span>
               )}
             </div>
             <p className="muted" style={{ margin: '2px 0 0', fontSize: 12.5 }}>
-              Compare your ASIN against direct competitors by Price, Rating &amp; Reviews — auto-loads tracked ASINs or paste screenshots (`Ctrl+V`).
+              Compare your ASIN against direct competitors with custom attributes, product links, screenshots (`Ctrl+V`), Excel, and Word exports.
             </p>
           </div>
 
@@ -214,7 +238,7 @@ export default function CompetitorAnalysisWorkspace({
               <button
                 type="button"
                 className="btn btn-sm"
-                disabled={!ranked.length}
+                disabled={!rows.length}
                 onClick={() => setPreviewOpen(true)}
               >
                 <IconEye size={14} /> Preview / PDF Report
@@ -222,7 +246,7 @@ export default function CompetitorAnalysisWorkspace({
               <button
                 type="button"
                 className="btn btn-sm aa-excel-btn"
-                disabled={!ranked.length || busyDocx}
+                disabled={!rows.length || busyDocx}
                 onClick={handleDownloadWord}
               >
                 <IconDownload size={14} /> {busyDocx ? 'Building .docx…' : 'Word Report (.docx)'}
@@ -230,7 +254,7 @@ export default function CompetitorAnalysisWorkspace({
               <button
                 type="button"
                 className="btn btn-sm btn-primary"
-                disabled={!ranked.length || busyXlsx}
+                disabled={!rows.length || busyXlsx}
                 onClick={handleDownloadExcel}
               >
                 <IconDownload size={14} /> {busyXlsx ? 'Building .xlsx…' : 'Excel Workbook (.xlsx)'}
@@ -244,68 +268,121 @@ export default function CompetitorAnalysisWorkspace({
           <div className="aa-bk-kpi">
             <span>Products Compared</span>
             <strong>{items.length}</strong>
-            <small>{ranked.length} valid ASINs scored</small>
+            <small>{rows.length} valid ASINs scored</small>
           </div>
           <div className="aa-bk-kpi">
             <span>Your Score</span>
-            <strong>{myRanked ? `${myRanked.score}/100` : '—'}</strong>
-            <small>{myRankPos ? `Rank #${myRankPos} overall` : 'Add your ASIN & 1+ competitor'}</small>
+            <strong>{myRow ? `${myRow.score}/100` : '—'}</strong>
+            <small>{rows.length > 1 ? `Compared vs ${rows.length - 1} competitors` : 'Add your ASIN & 1+ competitor'}</small>
           </div>
           <div className="aa-bk-kpi">
             <span>Lowest Price</span>
-            <strong>{ranked.length ? rs(Math.min(...ranked.map((r) => r.price))) : '—'}</strong>
+            <strong>{rows.length ? rs(Math.min(...rows.map((r) => r.price))) : '—'}</strong>
             <small>Price weight: {weights.price}%</small>
           </div>
           <div className="aa-bk-kpi">
             <span>Top Rating</span>
-            <strong>{ranked.length ? `${Math.max(...ranked.map((r) => r.rating)).toFixed(1)}★` : '—'}</strong>
+            <strong>{rows.length ? `${Math.max(...rows.map((r) => r.rating)).toFixed(1)}★` : '—'}</strong>
             <small>Rating weight: {weights.rating}%</small>
           </div>
           <div className="aa-bk-kpi">
             <span>Leader Reviews</span>
-            <strong>{ranked.length ? Math.max(...ranked.map((r) => r.reviews)).toLocaleString('en-IN') : '—'}</strong>
+            <strong>{rows.length ? Math.max(...rows.map((r) => r.reviews)).toLocaleString('en-IN') : '—'}</strong>
             <small>Reviews weight: {weights.reviews}%</small>
           </div>
         </div>
 
-        {/* Adjustable Score Weights */}
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5, color: '#563054' }}>
-          <strong>Score Weights:</strong>
-          {[
-            ['price', 'Price'],
-            ['rating', 'Rating'],
-            ['reviews', 'Reviews'],
-          ].map(([k, lbl]) => (
-            <label key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
-              {lbl}
-              <input
-                type="number"
-                min="0"
-                max="100"
-                value={weights[k]}
-                onChange={(e) => setWeights((w) => ({ ...w, [k]: Number(e.target.value) || 0 }))}
-                style={{ width: 60, padding: '4px 6px', borderRadius: 7, border: '1px solid #d8bfd9', fontSize: 12 }}
-              />
-            </label>
-          ))}
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setWeights({ price: 35, rating: 35, reviews: 30 })}
-          >
-            Reset (35/35/30)
-          </button>
+        {/* Adjustable Score Weights & Custom Column Builder */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5, color: '#563054' }}>
+            <strong>Score Weights:</strong>
+            {[
+              ['price', 'Price'],
+              ['rating', 'Rating'],
+              ['reviews', 'Reviews'],
+            ].map(([k, lbl]) => (
+              <label key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
+                {lbl}
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={weights[k]}
+                  onChange={(e) => setWeights((w) => ({ ...w, [k]: Number(e.target.value) || 0 }))}
+                  style={{ width: 58, padding: '4px 6px', borderRadius: 7, border: '1px solid #d8bfd9', fontSize: 12 }}
+                />
+              </label>
+            ))}
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setWeights({ price: 35, rating: 35, reviews: 30 })}
+            >
+              Reset (35/35/30)
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              value={newColName}
+              onChange={(e) => setNewColName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addCustomColumn();
+                }
+              }}
+              placeholder="Custom column (e.g. Warranty, Power, BSR)"
+              style={{ width: 245, padding: '6px 10px', borderRadius: 8, border: '1px solid #d8bfd9', fontSize: 12.5 }}
+            />
+            <button type="button" className="btn btn-sm btn-primary" onClick={addCustomColumn}>
+              + Add Column
+            </button>
+          </div>
         </div>
+
+        {customCols.length > 0 && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>Custom Columns:</span>
+            {customCols.map((c) => (
+              <span
+                key={c}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '3px 9px',
+                  borderRadius: 999,
+                  background: '#f5eaf6',
+                  border: '1px solid #dec7e0',
+                  color: '#563054',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                {c}
+                <button
+                  type="button"
+                  onClick={() => removeCustomColumn(c)}
+                  title={`Remove ${c} column`}
+                  style={{ border: 0, background: 'none', color: '#dc2626', fontWeight: 900, cursor: 'pointer', padding: 0, lineHeight: 1 }}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Product & Competitor Entry Cards */}
       <div className="aa-bk-sections-list">
         {items.map((p, idx) => {
           const isMine = idx === 0;
-          const validAsin = /^[A-Z0-9]{10}$/.test(p.asin);
+          const linkUrl = productLinkForItem(p);
           return (
             <section
-              className={`card aa-bk-section-card ${validAsin && p.price && p.rating ? 'is-filled' : ''}`}
+              className={`card aa-bk-section-card ${linkUrl && p.price && p.rating ? 'is-filled' : ''}`}
               key={p.id}
               onPaste={(e) => addShots(p.id, e.clipboardData?.files)}
             >
@@ -332,14 +409,14 @@ export default function CompetitorAnalysisWorkspace({
                       ))}
                     </select>
                   )}
-                  {validAsin && (
+                  {linkUrl && (
                     <a
-                      href={`https://www.amazon.in/dp/${p.asin}`}
+                      href={linkUrl}
                       target="_blank"
                       rel="noreferrer"
                       className="badge amz-asin-pill"
                     >
-                      Open {p.asin} ↗
+                      Open Link ↗
                     </a>
                   )}
                   {idx > 1 && (
@@ -359,6 +436,7 @@ export default function CompetitorAnalysisWorkspace({
                 {[
                   ['asin', 'ASIN (10 chars)', 'B09...'],
                   ['name', 'Product Title / Name', 'Enter product name'],
+                  ['productUrl', 'Product Link (auto or custom URL)', 'https://www.amazon.in/dp/...'],
                   ['price', 'Selling Price (₹)', '499'],
                   ['rating', 'Rating (out of 5)', '4.3'],
                   ['reviews', 'Total Reviews', '250'],
@@ -366,11 +444,40 @@ export default function CompetitorAnalysisWorkspace({
                   <label className="aa-bk-field" key={k}>
                     {label}
                     <input
-                      value={p[k]}
+                      value={k === 'productUrl' ? (p.productUrl || (/^[A-Z0-9]{10}$/.test(p.asin) ? `https://www.amazon.in/dp/${p.asin}` : '')) : p[k]}
                       placeholder={ph}
                       onChange={(e) => {
                         const v = e.target.value;
-                        updateItem(p.id, () => ({ [k]: k === 'asin' ? v.toUpperCase().trim() : v }));
+                        updateItem(p.id, (cur) => {
+                          if (k === 'asin') {
+                            const nextAsin = v.toUpperCase().trim();
+                            const autoPrev = /^[A-Z0-9]{10}$/.test(cur.asin) ? `https://www.amazon.in/dp/${cur.asin}` : '';
+                            const shouldUpdateUrl = !cur.productUrl || cur.productUrl === autoPrev;
+                            return {
+                              asin: nextAsin,
+                              ...(shouldUpdateUrl && /^[A-Z0-9]{10}$/.test(nextAsin)
+                                ? { productUrl: `https://www.amazon.in/dp/${nextAsin}` }
+                                : {}),
+                            };
+                          }
+                          return { [k]: v };
+                        });
+                      }}
+                    />
+                  </label>
+                ))}
+
+                {customCols.map((colName) => (
+                  <label className="aa-bk-field" key={colName}>
+                    {colName}
+                    <input
+                      value={p.custom?.[colName] || ''}
+                      placeholder={`Enter ${colName.toLowerCase()}`}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        updateItem(p.id, (cur) => ({
+                          custom: { ...(cur.custom || {}), [colName]: v },
+                        }));
                       }}
                     />
                   </label>
@@ -416,7 +523,7 @@ export default function CompetitorAnalysisWorkspace({
       {/* Analysis Findings & Comparison Visuals */}
       {insights.length === 0 ? (
         <div className="card" style={{ padding: 18, borderColor: '#dec7e0', background: '#faf5fa', color: '#563054', fontSize: 13.5 }}>
-          Enter <strong>ASIN, Price (₹), Rating, and Reviews</strong> for your product and at least one competitor above (or select from your tracked Seller Hub ASINs) to generate live competitive rankings and insights.
+          Enter <strong>ASIN, Price (₹), Rating, and Reviews</strong> for your product and at least one competitor above (or select from your tracked Seller Hub ASINs) to generate the comparison table &amp; insights.
         </div>
       ) : (
         <>
@@ -436,11 +543,11 @@ export default function CompetitorAnalysisWorkspace({
 
           <div className="aa-bk-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
             {METRICS.map(([k, title]) => {
-              const maxVal = Math.max(...ranked.map((x) => x[k]), 1);
+              const maxVal = Math.max(...rows.map((x) => x[k]), 1);
               return (
                 <div className="card" key={k} style={{ padding: 18, display: 'grid', gap: 10 }}>
                   <h3 style={{ margin: 0, fontSize: 15, color: '#2e1a2e' }}>{title}</h3>
-                  {ranked.map((p) => (
+                  {rows.map((p) => (
                     <div key={p.id} style={{ display: 'grid', gap: 4 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
                         <span style={{ fontWeight: p.mine ? 700 : 500, color: p.mine ? '#563054' : '#475569' }}>
@@ -467,7 +574,7 @@ export default function CompetitorAnalysisWorkspace({
 
           <div className="card" style={{ padding: 18, display: 'grid', gap: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: 16, color: '#2e1a2e' }}>Overall Ranking</h3>
+              <h3 style={{ margin: 0, fontSize: 16, color: '#2e1a2e' }}>Competitive Comparison</h3>
               <span className="muted" style={{ fontSize: 12 }}>
                 Weights: Price {weights.price} · Rating {weights.rating} · Reviews {weights.reviews}
               </span>
@@ -476,27 +583,40 @@ export default function CompetitorAnalysisWorkspace({
               <table className="aa-bk-preview-table">
                 <thead>
                   <tr>
-                    <th>Rank</th>
+                    <th>S.No.</th>
                     <th>ASIN</th>
                     <th>Product</th>
+                    <th>Product Link</th>
                     <th>Price</th>
                     <th>Rating</th>
                     <th>Reviews</th>
+                    {customCols.map((c) => <th key={c}>{c}</th>)}
                     <th>Score</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {ranked.map((p, i) => (
-                    <tr key={p.id} style={p.mine ? { background: '#faf5fa', fontWeight: 700 } : undefined}>
-                      <td><strong>#{i + 1}</strong></td>
-                      <td>{p.asin}</td>
-                      <td>{p.name || p.label} {p.mine ? '(You)' : ''}</td>
-                      <td>{rs(p.price)}</td>
-                      <td>{p.rating}★</td>
-                      <td>{p.reviews.toLocaleString('en-IN')}</td>
-                      <td><strong>{p.score}/100</strong></td>
-                    </tr>
-                  ))}
+                  {rows.map((p, i) => {
+                    const url = productLinkForItem(p);
+                    return (
+                      <tr key={p.id} style={p.mine ? { background: '#faf5fa', fontWeight: 700 } : undefined}>
+                        <td><strong>{i + 1}</strong></td>
+                        <td>{p.asin}</td>
+                        <td>{p.name || p.label}{p.mine ? ' (You)' : ''}</td>
+                        <td>
+                          {url ? (
+                            <a href={url} target="_blank" rel="noreferrer" style={{ color: '#7d4a78', fontWeight: 700 }}>
+                              Open Link ↗
+                            </a>
+                          ) : '—'}
+                        </td>
+                        <td>{rs(p.price)}</td>
+                        <td>{p.rating}★</td>
+                        <td>{p.reviews.toLocaleString('en-IN')}</td>
+                        {customCols.map((c) => <td key={c}>{p.custom?.[c] || '—'}</td>)}
+                        <td><strong>{p.score}/100</strong></td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -504,7 +624,7 @@ export default function CompetitorAnalysisWorkspace({
 
           <div className="card aa-bk-footer-bar">
             <div className="muted" style={{ fontSize: 13 }}>
-              <strong>{ranked.length} ASINs compared</strong> · Export live Excel formula workbook, Word report, or PDF preview.
+              <strong>{rows.length} ASINs compared</strong> · Export live Excel formula workbook, Word report, or PDF preview.
             </div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button type="button" className="btn" onClick={() => setPreviewOpen(true)}>
@@ -522,7 +642,7 @@ export default function CompetitorAnalysisWorkspace({
       )}
 
       {/* Preview / PDF Modal */}
-      {previewOpen && ranked.length > 0 && createPortal(
+      {previewOpen && rows.length > 0 && createPortal(
         <div className="aa-report-overlay" onClick={() => setPreviewOpen(false)}>
           <div className="aa-report-toolbar noprint" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -559,7 +679,7 @@ export default function CompetitorAnalysisWorkspace({
                   {selectedBrand ? `${selectedBrand} Competitor Analysis Report` : 'Amazon.in Competitor Analysis Report'}
                 </h1>
                 <div style={{ fontSize: 13, opacity: 0.92 }}>
-                  <strong>Report Date:</strong> {new Date().toLocaleDateString('en-IN', { dateStyle: 'long' })} &nbsp;|&nbsp; <strong>ASINs Scored:</strong> {ranked.length}
+                  <strong>Report Date:</strong> {new Date().toLocaleDateString('en-IN', { dateStyle: 'long' })} &nbsp;|&nbsp; <strong>ASINs Compared:</strong> {rows.length}
                 </div>
               </div>
               <div className="aa-bk-preview-meta-pill">Amazon.in Benchmarking</div>
@@ -575,32 +695,45 @@ export default function CompetitorAnalysisWorkspace({
             )}
 
             <div className="aa-bk-preview-sec">
-              <h3>2. Competitive Ranking</h3>
+              <h3>2. Competitive Comparison</h3>
               <div className="aa-bk-preview-table-wrap">
                 <table className="aa-bk-preview-table">
                   <thead>
                     <tr>
-                      <th>Rank</th>
+                      <th>S.No.</th>
                       <th>ASIN</th>
                       <th>Product</th>
+                      <th>Product Link</th>
                       <th>Price</th>
                       <th>Rating</th>
                       <th>Reviews</th>
+                      {customCols.map((c) => <th key={c}>{c}</th>)}
                       <th>Score</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {ranked.map((p, idx) => (
-                      <tr key={p.id}>
-                        <td><strong>#{idx + 1}</strong></td>
-                        <td>{p.asin}</td>
-                        <td>{p.mine ? '(Yours) ' : ''}{p.name || p.label}</td>
-                        <td>{rs(p.price)}</td>
-                        <td>{p.rating}</td>
-                        <td>{p.reviews.toLocaleString('en-IN')}</td>
-                        <td><strong>{p.score}/100</strong></td>
-                      </tr>
-                    ))}
+                    {rows.map((p, idx) => {
+                      const url = productLinkForItem(p);
+                      return (
+                        <tr key={p.id}>
+                          <td><strong>{idx + 1}</strong></td>
+                          <td>{p.asin}</td>
+                          <td>{p.mine ? '(Yours) ' : ''}{p.name || p.label}</td>
+                          <td>
+                            {url ? (
+                              <a href={url} target="_blank" rel="noreferrer" style={{ color: '#7d4a78' }}>
+                                {url}
+                              </a>
+                            ) : '—'}
+                          </td>
+                          <td>{rs(p.price)}</td>
+                          <td>{p.rating}★</td>
+                          <td>{p.reviews.toLocaleString('en-IN')}</td>
+                          {customCols.map((c) => <td key={c}>{p.custom?.[c] || '—'}</td>)}
+                          <td><strong>{p.score}/100</strong></td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
