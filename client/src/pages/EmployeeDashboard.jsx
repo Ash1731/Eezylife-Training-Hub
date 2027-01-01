@@ -5,6 +5,8 @@ import Layout from '../components/Layout.jsx';
 import VideoCard from '../components/VideoCard.jsx';
 import Countdown from '../components/Countdown.jsx';
 import VideoLinkHelp from '../components/VideoLinkHelp.jsx';
+import TrainingPreviewCard from '../components/TrainingPreviewCard.jsx';
+import { parseClientVideoUrl, generateAutoThumbnailDataUrl } from '../utils/videoPreview.js';
 import AccountManagers from './AccountManagers.jsx';
 import BrandMeetings from './BrandMeetings.jsx';
 import AmazonSellerHub from './AmazonSellerHub.jsx';
@@ -24,17 +26,6 @@ import {
   IconTrendingUp,
   IconCheckCircle,
 } from '../components/Icons.jsx';
-
-function extractYtPreview(url = '') {
-  const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([a-zA-Z0-9_-]{6,20})/);
-  return m ? `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` : '';
-}
-
-function detectProvider(url = '') {
-  if (/youtu\.be|youtube\.com/i.test(url)) return 'youtube';
-  if (/sharepoint\.com|onedrive\.live\.com|1drv\.ms/i.test(url)) return 'onedrive';
-  return '';
-}
 
 function defaultWindowDatetime(dayOverride) {
   const d = new Date();
@@ -84,6 +75,64 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
     thumbnailData: '',
   });
   const [submitState, setSubmitState] = useState({ type: '', text: '', busy: false });
+  const [empMeta, setEmpMeta] = useState({ url: '', title: '', authorName: '', thumbnailUrl: '' });
+  const [empRemoteThumbError, setEmpRemoteThumbError] = useState(false);
+
+  const parsedEmpVideo = useMemo(() => parseClientVideoUrl(form.embedUrl), [form.embedUrl]);
+
+  useEffect(() => {
+    setEmpRemoteThumbError(false);
+    if (!parsedEmpVideo.valid) {
+      setEmpMeta({ url: '', title: '', authorName: '', thumbnailUrl: '' });
+      return;
+    }
+    const targetUrl = parsedEmpVideo.originalUrl;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await api.post('/trainings/preview-meta', { url: targetUrl });
+        if (cancelled || !data?.ok) return;
+        setEmpMeta({
+          url: targetUrl,
+          title: data.title || '',
+          authorName: data.authorName || '',
+          thumbnailUrl: data.thumbnailUrl || '',
+        });
+        if (data.title) {
+          setForm(prev => (prev.title.trim() ? prev : { ...prev, title: data.title }));
+        }
+      } catch {
+        // silent fallback
+      }
+    }, 220);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [parsedEmpVideo.valid, parsedEmpVideo.originalUrl]);
+
+  const empAutoThumb = useMemo(() => {
+    if (!parsedEmpVideo.valid && !form.title.trim() && !form.topic.trim()) return '';
+    return generateAutoThumbnailDataUrl({
+      title: form.title || empMeta.title,
+      topic: form.topic,
+      provider: parsedEmpVideo.provider,
+      providerLabel: parsedEmpVideo.providerLabel,
+      authorName: user?.name || empMeta.authorName || 'Team Member',
+      url: parsedEmpVideo.originalUrl || form.embedUrl,
+    });
+  }, [
+    parsedEmpVideo.valid,
+    parsedEmpVideo.provider,
+    parsedEmpVideo.providerLabel,
+    parsedEmpVideo.originalUrl,
+    form.embedUrl,
+    form.title,
+    form.topic,
+    empMeta.title,
+    empMeta.authorName,
+    user?.name,
+  ]);
 
   function handleThumbFile(file) {
     if (!file) return;
@@ -201,16 +250,17 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
 
   const selectedDay = form.scheduledAt ? new Date(form.scheduledAt).getDate() : null;
   const dateInvalid = selectedDay !== null && (selectedDay < 1 || selectedDay > 15);
-  const ytPreview = extractYtPreview(form.embedUrl);
-  const detectedProvider = detectProvider(form.embedUrl);
 
   async function submitVideo(e) {
     e.preventDefault();
     setSubmitState({ type: '', text: '', busy: true });
     try {
+      const effectiveRemote = empMeta.thumbnailUrl || parsedEmpVideo.remoteThumbnailUrl;
       const { data } = await api.post('/trainings/submit', {
         ...form,
         scheduledAt: new Date(form.scheduledAt).toISOString(),
+        autoThumbnailData: empAutoThumb || undefined,
+        preferAutoThumbnail: Boolean(!form.thumbnailData && (empRemoteThumbError || !effectiveRemote)),
       });
       setSubmitState({ type: 'success', text: 'Video submitted and added to your trainings and the library.', busy: false });
       toast?.success('Training video submitted successfully.');
@@ -225,6 +275,7 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
         scheduledAt: defaultWindowDatetime(),
         thumbnailData: '',
       });
+      setEmpMeta({ url: '', title: '', authorName: '', thumbnailUrl: '' });
       await loadAll();
     } catch (err) {
       setSubmitState({
@@ -506,39 +557,75 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
               </Alert>
 
               <div className="field">
-                <label htmlFor="sub-url" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  YouTube or OneDrive / SharePoint video link
-                  <VideoLinkHelp />
-                </label>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <label htmlFor="sub-url" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    YouTube, Google Drive, or OneDrive / SharePoint link
+                    <VideoLinkHelp />
+                  </label>
+                  {parsedEmpVideo.valid ? (
+                    <span className={`badge ${parsedEmpVideo.provider}`}>
+                      {parsedEmpVideo.providerLabel} detected · Ready
+                    </span>
+                  ) : form.embedUrl.trim() ? (
+                    <span className="badge missed">Paste a valid YouTube, Google Drive, or OneDrive link</span>
+                  ) : null}
+                </div>
                 <input
                   id="sub-url"
                   required
-                  placeholder="https://youtu.be/... or https://www.youtube.com/watch?v=... or OneDrive link"
+                  placeholder="https://youtu.be/... or https://drive.google.com/... or OneDrive link"
                   value={form.embedUrl}
                   onChange={e => setForm({ ...form, embedUrl: e.target.value })}
                 />
               </div>
 
               <div className="field">
-                <label htmlFor="sub-thumb">Upload custom thumbnail (optional · JPG, PNG, WebP · max 2 MB)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <label htmlFor="sub-thumb">Thumbnail (auto-generated from link, or upload to replace)</label>
+                <label htmlFor="sub-thumb" className="upload-dropzone">
+                  <IconUpload size={18} />
+                  <div>
+                    <strong>{form.thumbnailData ? 'Custom thumbnail active — click to replace' : 'Upload custom thumbnail (optional)'}</strong>
+                    <span>
+                      {form.thumbnailData
+                        ? 'Your uploaded image overrides the automatic thumbnail'
+                        : 'An automatic thumbnail is generated when empty · PNG, JPG, WebP · max 2 MB'}
+                    </span>
+                  </div>
                   <input
                     id="sub-thumb"
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
+                    className="sr-only"
                     onChange={e => handleThumbFile(e.target.files?.[0])}
                   />
-                  {form.thumbnailData && (
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      onClick={() => setForm(f => ({ ...f, thumbnailData: '' }))}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-                <span className="hint">If empty, YouTube videos automatically use their default thumbnail.</span>
+                </label>
+                {(form.thumbnailData || (!empRemoteThumbError && (empMeta.thumbnailUrl || parsedEmpVideo.remoteThumbnailUrl)) || empAutoThumb) && (
+                  <div className="thumb-auto-strip">
+                    <img
+                      src={form.thumbnailData || (!empRemoteThumbError && (empMeta.thumbnailUrl || parsedEmpVideo.remoteThumbnailUrl)) || empAutoThumb}
+                      alt="Active thumbnail"
+                      className="thumb-auto-mini"
+                      onError={() => setEmpRemoteThumbError(true)}
+                    />
+                    <div className="thumb-auto-info">
+                      <strong>{form.thumbnailData ? 'Custom uploaded thumbnail' : 'Auto-generated thumbnail'}</strong>
+                      <span>
+                        {form.thumbnailData
+                          ? 'Your custom image replaced the automatic thumbnail.'
+                          : 'Generated automatically from your link & title. Upload above to replace.'}
+                      </span>
+                    </div>
+                    {form.thumbnailData && (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={() => setForm(f => ({ ...f, thumbnailData: '' }))}
+                      >
+                        Use auto
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="form-row-2">
@@ -624,38 +711,18 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
               </div>
             </form>
 
-            <div className="panel preview-panel">
-              <div className="preview-label">Live library preview</div>
-              <div className="video-card">
-                <div className="video-thumb">
-                  {(form.thumbnailData || ytPreview) ? (
-                    <img src={form.thumbnailData || ytPreview} alt="Preview" />
-                  ) : (
-                    <div className="video-thumb-placeholder">
-                      <div className="play-circle">
-                        <IconPlay size={18} />
-                      </div>
-                      <span className="thumb-topic">{form.topic || 'Topic'}</span>
-                    </div>
-                  )}
-                  <span className="thumb-badge-tl">
-                    {detectedProvider === 'youtube' ? 'YouTube' : detectedProvider === 'onedrive' ? 'OneDrive' : 'Video'}
-                  </span>
-                  <span className="thumb-badge-br">10 pts</span>
-                </div>
-                <div className="video-info">
-                  <div className="video-meta">
-                    <h3 className="video-title">{form.title || 'Your training title'}</h3>
-                    <p className="video-sub">
-                      {user?.name || 'You'} · {form.topic || 'Topic'}
-                    </p>
-                    <p className="video-sub">
-                      {form.scheduledAt ? new Date(form.scheduledAt).toLocaleDateString() : 'Pick a date'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <TrainingPreviewCard
+              parsed={parsedEmpVideo}
+              title={form.title || empMeta.title}
+              topic={form.topic}
+              authorName={user?.name || 'You'}
+              scheduledAt={form.scheduledAt}
+              points={10}
+              customThumbnail={form.thumbnailData}
+              remoteThumbnail={empMeta.thumbnailUrl || parsedEmpVideo.remoteThumbnailUrl}
+              autoThumbnail={empAutoThumb}
+              onRemoteThumbnailError={() => setEmpRemoteThumbError(true)}
+            />
           </div>
         </>
       )}

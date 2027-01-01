@@ -458,7 +458,7 @@ router.get('/trainings', async (req, res) => {
 // Create a training for the monthly window and assign it to all active employees
 router.post('/trainings', async (req, res) => {
   try {
-    const { title, description, topic, points, passMark, embedUrl, scheduledAt, quiz, thumbnailData } = req.body;
+    const { title, description, topic, points, passMark, embedUrl, scheduledAt, quiz, thumbnailData, autoThumbnailData, preferAutoThumbnail } = req.body;
     if (!title || !topic || !embedUrl || !scheduledAt) {
       return res.status(400).json({ message: 'Title, topic, video link, and training date are required' });
     }
@@ -468,6 +468,9 @@ router.post('/trainings', async (req, res) => {
       : new Date(when.getFullYear(), when.getMonth(), 15, 23, 59, 59);
     const parsedVideo = parseVideoUrl(embedUrl);
     const customThumb = cleanThumbnail(thumbnailData);
+    const autoThumb = cleanThumbnail(autoThumbnailData);
+    const resolvedThumbnail = customThumb
+      || (preferAutoThumbnail ? (autoThumb || parsedVideo.thumbnailUrl) : (parsedVideo.thumbnailUrl || autoThumb));
 
     const cleanQuiz = Array.isArray(quiz)
       ? quiz.filter(q => q.question?.trim() && Array.isArray(q.options) && q.options.length >= 2)
@@ -482,7 +485,7 @@ router.post('/trainings', async (req, res) => {
       provider: parsedVideo.provider,
       embedUrl: parsedVideo.embedUrl,
       originalUrl: parsedVideo.originalUrl,
-      thumbnailUrl: customThumb || parsedVideo.thumbnailUrl,
+      thumbnailUrl: resolvedThumbnail,
       scheduledAt: when,
       windowEnd,
       quiz: cleanQuiz,
@@ -520,7 +523,7 @@ router.patch('/trainings/:id', async (req, res) => {
     const existing = await Training.findById(req.params.id);
     if (!existing) return res.status(404).json({ message: 'Training not found' });
 
-    const { title, topic, description, points, passMark, embedUrl, scheduledAt, thumbnailData } = req.body;
+    const { title, topic, description, points, passMark, embedUrl, scheduledAt, thumbnailData, autoThumbnailData, preferAutoThumbnail } = req.body;
     if (title !== undefined && String(title).trim()) existing.title = String(title).trim();
     if (topic !== undefined && String(topic).trim()) existing.topic = String(topic).trim();
     if (description !== undefined) existing.description = String(description).trim();
@@ -533,12 +536,18 @@ router.patch('/trainings/:id', async (req, res) => {
       existing.embedUrl = parsedVideo.embedUrl;
       existing.originalUrl = parsedVideo.originalUrl;
       if (!thumbnailData && !existing.thumbnailUrl?.startsWith('data:')) {
-        existing.thumbnailUrl = parsedVideo.thumbnailUrl;
+        const autoThumb = cleanThumbnail(autoThumbnailData);
+        existing.thumbnailUrl = preferAutoThumbnail
+          ? (autoThumb || parsedVideo.thumbnailUrl)
+          : (parsedVideo.thumbnailUrl || autoThumb);
       }
     }
     if (thumbnailData) {
       const customThumb = cleanThumbnail(thumbnailData);
       if (customThumb) existing.thumbnailUrl = customThumb;
+    } else if (!existing.thumbnailUrl && autoThumbnailData) {
+      const autoThumb = cleanThumbnail(autoThumbnailData);
+      if (autoThumb) existing.thumbnailUrl = autoThumb;
     }
 
     let windowWarning;

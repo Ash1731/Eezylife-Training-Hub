@@ -65,7 +65,7 @@ export function parseVideoUrl(input = '') {
       provider: 'gdrive',
       embedUrl: `https://drive.google.com/file/d/${fileId}/preview`,
       originalUrl: `https://drive.google.com/file/d/${fileId}/view`,
-      thumbnailUrl: '',
+      thumbnailUrl: `https://drive.google.com/thumbnail?id=${fileId}&sz=w800`,
     };
   }
 

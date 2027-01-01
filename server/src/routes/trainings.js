@@ -10,6 +10,98 @@ import { logAudit } from '../utils/audit.js';
 const router = Router();
 router.use(requireAuth);
 
+function cleanThumbnail(data) {
+  if (!data) return '';
+  const str = String(data).trim();
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(str) && str.length <= 3_500_000) {
+    return str;
+  }
+  return '';
+}
+
+function decodeHtmlEntities(str = '') {
+  return String(str)
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .trim();
+}
+
+function extractMetaTag(html = '', propName = '') {
+  const re = new RegExp(`<meta[^>]+(?:property|name)=["']${propName}["'][^>]+content=["']([^"']+)["']`, 'i');
+  const m = html.match(re);
+  if (m) return decodeHtmlEntities(m[1]);
+  const reRev = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${propName}["']`, 'i');
+  const m2 = html.match(reRev);
+  return m2 ? decodeHtmlEntities(m2[1]) : '';
+}
+
+// Instant metadata lookup when pasting a YouTube / Google Drive / OneDrive link
+router.post('/preview-meta', async (req, res) => {
+  try {
+    const parsed = parseVideoUrl(req.body?.url || '');
+    let title = '';
+    let authorName = '';
+    let thumbnailUrl = parsed.thumbnailUrl || '';
+
+    if (parsed.provider === 'youtube') {
+      try {
+        const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(parsed.originalUrl)}&format=json`;
+        const resp = await fetch(oembedUrl, { signal: AbortSignal.timeout(3000) });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data?.title) title = String(data.title).trim();
+          if (data?.author_name) authorName = String(data.author_name).trim();
+          if (data?.thumbnail_url) thumbnailUrl = String(data.thumbnail_url).trim();
+        }
+      } catch {
+        // fallback to parsed thumbnail
+      }
+    } else if (parsed.provider === 'gdrive' || parsed.provider === 'onedrive') {
+      try {
+        const resp = await fetch(parsed.originalUrl, {
+          signal: AbortSignal.timeout(3000),
+          redirect: 'follow',
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; EezylifeBot/1.0)' },
+        });
+        const finalHost = resp.url ? new URL(resp.url).hostname.toLowerCase() : '';
+        const allowedRedirect = ['sharepoint.com', 'onedrive.live.com', '1drv.ms', 'drive.google.com', 'accounts.google.com']
+          .some(h => finalHost === h || finalHost.endsWith('.' + h));
+        if (resp.ok && allowedRedirect) {
+          const html = (await resp.text()).slice(0, 45000);
+          const ogTitle = extractMetaTag(html, 'og:title') || (html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || '').trim();
+          const cleanedTitle = decodeHtmlEntities(ogTitle)
+            .replace(/\s*[-|]\s*(Google Drive|OneDrive|SharePoint)$/i, '')
+            .trim();
+          if (cleanedTitle && !/^(sign in|login|onedrive|google drive|sharepoint|error)/i.test(cleanedTitle)) {
+            title = cleanedTitle;
+          }
+          const ogImg = extractMetaTag(html, 'og:image');
+          if (ogImg && /^https:\/\//i.test(ogImg)) {
+            thumbnailUrl = ogImg;
+          }
+        }
+      } catch {
+        // private SharePoint/Drive links won't return OG tags; client uses auto-generated thumbnail
+      }
+    }
+
+    res.json({
+      ok: true,
+      provider: parsed.provider,
+      embedUrl: parsed.embedUrl,
+      originalUrl: parsed.originalUrl,
+      thumbnailUrl,
+      title,
+      authorName,
+    });
+  } catch (err) {
+    res.status(400).json({ ok: false, message: err.message });
+  }
+});
+
 // Employee's own assignments (assigned by admin or submitted by employee)
 router.get('/mine', async (req, res) => {
   const list = await Assignment.find({ user: req.user.id })
@@ -128,19 +220,10 @@ router.get('/library', async (req, res) => {
   );
 });
 
-function cleanThumbnail(data) {
-  if (!data) return '';
-  const str = String(data).trim();
-  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(str) && str.length <= 3_500_000) {
-    return str;
-  }
-  return '';
-}
-
 // Employee submits a training video (YouTube unlisted/private or OneDrive/SharePoint)
 router.post('/submit', async (req, res) => {
   try {
-    const { title, description, topic, embedUrl, scheduledAt, thumbnailData } = req.body;
+    const { title, description, topic, embedUrl, scheduledAt, thumbnailData, autoThumbnailData, preferAutoThumbnail } = req.body;
     if (!title || !topic || !embedUrl || !scheduledAt) {
       return res.status(400).json({ message: 'Title, topic, video link, and training date are required' });
     }
@@ -155,6 +238,9 @@ router.post('/submit', async (req, res) => {
       : new Date(when.getFullYear(), when.getMonth(), 15, 23, 59, 59);
     const parsedVideo = parseVideoUrl(embedUrl);
     const customThumb = cleanThumbnail(thumbnailData);
+    const autoThumb = cleanThumbnail(autoThumbnailData);
+    const resolvedThumbnail = customThumb
+      || (preferAutoThumbnail ? (autoThumb || parsedVideo.thumbnailUrl) : (parsedVideo.thumbnailUrl || autoThumb));
 
     const training = await Training.create({
       title: title.trim(),
@@ -164,7 +250,7 @@ router.post('/submit', async (req, res) => {
       provider: parsedVideo.provider,
       embedUrl: parsedVideo.embedUrl,
       originalUrl: parsedVideo.originalUrl,
-      thumbnailUrl: customThumb || parsedVideo.thumbnailUrl,
+      thumbnailUrl: resolvedThumbnail,
       scheduledAt: when,
       windowEnd,
       quiz: [],
@@ -194,7 +280,7 @@ router.post('/submit', async (req, res) => {
       trainingId: training._id,
       assignmentId: assignment._id,
       provider: parsedVideo.provider,
-      thumbnailUrl: parsedVideo.thumbnailUrl,
+      thumbnailUrl: resolvedThumbnail,
       windowWarning: outsideWindow ? 'Note: Trainings should normally be scheduled between the 1st and 15th of every month.' : undefined,
     });
   } catch (err) {

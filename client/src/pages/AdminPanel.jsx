@@ -8,6 +8,8 @@ import { Alert, useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import MonthPicker from '../components/MonthPicker.jsx';
 import VideoLinkHelp from '../components/VideoLinkHelp.jsx';
+import TrainingPreviewCard from '../components/TrainingPreviewCard.jsx';
+import { parseClientVideoUrl, generateAutoThumbnailDataUrl } from '../utils/videoPreview.js';
 import AuditLogs from './AuditLogs.jsx';
 import AccountManagers from './AccountManagers.jsx';
 import BrandMeetings from './BrandMeetings.jsx';
@@ -96,11 +98,6 @@ function defaultWindowDatetime() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function extractYtPreview(url = '') {
-  const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([a-zA-Z0-9_-]{6,20})/);
-  return m ? `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` : '';
-}
-
 function isWithinMonthlyWindow(dateStr) {
   if (!dateStr) return true;
   const day = new Date(dateStr).getDate();
@@ -156,6 +153,64 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     thumbnailData: '',
   });
   const [questions, setQuestions] = useState([]);
+  const [trMeta, setTrMeta] = useState({ url: '', title: '', authorName: '', thumbnailUrl: '' });
+  const [trRemoteThumbError, setTrRemoteThumbError] = useState(false);
+
+  const parsedAdminVideo = useMemo(() => parseClientVideoUrl(trForm.embedUrl), [trForm.embedUrl]);
+
+  useEffect(() => {
+    setTrRemoteThumbError(false);
+    if (!parsedAdminVideo.valid) {
+      setTrMeta({ url: '', title: '', authorName: '', thumbnailUrl: '' });
+      return;
+    }
+    const targetUrl = parsedAdminVideo.originalUrl;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await api.post('/trainings/preview-meta', { url: targetUrl });
+        if (cancelled || !data?.ok) return;
+        setTrMeta({
+          url: targetUrl,
+          title: data.title || '',
+          authorName: data.authorName || '',
+          thumbnailUrl: data.thumbnailUrl || '',
+        });
+        if (data.title) {
+          setTrForm(prev => (prev.title.trim() ? prev : { ...prev, title: data.title }));
+        }
+      } catch {
+        // silent fallback to client parser + auto thumbnail
+      }
+    }, 220);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [parsedAdminVideo.valid, parsedAdminVideo.originalUrl]);
+
+  const adminAutoThumb = useMemo(() => {
+    if (!parsedAdminVideo.valid && !trForm.title.trim() && !trForm.topic.trim()) return '';
+    return generateAutoThumbnailDataUrl({
+      title: trForm.title || trMeta.title,
+      topic: trForm.topic,
+      provider: parsedAdminVideo.provider,
+      providerLabel: parsedAdminVideo.providerLabel,
+      authorName: trMeta.authorName || user?.name || 'Admin',
+      url: parsedAdminVideo.originalUrl || trForm.embedUrl,
+    });
+  }, [
+    parsedAdminVideo.valid,
+    parsedAdminVideo.provider,
+    parsedAdminVideo.providerLabel,
+    parsedAdminVideo.originalUrl,
+    trForm.embedUrl,
+    trForm.title,
+    trForm.topic,
+    trMeta.title,
+    trMeta.authorName,
+    user?.name,
+  ]);
 
   function handleThumbFile(file, onLoaded) {
     if (!file) return;
@@ -675,12 +730,15 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       })
       .filter(q => q.options.length >= 2);
     try {
+      const effectiveRemote = trMeta.thumbnailUrl || parsedAdminVideo.remoteThumbnailUrl;
       const { data } = await api.post('/admin/trainings', {
         ...trForm,
         points: Number(trForm.points) || 10,
         passMark: Number(trForm.passMark) || 70,
         scheduledAt: new Date(trForm.scheduledAt).toISOString(),
         quiz,
+        autoThumbnailData: adminAutoThumb || undefined,
+        preferAutoThumbnail: Boolean(!trForm.thumbnailData && (trRemoteThumbError || !effectiveRemote)),
       });
       setNotice({
         type: 'success',
@@ -698,6 +756,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         scheduledAt: defaultWindowDatetime(),
         thumbnailData: '',
       });
+      setTrMeta({ url: '', title: '', authorName: '', thumbnailUrl: '' });
       setQuestions([]);
       await loadAll();
     } catch (err) {
@@ -737,6 +796,17 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     if (!editingTr) return;
     setEditTrSaving(true);
     try {
+      const parsedEdit = parseClientVideoUrl(editingTr.embedUrl);
+      const editAutoThumb = !editingTr.thumbnailData
+        ? generateAutoThumbnailDataUrl({
+            title: editingTr.title,
+            topic: editingTr.topic,
+            provider: parsedEdit.provider,
+            providerLabel: parsedEdit.providerLabel,
+            authorName: editingTr.authorName || user?.name || 'Admin',
+            url: parsedEdit.originalUrl || editingTr.embedUrl,
+          })
+        : '';
       const { data } = await api.patch(`/admin/trainings/${editingTr._id}`, {
         title: editingTr.title,
         topic: editingTr.topic,
@@ -746,6 +816,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         passMark: Number(editingTr.passMark) || 70,
         scheduledAt: editingTr.scheduledAt ? new Date(editingTr.scheduledAt).toISOString() : undefined,
         thumbnailData: editingTr.thumbnailData || undefined,
+        autoThumbnailData: editAutoThumb || undefined,
       });
       toast?.success(`Updated "${editingTr.title}".`);
       if (data.windowWarning) toast?.warning(data.windowWarning, 6000);
@@ -781,7 +852,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
   }
 
   const trDateInvalid = trForm.scheduledAt && !isWithinMonthlyWindow(trForm.scheduledAt);
-  const ytPreview = extractYtPreview(trForm.embedUrl);
 
   return (
     <Layout
@@ -1499,29 +1569,34 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                       Video link or iframe code
                       <VideoLinkHelp />
                     </label>
-                    {/youtu\.be|youtube\.com/i.test(trForm.embedUrl) && (
-                      <span className="badge youtube">YouTube detected</span>
-                    )}
-                    {/sharepoint\.com|onedrive\.live\.com|1drv\.ms/i.test(trForm.embedUrl) && (
-                      <span className="badge onedrive">OneDrive detected</span>
-                    )}
+                    {parsedAdminVideo.valid ? (
+                      <span className={`badge ${parsedAdminVideo.provider}`}>
+                        {parsedAdminVideo.providerLabel} detected · Ready
+                      </span>
+                    ) : trForm.embedUrl.trim() ? (
+                      <span className="badge missed">Paste a valid YouTube, Google Drive, or OneDrive link</span>
+                    ) : null}
                   </div>
                   <input
                     id="tr-url"
                     required
-                    placeholder="https://youtu.be/... or https://...sharepoint.com/... or <iframe>...</iframe>"
+                    placeholder="https://youtu.be/... or https://drive.google.com/... or https://...sharepoint.com/... or <iframe>...</iframe>"
                     value={trForm.embedUrl}
                     onChange={e => setTrForm({ ...trForm, embedUrl: e.target.value })}
                   />
                 </div>
 
                 <div className="field">
-                  <label htmlFor="tr-thumb">Custom thumbnail (optional)</label>
+                  <label htmlFor="tr-thumb">Thumbnail (auto-generated from link, or upload to replace)</label>
                   <label htmlFor="tr-thumb" className="upload-dropzone">
                     <IconUpload size={18} />
                     <div>
-                      <strong>{trForm.thumbnailData ? 'Replace uploaded thumbnail' : 'Click to upload thumbnail'}</strong>
-                      <span>PNG, JPG, or WebP · Recommended 16:9 · Max 2 MB</span>
+                      <strong>{trForm.thumbnailData ? 'Custom thumbnail active — click to replace' : 'Upload custom thumbnail (optional)'}</strong>
+                      <span>
+                        {trForm.thumbnailData
+                          ? 'Your uploaded image overrides the automatic thumbnail'
+                          : 'An automatic thumbnail is created when empty · Upload PNG/JPG/WebP (max 2 MB) to replace'}
+                      </span>
                     </div>
                     <input
                       id="tr-thumb"
@@ -1531,15 +1606,31 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                       onChange={e => handleThumbFile(e.target.files?.[0], data => setTrForm(f => ({ ...f, thumbnailData: data })))}
                     />
                   </label>
-                  {trForm.thumbnailData && (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={() => setTrForm(f => ({ ...f, thumbnailData: '' }))}
-                      >
-                        Remove custom thumbnail
-                      </button>
+                  {(trForm.thumbnailData || (!trRemoteThumbError && (trMeta.thumbnailUrl || parsedAdminVideo.remoteThumbnailUrl)) || adminAutoThumb) && (
+                    <div className="thumb-auto-strip">
+                      <img
+                        src={trForm.thumbnailData || (!trRemoteThumbError && (trMeta.thumbnailUrl || parsedAdminVideo.remoteThumbnailUrl)) || adminAutoThumb}
+                        alt="Active thumbnail"
+                        className="thumb-auto-mini"
+                        onError={() => setTrRemoteThumbError(true)}
+                      />
+                      <div className="thumb-auto-info">
+                        <strong>{trForm.thumbnailData ? 'Custom uploaded thumbnail' : 'Auto-generated thumbnail'}</strong>
+                        <span>
+                          {trForm.thumbnailData
+                            ? 'Replacing the automatic thumbnail for this training.'
+                            : 'Generated automatically from your link & title. Upload above to replace.'}
+                        </span>
+                      </div>
+                      {trForm.thumbnailData && (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => setTrForm(f => ({ ...f, thumbnailData: '' }))}
+                        >
+                          Use auto
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1786,61 +1877,25 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               </div>
             </form>
 
-            <div className="panel preview-panel">
-              <div className="preview-label">Live library preview</div>
-              <div className="video-card" style={{ boxShadow: 'none' }}>
-                <div className="video-thumb">
-                  {(trForm.thumbnailData || ytPreview) ? (
-                    <img src={trForm.thumbnailData || ytPreview} alt="Preview" />
-                  ) : (
-                    <div className="video-thumb-placeholder">
-                      <div className="play-circle">
-                        <IconPlay size={18} />
-                      </div>
-                      <span className="thumb-topic">{trForm.topic || 'Topic'}</span>
-                    </div>
-                  )}
-                  <span className="thumb-badge-tl">
-                    {/youtu\.be|youtube\.com/i.test(trForm.embedUrl)
-                      ? 'YouTube'
-                      : /sharepoint\.com|onedrive\.live\.com|1drv\.ms/i.test(trForm.embedUrl)
-                        ? 'OneDrive'
-                        : 'Video'}
-                  </span>
-                  <span className="thumb-badge-br">{trForm.points || 0} pts</span>
-                </div>
-                <div className="video-info">
-                  <div className="video-meta">
-                    <h3 className="video-title">{trForm.title || 'Your training title'}</h3>
-                    <p className="video-sub">
-                      {user?.name || 'You'} · {trForm.topic || 'Topic'}
-                    </p>
-                    <p className="video-sub">
-                      {trForm.scheduledAt ? new Date(trForm.scheduledAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Pick a date'}
-                    </p>
-                    <div className="video-badges">
-                      <span className="badge pending">Pass: {trForm.passMark || 70}%</span>
-                      <span className="badge">{questions.length > 0 ? `${questions.length} quiz Q` : 'Video only'}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="publish-summary">
-                <div className="publish-summary-row">
-                  <span>Assigns to</span>
-                  <strong>{employees.filter(e => e.role === 'employee' && e.active).length} active employees</strong>
-                </div>
-                <div className="publish-summary-row">
-                  <span>Auto reminder</span>
-                  <strong>3 days before date</strong>
-                </div>
-                <div className="publish-summary-row">
-                  <span>Points awarded</span>
-                  <strong>{trForm.points || 0} pts</strong>
-                </div>
-              </div>
-            </div>
+            <TrainingPreviewCard
+              parsed={parsedAdminVideo}
+              title={trForm.title || trMeta.title}
+              topic={trForm.topic}
+              authorName={user?.name || 'You'}
+              scheduledAt={trForm.scheduledAt}
+              points={trForm.points}
+              passMark={trForm.passMark}
+              quizCount={questions.length}
+              customThumbnail={trForm.thumbnailData}
+              remoteThumbnail={trMeta.thumbnailUrl || parsedAdminVideo.remoteThumbnailUrl}
+              autoThumbnail={adminAutoThumb}
+              onRemoteThumbnailError={() => setTrRemoteThumbError(true)}
+              summaryRows={[
+                { label: 'Assigns to', value: `${employees.filter(e => e.role === 'employee' && e.active).length} active employees` },
+                { label: 'Auto reminder', value: '3 days before date' },
+                { label: 'Points awarded', value: `${trForm.points || 0} pts` },
+              ]}
+            />
           </div>
         </div>
       )}
