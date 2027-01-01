@@ -10924,62 +10924,124 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #ffffff;
-  background: linear-gradient(120deg, #563054, #9333ea, #ec4899, #563054);
-  background-size: 240% 240%;
-  animation: ezyAuroraBtn 3.5s ease infinite, ezyAdminGlow 2.4s ease-in-out infinite;
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%);
+  border: 1px solid #d2a7c8;
+  box-shadow: 0 2px 8px -3px rgba(86, 48, 84, 0.35);
 }
 
 .emp-row-is-admin,
 .emp-table-enhanced tbody tr.emp-row-is-admin td {
-  background: linear-gradient(90deg, rgba(168, 85, 247, 0.085) 0%, rgba(236, 72, 153, 0.04) 45%, rgba(255, 255, 255, 0) 100%) !important;
+  background: linear-gradient(90deg, rgba(165, 107, 159, 0.07) 0%, rgba(242, 228, 243, 0.25) 45%, rgba(255, 255, 255, 0) 100%) !important;
 }
 
 .emp-row-is-admin td:first-child {
-  box-shadow: inset 4px 0 0 #9333ea;
+  box-shadow: inset 3.5px 0 0 #7d4a78;
 }
 
-/* Vibrant Animated Colorful Admin Action Buttons */
+/* Crisp Executive Admin Action Buttons (No Blurry Neon Haze) */
 .btn.btn-admin-aurora,
 .btn-admin-aurora {
-  background: linear-gradient(120deg, #563054 0%, #7d4a78 35%, #a855f7 68%, #ec4899 100%) !important;
-  background-size: 220% 220% !important;
-  border-color: transparent !important;
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%) !important;
+  border: 1px solid #563054 !important;
   color: #ffffff !important;
   font-weight: 700;
-  box-shadow: 0 6px 16px -6px rgba(168, 85, 247, 0.65);
-  animation: ezyAuroraBtn 4.5s ease infinite;
+  box-shadow: 0 4px 12px -4px rgba(86, 48, 84, 0.42);
 }
 
 .btn.btn-admin-aurora:hover:not(:disabled),
 .btn-admin-aurora:hover:not(:disabled) {
-  background: linear-gradient(120deg, #6b3b69 0%, #8f5489 35%, #9333ea 68%, #db2777 100%) !important;
-  background-size: 220% 220% !important;
-  border-color: transparent !important;
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%) !important;
+  border-color: #7d4a78 !important;
   color: #ffffff !important;
-  transform: translateY(-1.5px);
-  box-shadow: 0 10px 22px -6px rgba(236, 72, 153, 0.6);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -6px rgba(86, 48, 84, 0.5);
 }
 
 .btn.btn-admin-remove,
 .btn-admin-remove {
-  background: linear-gradient(120deg, #fdf2f8 0%, #f2e4f3 50%, #fae8ff 100%) !important;
-  border: 1.5px solid #d2a7c8 !important;
+  background: #faf4fa !important;
+  border: 1px solid #d2a7c8 !important;
   color: #563054 !important;
   font-weight: 700;
 }
 
 .btn.btn-admin-remove:hover:not(:disabled),
 .btn-admin-remove:hover:not(:disabled) {
-  background: linear-gradient(120deg, #fce7f3 0%, #f5d0fe 100%) !important;
+  background: #f2e4f3 !important;
   border-color: #a56b9f !important;
   color: #2e1a2e !important;
+}
+
+.emp-avatar-badge {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #f2e4f3 0%, #e7d5e8 100%);
+  border: 1px solid #d2a7c8;
+  color: #563054;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.emp-avatar-badge.is-admin {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
+  border-color: #a56b9f;
+  color: #ffffff;
+}
+
+.emp-avatar-badge.is-active::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #10b981;
+  border: 2px solid #ffffff;
+}
+
+.emp-sub-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.emp-email-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #e7d5e8;
+  background: #fdfafd;
+  color: #2e1a2e;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.emp-email-chip:hover {
+  border-color: #a56b9f;
+  background: #f2e4f3;
+}
+
+.emp-email-chip svg {
+  color: #7d4a78;
+  flex-shrink: 0;
 }
 
 /* Premium Organizational Hierarchy Badges */
@@ -11056,18 +11118,175 @@ html, body {
   color: #475569;
 }
 
-/* Any employee assigned Admin role gets the glowing Manager violet pill */
+/* Clean elevated Berry Plum badge for Admin accounts (no blurry halo) */
 .emp-tier-badge.is-admin-glow {
-  background: linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #9333ea 100%);
-  border-color: #c4b5fd;
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 60%, #7d4a78 100%);
+  border-color: #a56b9f;
   color: #ffffff;
-  animation: ezyAdminGlow 2.4s ease-in-out infinite;
+  box-shadow: 0 4px 12px -5px rgba(86, 48, 84, 0.45);
 }
 
 .emp-tier-badge.tier-director.is-admin-glow {
   background: linear-gradient(135deg, #2e1a2e 0%, #78350f 100%);
   border-color: #fbbf24;
   color: #fef3c7;
+}
+
+/* Register New Team Member Modal */
+.emp-reg-modal {
+  max-width: 660px;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid #d2a7c8;
+  border-radius: 18px;
+}
+
+.emp-reg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px;
+  color: #ffffff;
+  background:
+    radial-gradient(rgba(242, 228, 243, 0.1) 1px, transparent 1px),
+    linear-gradient(125deg, #2e1a2e 0%, #563054 55%, #7d4a78 100%);
+  background-size: 16px 16px, 100% 100%;
+  border-bottom: 1.5px solid #d2a7c8;
+}
+
+.emp-reg-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.emp-reg-head-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(242, 228, 243, 0.35);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.emp-reg-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.emp-reg-head p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #f2e4f3;
+}
+
+.emp-reg-close {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(242, 228, 243, 0.3) !important;
+  color: #ffffff !important;
+}
+
+.emp-reg-close:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.25) !important;
+}
+
+.emp-reg-body {
+  padding: 20px 22px;
+  display: grid;
+  gap: 14px;
+  background: #ffffff;
+}
+
+.emp-reg-section-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7d4a78;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #f2e4f3;
+}
+
+.emp-reg-role-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 11px;
+  background: #faf5fb;
+  border: 1px solid #dec7e0;
+}
+
+.emp-role-opt {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #563054;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.emp-role-opt.active {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px -4px rgba(86, 48, 84, 0.45);
+}
+
+.emp-reg-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fdfafd 0%, #f7eef7 100%);
+  border: 1px solid #d2a7c8;
+}
+
+.emp-reg-preview-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.emp-reg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid #f0e4f2;
+  background: #faf6fa;
+}
+
+@media (max-width: 600px) {
+  .emp-reg-head,
+  .emp-reg-body,
+  .emp-reg-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .emp-reg-footer {
+    flex-direction: column-reverse;
+  }
+  .emp-reg-footer .btn {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 /* ---- Account Audit Multi-Channel Portal Cards (E-Commerce, Quick Commerce, Social Media) ---- */

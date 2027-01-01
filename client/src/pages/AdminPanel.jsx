@@ -143,9 +143,12 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     email: '',
     department: '',
     designation: '',
+    role: 'employee',
+    managerName: '',
     assignedTopic: '',
     trainingDate: '',
   });
+  const [empRegSaving, setEmpRegSaving] = useState(false);
 
   const [trForm, setTrForm] = useState({
     title: '',
@@ -379,6 +382,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
   async function addEmployee(e) {
     e.preventDefault();
     setNotice({ type: '', text: '' });
+    setEmpRegSaving(true);
     try {
       const payload = {
         ...empForm,
@@ -394,7 +398,16 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         toast?.success(`Employee registered (${data.email}).`);
       }
       if (data.windowWarning) toast?.warning(data.windowWarning, 6000);
-      setEmpForm({ name: '', email: '', department: '', designation: '', assignedTopic: '', trainingDate: '' });
+      setEmpForm({
+        name: '',
+        email: '',
+        department: '',
+        designation: '',
+        role: 'employee',
+        managerName: '',
+        assignedTopic: '',
+        trainingDate: '',
+      });
       setAddCustomDesig(false);
       setShowAddEmp(false);
       await loadAll();
@@ -402,6 +415,8 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       const msg = err.response?.data?.message || 'Could not register employee';
       setNotice({ type: 'error', text: msg });
       toast?.error(msg);
+    } finally {
+      setEmpRegSaving(false);
     }
   }
 
@@ -1179,107 +1194,200 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
             </button>
           </div>
 
-          {showAddEmp && (
-            <form className="panel form-grid emp-add-card" onSubmit={addEmployee}>
-              <div className="emp-add-head">
-                <div>
-                  <h3>Register new employee</h3>
-                  <p className="page-subtitle">A temporary password is generated and emailed automatically.</p>
+          {showAddEmp && createPortal(
+            <div
+              className="modal-backdrop"
+              onMouseDown={e => { if (e.target === e.currentTarget && !empRegSaving) setShowAddEmp(false); }}
+            >
+              <form
+                className="modal-card emp-reg-modal"
+                role="dialog"
+                aria-modal="true"
+                onSubmit={addEmployee}
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="emp-reg-head">
+                  <div className="emp-reg-head-left">
+                    <span className="emp-reg-head-icon">
+                      <IconUsers size={20} />
+                    </span>
+                    <div>
+                      <h2>Register New Team Member</h2>
+                      <p>Generates a temporary password and emails portal credentials automatically.</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm emp-reg-close"
+                    onClick={() => setShowAddEmp(false)}
+                    disabled={empRegSaving}
+                    aria-label="Close registration modal"
+                  >
+                    <IconX size={16} />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setShowAddEmp(false)}
-                  aria-label="Close registration form"
-                >
-                  <IconX size={16} />
-                </button>
-              </div>
-              <div className="form-row-2">
-                <div className="field">
-                  <label htmlFor="emp-name">Full name</label>
-                  <input
-                    id="emp-name"
-                    required
-                    placeholder="Enter employee full name"
-                    value={empForm.name}
-                    onChange={e => setEmpForm({ ...empForm, name: e.target.value })}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="emp-email">Work email (Outlook / company email)</label>
-                  <input
-                    id="emp-email"
-                    type="email"
-                    required
-                    placeholder="name@eezylife.in"
-                    value={empForm.email}
-                    onChange={e => setEmpForm({ ...empForm, email: e.target.value })}
-                  />
-                </div>
-              </div>
 
-              <div className="form-row-2">
-                <div className="field">
-                  <label>Designation / Role Tier</label>
-                  <CustomSelect
-                    value={addCustomDesig ? '__custom__' : (empForm.designation || '')}
-                    placeholder="Select role…"
-                    ariaLabel="Designation"
-                    onChange={val => {
-                      if (val === '__custom__') {
-                        setAddCustomDesig(true);
-                        setEmpForm({ ...empForm, designation: '' });
-                      } else {
-                        setAddCustomDesig(false);
-                        setEmpForm({ ...empForm, designation: val });
-                      }
-                    }}
-                    options={[
-                      ...DESIGNATION_PRESETS.map(d => ({ value: d, label: d })),
-                      { value: '__custom__', label: 'Custom role…' },
-                    ]}
-                  />
-                  {addCustomDesig && (
+                <div className="emp-reg-body">
+                  <div className="emp-reg-section-label">1. Identity &amp; Workspace Role</div>
+                  <div className="form-row-2">
+                    <div className="field">
+                      <label htmlFor="emp-name">Full name *</label>
+                      <input
+                        id="emp-name"
+                        required
+                        placeholder="e.g. Anshika Verma"
+                        value={empForm.name}
+                        onChange={e => setEmpForm({ ...empForm, name: e.target.value })}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="emp-email">Work email (Outlook / Company) *</label>
+                      <input
+                        id="emp-email"
+                        type="email"
+                        required
+                        placeholder="name@eezylife.in"
+                        value={empForm.email}
+                        onChange={e => setEmpForm({ ...empForm, email: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-row-2">
+                    <div className="field">
+                      <label>Designation / Hierarchy Tier</label>
+                      <CustomSelect
+                        value={addCustomDesig ? '__custom__' : (empForm.designation || '')}
+                        placeholder="Select role tier…"
+                        ariaLabel="Designation"
+                        onChange={val => {
+                          if (val === '__custom__') {
+                            setAddCustomDesig(true);
+                            setEmpForm({ ...empForm, designation: '' });
+                          } else {
+                            setAddCustomDesig(false);
+                            setEmpForm({ ...empForm, designation: val });
+                          }
+                        }}
+                        options={[
+                          ...DESIGNATION_PRESETS.map(d => ({ value: d, label: d })),
+                          { value: '__custom__', label: 'Custom role…' },
+                        ]}
+                      />
+                      {addCustomDesig && (
+                        <input
+                          id="emp-desig"
+                          style={{ marginTop: 6 }}
+                          placeholder="Type custom role title…"
+                          value={empForm.designation}
+                          onChange={e => setEmpForm({ ...empForm, designation: e.target.value })}
+                        />
+                      )}
+                    </div>
+
+                    <div className="field">
+                      <label>Account Permissions</label>
+                      <div className="emp-reg-role-switch" role="group" aria-label="Account role">
+                        <button
+                          type="button"
+                          className={`emp-role-opt${empForm.role !== 'admin' ? ' active' : ''}`}
+                          onClick={() => setEmpForm({ ...empForm, role: 'employee' })}
+                        >
+                          Employee
+                        </button>
+                        <button
+                          type="button"
+                          className={`emp-role-opt${empForm.role === 'admin' ? ' active' : ''}`}
+                          onClick={() => setEmpForm({ ...empForm, role: 'admin' })}
+                        >
+                          Admin Access
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="emp-reg-section-label">2. Onboarding &amp; Reporting (Optional)</div>
+                  <div className="form-row-2">
+                    <div className="field">
+                      <label htmlFor="emp-manager">Reports to (TL / Manager)</label>
+                      <input
+                        id="emp-manager"
+                        placeholder="Optional manager name"
+                        value={empForm.managerName}
+                        onChange={e => setEmpForm({ ...empForm, managerName: e.target.value })}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="emp-topic">Assigned training topic</label>
+                      <input
+                        id="emp-topic"
+                        placeholder="e.g. Amazon Listing Optimization"
+                        value={empForm.assignedTopic}
+                        onChange={e => setEmpForm({ ...empForm, assignedTopic: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="emp-date">Target onboarding date (1st–15th monthly window)</label>
                     <input
-                      id="emp-desig"
-                      style={{ marginTop: 6 }}
-                      placeholder="Type custom role title…"
-                      value={empForm.designation}
-                      onChange={e => setEmpForm({ ...empForm, designation: e.target.value })}
+                      id="emp-date"
+                      type="datetime-local"
+                      value={empForm.trainingDate}
+                      onChange={e => setEmpForm({ ...empForm, trainingDate: e.target.value })}
                     />
-                  )}
-                </div>
-                <div className="field">
-                  <label htmlFor="emp-topic">Assigned training topic</label>
-                  <input
-                    id="emp-topic"
-                    placeholder="e.g. Data Privacy Basics"
-                    value={empForm.assignedTopic}
-                    onChange={e => setEmpForm({ ...empForm, assignedTopic: e.target.value })}
-                  />
-                </div>
-              </div>
+                  </div>
 
-              <div className="field">
-                <label htmlFor="emp-date">Training date (optional · 1st–15th guideline)</label>
-                <input
-                  id="emp-date"
-                  type="datetime-local"
-                  value={empForm.trainingDate}
-                  onChange={e => setEmpForm({ ...empForm, trainingDate: e.target.value })}
-                />
-              </div>
+                  {(() => {
+                    const previewTier = getClientHierarchyMeta({ designation: empForm.designation });
+                    const pName = empForm.name.trim() || 'New Team Member';
+                    const pEmail = empForm.email.trim() || 'name@eezylife.in';
+                    const pInitials = pName.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'NM';
+                    return (
+                      <div className="emp-reg-preview">
+                        <div className="emp-reg-preview-left">
+                          <span className={`emp-avatar-badge${empForm.role === 'admin' ? ' is-admin' : ''}`}>
+                            {pInitials}
+                          </span>
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <strong>{pName}</strong>
+                              {empForm.role === 'admin' && <span className="emp-admin-pill">Admin</span>}
+                              {previewTier.label && (
+                                <span className={`emp-tier-badge tier-${previewTier.tier}`}>
+                                  <span className="emp-tier-dot" />
+                                  {previewTier.label}
+                                </span>
+                              )}
+                            </div>
+                            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{pEmail}</span>
+                          </div>
+                        </div>
+                        <span className="badge info" style={{ fontSize: 11 }}>
+                          <IconMail size={12} />
+                          Auto-Invite Email
+                        </span>
+                      </div>
+                    );
+                  })()}
+                </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
-                <button type="button" className="btn" onClick={() => setShowAddEmp(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-brand">
-                  Register employee
-                </button>
-              </div>
-            </form>
+                <div className="emp-reg-footer">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => setShowAddEmp(false)}
+                    disabled={empRegSaving}
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-primary" disabled={empRegSaving}>
+                    {empRegSaving ? 'Registering & sending email…' : 'Register & Send Invite →'}
+                  </button>
+                </div>
+              </form>
+            </div>,
+            document.body,
           )}
 
           <div className="emp-table-toolbar">
@@ -1353,19 +1461,30 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     const isSelf = String(emp._id) === String(user?.id);
                     const isAdminRole = emp.role === 'admin';
                     const tierMeta = getClientHierarchyMeta(emp);
+                    const initials = String(emp.name || 'U')
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map(w => w[0] || '')
+                      .join('')
+                      .toUpperCase();
                     return (
                     <tr key={emp._id} className={isAdminRole ? 'emp-row-is-admin' : ''}>
                       <td data-label="Employee">
                         <div className="emp-cell-user">
+                          <span className={`emp-avatar-badge${isAdminRole ? ' is-admin' : ''}${emp.active ? ' is-active' : ''}`}>
+                            {initials}
+                          </span>
                           <div style={{ minWidth: 0 }}>
                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                               <strong className={isAdminRole ? 'emp-name-admin' : 'emp-name-plain'}>{emp.name}</strong>
                               {isAdminRole && <span className="emp-admin-pill">Admin</span>}
                               {isSelf && <span className="me-tag">You</span>}
                             </div>
-                            {emp.assignedTopic && (
-                              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                                {emp.assignedTopic}
+                            {(emp.assignedTopic || emp.managerName) && (
+                              <div className="emp-sub-meta">
+                                {emp.managerName ? `Reports to ${emp.managerName}` : ''}
+                                {emp.managerName && emp.assignedTopic ? ' · ' : ''}
+                                {emp.assignedTopic || ''}
                               </div>
                             )}
                           </div>
@@ -1378,11 +1497,22 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                         </span>
                       </td>
                       <td data-label="Work Email">
-                        <div style={{ fontSize: 13, fontWeight: 500 }}>{emp.email}</div>
+                        <button
+                          type="button"
+                          className="emp-email-chip"
+                          title="Click to copy work email"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(emp.email);
+                            toast?.success(`Copied ${emp.email}`);
+                          }}
+                        >
+                          <IconMail size={13} />
+                          <span>{emp.email}</span>
+                        </button>
                       </td>
                       <td data-label="Account">
                         <span className={`badge ${emp.active ? 'completed' : 'missed'}`}>
-                          {emp.active ? 'Active' : 'Inactive'}
+                          ● {emp.active ? 'Active' : 'Inactive'}
                         </span>
                       </td>
                       <td data-label="Actions">

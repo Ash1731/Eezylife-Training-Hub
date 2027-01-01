@@ -70,7 +70,7 @@ const WINDOW_WARNING = 'Note: Trainings should normally be scheduled between the
 
 // Register an employee; a temporary password is emailed
 router.post('/employees', async (req, res) => {
-  const { name, email, department, designation, assignedTopic, trainingDate } = req.body;
+  const { name, email, department, designation, assignedTopic, trainingDate, role, managerName } = req.body;
   if (!name || !email) {
     return res.status(400).json({ message: 'Name and email are required' });
   }
@@ -91,8 +91,10 @@ router.post('/employees', async (req, res) => {
     const user = await User.create({
       name: name.trim(),
       email: email.trim().toLowerCase(),
+      role: role === 'admin' ? 'admin' : 'employee',
       department: department?.trim() || '',
       designation: designation?.trim() || '',
+      managerName: managerName?.trim() || '',
       assignedTopic: assignedTopic?.trim() || '',
       trainingDate: parsedDate,
       passwordHash: await bcrypt.hash(tempPassword, 12),
