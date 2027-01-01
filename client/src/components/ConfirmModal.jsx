@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { IconAlertTriangle, IconX } from './Icons.jsx';
 
 export default function ConfirmModal({
@@ -28,7 +29,7 @@ export default function ConfirmModal({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !busy) onCancel?.(); }}>
       <div
         className={`modal-card confirm-modal${danger ? ' is-danger' : ' is-brand'}`}
@@ -70,6 +71,7 @@ export default function ConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

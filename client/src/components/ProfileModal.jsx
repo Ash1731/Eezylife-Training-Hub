@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../api.js';
 import { initialsOf } from './VideoCard.jsx';
 import { Alert, useToast } from './Toast.jsx';
@@ -86,7 +87,7 @@ export default function ProfileModal({ user, onClose, onProfileUpdated }) {
   const displayRole = profile?.role || user?.role || 'employee';
   const displayDesignation = profile?.designation || user?.designation || '';
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose?.(); }}>
       <div
         className="modal-card modal-structured prof-modal"
@@ -208,6 +209,7 @@ export default function ProfileModal({ user, onClose, onProfileUpdated }) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

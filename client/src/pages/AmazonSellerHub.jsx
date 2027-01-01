@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
@@ -2412,7 +2413,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
       )}
 
       {/* Add / Edit Client ASIN Modal */}
-      {modalOpen && (
+      {modalOpen && createPortal(
         <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !saving) setModalOpen(false); }}>
           <form
             className="modal-card modal-structured"
@@ -2596,7 +2597,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
       <ConfirmModal
@@ -2622,7 +2624,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
       />
 
       {/* Full Audit Modal */}
-      {auditModalProduct && (() => {
+      {auditModalProduct && createPortal((() => {
         const ap = auditModalProduct;
         const apLqs = computeLqs(ap);
         const apProf = computeProfit(ap);
@@ -2771,7 +2773,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
             </div>
           </div>
         );
-      })()}
+      })(), document.body)}
     </div>
   );
 }

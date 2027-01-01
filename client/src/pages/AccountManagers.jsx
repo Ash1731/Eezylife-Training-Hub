@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import { IconDownload, IconSearch, IconX, IconEdit } from '../components/Icons.jsx';
@@ -721,7 +722,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
       </div>
       )}
 
-      {!readOnly && editing && (
+      {!readOnly && editing && createPortal(
         <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !saving) setEditing(null); }}>
           <div
             className="modal-card modal-structured"
@@ -902,7 +903,8 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

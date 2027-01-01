@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
@@ -1441,7 +1442,7 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
       )}
 
       {/* Employee / Admin Remark Modal (Done or Not Done + Reason) */}
-      {remarkTarget && (
+      {remarkTarget && createPortal(
         <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !remarkSaving) setRemarkTarget(null); }}>
           <form
             className="modal-card modal-structured"
@@ -1522,11 +1523,12 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Admin Create / Edit Modal */}
-      {isAdmin && modalOpen && (
+      {isAdmin && modalOpen && createPortal(
         <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !saving) setModalOpen(false); }}>
           <form
             className="modal-card modal-structured"
@@ -1735,7 +1737,8 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
       {isAdmin && (

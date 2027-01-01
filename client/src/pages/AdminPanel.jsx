@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import api, { getCached, setCached } from '../api.js';
 import Layout from '../components/Layout.jsx';
@@ -1870,7 +1871,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         </div>
       )}
 
-      {editingEmp && (
+      {editingEmp && createPortal(
         <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !editSaving) setEditingEmp(null); }}>
           <form
             className="modal-card modal-structured"
@@ -1951,10 +1952,11 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {editingTr && (
+      {editingTr && createPortal(
         <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !editTrSaving) setEditingTr(null); }}>
           <form
             className="modal-card modal-structured"
@@ -2089,7 +2091,8 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
 
       <ConfirmModal
