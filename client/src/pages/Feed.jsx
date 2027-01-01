@@ -177,7 +177,6 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
             <div className="feed-hero-meta-top">
               <span className={`badge ${featured.provider}`}>{providerLabel(featured.provider)}</span>
               <span className="badge info">{featured.topic}</span>
-              <span className="badge completed">{featured.points} pts</span>
             </div>
 
             <h2>{featured.title}</h2>
@@ -187,7 +186,6 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
 
             <div className="feed-hero-foot">
               <div className="emp-cell-user" style={{ gap: 9 }}>
-                <span className="avatar sm muted">{initialsOf(featured.createdBy?.name || 'Admin')}</span>
                 <div>
                   <strong style={{ fontSize: 13, color: 'var(--navy)' }}>
                     {featured.createdBy?.name || 'Team Member'}

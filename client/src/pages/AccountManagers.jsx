@@ -469,18 +469,15 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                 <div key={leader._id} className={`panel team-tree-card ${leaderTheme.card}`}>
                   <div className="team-leader-row">
                     <div className="emp-cell-user" style={{ flex: 1, minWidth: 200 }}>
-                      <span className={`emp-avatar ${leaderTheme.avatar || 'is-admin'}`} style={{ width: 40, height: 40, fontSize: 13 }}>
-                        {initials(leader.name)}
-                      </span>
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <strong style={{ fontSize: 15, color: 'var(--navy)' }}>{leader.name}</strong>
+                          <strong style={{ fontSize: 15.5, color: '#2e1a2e' }}>{leader.name}</strong>
                           {leader.designation && <span className={`badge ${leaderTheme.badge}`}>{leader.designation}</span>}
                           {reports.length > 0 && (
                             <span className="badge">{reports.length} member{reports.length === 1 ? '' : 's'} under</span>
                           )}
                         </div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
                           {leaderGroups.length} brand account{leaderGroups.length === 1 ? '' : 's'}
                           {getManagerLabel(leader) ? ` · Reports to ${getManagerLabel(leader)}` : ''}
                         </div>
@@ -497,13 +494,15 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                   {leaderGroups.length > 0 && (
                     <div className="team-brand-strip">
                       {leaderGroups.map(g => (
-                        <div key={g.key || 'untagged'} className="team-brand-chip-row">
+                        <div key={g.key || 'untagged'} className="team-brand-chip-row acct-brand-card">
                           <span className={`badge ${g.label === 'Untagged' ? 'acct-other' : 'acct-name-pill'}`}>{g.label}</span>
-                          {g.items.map((a, i) => (
-                            <span key={`${a.name}-${i}`} className={`badge ${CATEGORY_META[a.category]?.cls || 'acct-other'}`}>
-                              {a.name}
-                            </span>
-                          ))}
+                          <div className="acct-pill-list">
+                            {g.items.map((a, i) => (
+                              <span key={`${a.name}-${i}`} className={`badge ${CATEGORY_META[a.category]?.cls || 'acct-other'}`}>
+                                {a.name}
+                              </span>
+                            ))}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -519,17 +518,16 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                           <div key={member._id} className={`team-member-card ${memberTheme.card}`}>
                             <div className="team-member-head">
                               <div className="emp-cell-user" style={{ flex: 1, minWidth: 180 }}>
-                                <span className={`emp-avatar ${memberTheme.avatar}`}>{initials(member.name)}</span>
                                 <div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                    <strong>{member.name}</strong>
+                                    <strong style={{ color: '#2e1a2e' }}>{member.name}</strong>
                                     {member.designation && <span className={`badge ${memberTheme.badge}`}>{member.designation}</span>}
                                     {subReports.length > 0 && (
                                       <span className="badge">{subReports.length} under</span>
                                     )}
                                   </div>
-                                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                                    Reports to {leader.name}
+                                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                                    Reports to {leader.name} · {mGroups.length} brand{mGroups.length === 1 ? '' : 's'}
                                   </div>
                                 </div>
                               </div>
@@ -542,15 +540,17 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                             </div>
 
                             {mGroups.length > 0 ? (
-                              <div className="team-brand-strip" style={{ paddingLeft: 0, borderTop: '1px dashed var(--border)', paddingTop: 8 }}>
+                              <div className="team-brand-strip" style={{ paddingLeft: 0, borderTop: '1px dashed #e2cde3', paddingTop: 10 }}>
                                 {mGroups.map(g => (
-                                  <div key={g.key || 'untagged'} className="team-brand-chip-row">
+                                  <div key={g.key || 'untagged'} className="team-brand-chip-row acct-brand-card">
                                     <span className={`badge ${g.label === 'Untagged' ? 'acct-other' : 'acct-name-pill'}`}>{g.label}</span>
-                                    {g.items.map((a, i) => (
-                                      <span key={`${a.name}-${i}`} className={`badge ${CATEGORY_META[a.category]?.cls || 'acct-other'}`}>
-                                        {a.name}
-                                      </span>
-                                    ))}
+                                    <div className="acct-pill-list">
+                                      {g.items.map((a, i) => (
+                                        <span key={`${a.name}-${i}`} className={`badge ${CATEGORY_META[a.category]?.cls || 'acct-other'}`}>
+                                          {a.name}
+                                        </span>
+                                      ))}
+                                    </div>
                                   </div>
                                 ))}
                               </div>
@@ -568,7 +568,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
           )}
         </div>
       ) : (
-      <div className="table-wrap">
+      <div className="table-wrap emp-table-enhanced acct-table-wrap">
         <table className="acct-grouped-table">
           <thead>
             <tr>
@@ -595,32 +595,29 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                   <Fragment key={emp._id}>
                     {groups.length === 0 ? (
                       <tr className="acct-group-start">
-                        <td className="acct-emp-cell">
+                        <td className="acct-emp-cell" data-label="Employee">
                           <div className="emp-cell-user">
-                            <span className={`emp-avatar ${getRoleTheme(emp.designation).avatar || (emp.role === 'admin' ? 'is-admin' : '')}`}>
-                              {initials(emp.name)}
-                            </span>
                             <div>
-                              <strong>{emp.name}</strong>
+                              <strong style={{ color: '#2e1a2e' }}>{emp.name}</strong>
                               {emp.designation && (
-                                <div className={`role-text ${getRoleTheme(emp.designation).text}`} style={{ fontSize: 11.5, fontWeight: 600 }}>
+                                <div className={`role-text ${getRoleTheme(emp.designation).text}`} style={{ fontSize: 11.5, fontWeight: 700, marginTop: 2 }}>
                                   {emp.designation}
                                 </div>
                               )}
                               {getManagerLabel(emp) && (
-                                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
                                   ↳ Under {getManagerLabel(emp)}
                                 </div>
                               )}
                             </div>
                           </div>
                         </td>
-                        <td><span className="acct-none">—</span></td>
-                        <td><span className="acct-none">—</span></td>
-                        <td><span className="acct-none">—</span></td>
-                        <td><span className="acct-none">—</span></td>
+                        <td data-label="Account Name"><span className="acct-none">—</span></td>
+                        <td data-label="Ecommerce"><span className="acct-none">—</span></td>
+                        <td data-label="Quick Commerce"><span className="acct-none">—</span></td>
+                        <td data-label="Other"><span className="acct-none">—</span></td>
                         {!readOnly && (
-                          <td className="acct-action-cell">
+                          <td className="acct-action-cell" data-label="Actions">
                             <button type="button" className="btn btn-sm btn-brand" onClick={() => openManage(emp)}>
                               <IconEdit size={13} />
                               Manage
@@ -639,36 +636,33 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                             className={gi === 0 ? 'acct-group-start' : 'acct-group-cont'}
                           >
                             {gi === 0 && (
-                              <td rowSpan={rowCount} className="acct-emp-cell">
+                              <td rowSpan={rowCount} className="acct-emp-cell" data-label="Employee">
                                 <div className="emp-cell-user">
-                                  <span className={`emp-avatar ${getRoleTheme(emp.designation).avatar || (emp.role === 'admin' ? 'is-admin' : '')}`}>
-                                    {initials(emp.name)}
-                                  </span>
                                   <div>
-                                    <strong>{emp.name}</strong>
+                                    <strong style={{ color: '#2e1a2e' }}>{emp.name}</strong>
                                     {emp.designation && (
-                                      <div className={getRoleTheme(emp.designation).text} style={{ fontSize: 11.5, fontWeight: 600 }}>
+                                      <div className={getRoleTheme(emp.designation).text} style={{ fontSize: 11.5, fontWeight: 700, marginTop: 2 }}>
                                         {emp.designation}
                                       </div>
                                     )}
                                     {getManagerLabel(emp) && (
-                                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
                                         ↳ Under {getManagerLabel(emp)}
                                       </div>
                                     )}
-                                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                    <div style={{ fontSize: 11.5, color: '#6b4c69', fontWeight: 600, marginTop: 2 }}>
                                       {groups.length} account{groups.length === 1 ? '' : 's'}
                                     </div>
                                   </div>
                                 </div>
                               </td>
                             )}
-                            <td>
+                            <td data-label="Account Name">
                               <span className={`badge ${g.label === 'Untagged' ? 'acct-other' : 'acct-name-pill'}`}>
                                 {g.label}
                               </span>
                             </td>
-                            <td>
+                            <td data-label="Ecommerce">
                               {ecom.length === 0 ? (
                                 <span className="acct-none">—</span>
                               ) : (
@@ -679,7 +673,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                                 </div>
                               )}
                             </td>
-                            <td>
+                            <td data-label="Quick Commerce">
                               {qcom.length === 0 ? (
                                 <span className="acct-none">—</span>
                               ) : (
@@ -690,7 +684,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                                 </div>
                               )}
                             </td>
-                            <td>
+                            <td data-label="Other">
                               {other.length === 0 ? (
                                 <span className="acct-none">—</span>
                               ) : (
@@ -702,7 +696,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                               )}
                             </td>
                             {!readOnly && gi === 0 && (
-                              <td rowSpan={rowCount} className="acct-action-cell">
+                              <td rowSpan={rowCount} className="acct-action-cell" data-label="Actions">
                                 <button type="button" className="btn btn-sm btn-brand" onClick={() => openManage(emp)}>
                                   <IconEdit size={13} />
                                   Manage

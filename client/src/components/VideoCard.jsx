@@ -47,11 +47,9 @@ export default function VideoCard({ item }) {
         <span className={`thumb-badge-tl is-provider-${item.provider || 'onedrive'}`}>
           {item.provider === 'youtube' ? 'YouTube' : item.provider === 'gdrive' ? 'Google Drive' : 'OneDrive'}
         </span>
-        <span className="thumb-badge-br">{item.points} pts</span>
       </div>
 
       <div className="video-info">
-        <span className="avatar sm muted">{initialsOf(authorName)}</span>
         <div className="video-meta">
           <h3 className="video-title">{item.title}</h3>
           <p className="video-sub">

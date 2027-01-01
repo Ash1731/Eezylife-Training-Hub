@@ -11694,6 +11694,237 @@ select {
   }
 }
 
+/* ---- Account Managers Page (Hierarchy Cards, Grouped Table, Modals & Mobile) ---- */
+.btn.btn-live,
+.btn-live {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+  border-color: #059669 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px -4px rgba(5, 150, 105, 0.48);
+}
+
+.btn.btn-live:hover:not(:disabled),
+.btn-live:hover:not(:disabled) {
+  background: linear-gradient(135deg, #047857 0%, #059669 100%) !important;
+  border-color: #047857 !important;
+  color: #ffffff !important;
+}
+
+.team-tree-list {
+  display: grid;
+  gap: 16px;
+}
+
+.team-tree-card {
+  background: #ffffff;
+  border: 1px solid #e2cde3;
+  border-top: 3.5px solid #563054;
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 10px 26px -20px rgba(46, 26, 46, 0.25);
+  display: grid;
+  gap: 14px;
+}
+
+.team-tree-card:hover {
+  border-color: #b884b4;
+  box-shadow: 0 16px 34px -20px rgba(86, 48, 84, 0.34);
+}
+
+.team-brand-strip {
+  display: grid;
+  gap: 8px;
+  padding-left: 0;
+}
+
+.acct-brand-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: #faf5fb;
+  border: 1px solid #ead8eb;
+  flex-wrap: wrap;
+}
+
+.team-children {
+  margin-left: 16px;
+  padding-left: 18px;
+  border-left: 2px solid #d2a7c8;
+  display: grid;
+  gap: 10px;
+}
+
+.team-member-card {
+  position: relative;
+  border: 1px solid #e2cde3;
+  border-radius: 13px;
+  background: linear-gradient(160deg, #ffffff 0%, #fcf8fd 100%);
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+  box-shadow: 0 4px 14px -10px rgba(46, 26, 46, 0.18);
+}
+
+.team-member-card::before {
+  content: '';
+  position: absolute;
+  left: -18px;
+  top: 24px;
+  width: 16px;
+  height: 2px;
+  background: #d2a7c8;
+}
+
+.acct-table-wrap {
+  border: 1px solid #e2cde3;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 10px 28px -20px rgba(46, 26, 46, 0.25);
+}
+
+.acct-grouped-table tbody tr.acct-group-start td {
+  border-top: 2px solid #d2a7c8;
+}
+
+.acct-grouped-table tbody tr.acct-group-start:first-child td {
+  border-top: 0;
+}
+
+.acct-grouped-table tbody tr.acct-group-cont td {
+  border-top: 1px dashed #ead8eb;
+}
+
+.acct-emp-cell {
+  vertical-align: top;
+  background: #fcf8fd !important;
+  border-right: 1px solid #ead8eb;
+  min-width: 190px;
+}
+
+.acct-action-cell {
+  vertical-align: top;
+  border-left: 1px solid #ead8eb;
+  white-space: nowrap;
+}
+
+.acct-name-pill {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%);
+  border-color: #563054;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.acct-ecom {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.acct-qcom {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+  font-weight: 600;
+}
+
+.acct-other {
+  background: #faf5fb;
+  border-color: #dec7e0;
+  color: #563054;
+  font-weight: 600;
+}
+
+.acct-builder-box {
+  border: 1px solid #dec7e0;
+  background: #faf5fb;
+  border-radius: 12px;
+}
+
+.acct-assigned-box {
+  border: 1px solid #e2cde3;
+  background: #fcf8fd;
+  border-radius: 12px;
+}
+
+@media (max-width: 768px) {
+  .acct-table-wrap {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .acct-grouped-table thead {
+    display: none;
+  }
+  .acct-grouped-table,
+  .acct-grouped-table tbody,
+  .acct-grouped-table tr,
+  .acct-grouped-table td {
+    display: block;
+    width: 100%;
+  }
+  .acct-grouped-table tbody tr {
+    background: #ffffff;
+    border: 1px solid #e2cde3;
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    box-shadow: 0 6px 18px -14px rgba(46, 26, 46, 0.24);
+  }
+  .acct-grouped-table tbody tr.acct-group-start td,
+  .acct-grouped-table tbody tr.acct-group-cont td {
+    border-top: 0;
+  }
+  .acct-emp-cell,
+  .acct-action-cell {
+    background: transparent !important;
+    border: 0;
+    min-width: 0;
+  }
+  .acct-grouped-table tbody td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px dashed #ead8eb;
+  }
+  .acct-grouped-table tbody td:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .acct-grouped-table tbody td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #6b4c69;
+    flex-shrink: 0;
+    padding-top: 3px;
+  }
+  .acct-grouped-table tbody td:first-child {
+    position: static;
+    box-shadow: none;
+  }
+  .acct-brand-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .team-children {
+    margin-left: 6px;
+    padding-left: 12px;
+  }
+  .team-member-card::before {
+    left: -12px;
+    width: 10px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

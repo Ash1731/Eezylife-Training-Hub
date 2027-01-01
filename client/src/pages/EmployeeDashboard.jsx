@@ -693,7 +693,6 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
                     Reminder: Day {selectedDay} is outside the 1st–15th guideline (still allowed).
                   </span>
                 )}
-                <span className="hint">Points are assigned by the administrator (default: 10 pts).</span>
               </div>
 
               {submitState.text && (
@@ -718,7 +717,6 @@ export default function EmployeeDashboard({ user, onLogout, onPasswordChanged })
               topic={form.topic}
               authorName={user?.name || 'You'}
               scheduledAt={form.scheduledAt}
-              points={10}
               customThumbnail={form.thumbnailData}
               remoteThumbnail={empMeta.thumbnailUrl || parsedEmpVideo.remoteThumbnailUrl}
               autoThumbnail={empAutoThumb}

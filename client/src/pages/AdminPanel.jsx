@@ -1313,9 +1313,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     <tr key={emp._id} className={isAdminRole ? 'emp-row-is-admin' : ''}>
                       <td data-label="Employee">
                         <div className="emp-cell-user">
-                          <span className={`emp-avatar${isAdminRole ? ' is-admin' : ''}`}>
-                            {(emp.name || 'U').trim().split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() || '').join('')}
-                          </span>
                           <div style={{ minWidth: 0 }}>
                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                               <strong className={isAdminRole ? 'emp-name-admin' : 'emp-name-plain'}>{emp.name}</strong>
@@ -1529,7 +1526,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                       <span className={`thumb-badge-tl is-provider-${pKey}`}>
                         {pLabel}
                       </span>
-                      <span className="thumb-badge-br">{t.points} pts</span>
                     </Link>
 
                     <div className="lib-admin-body">
@@ -1685,7 +1681,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   <span className="step-num">2</span>
                   <div>
                     <h3>Training Details & Schedule</h3>
-                    <p>Set title, topic, date, points, and passing score.</p>
+                    <p>Set title, topic, and training schedule.</p>
                   </div>
                 </div>
 
@@ -1722,192 +1718,48 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   />
                 </div>
 
-                <div className="form-row-2">
-                  <div className="field">
-                    <label htmlFor="tr-date">Training date & time (1st–15th guideline)</label>
-                    <input
-                      id="tr-date"
-                      type="datetime-local"
-                      required
-                      value={trForm.scheduledAt}
-                      onChange={e => setTrForm({ ...trForm, scheduledAt: e.target.value })}
-                    />
-                    <div className="quick-date-row">
-                      {[
-                        { day: 1, label: '1st' },
-                        { day: 5, label: '5th' },
-                        { day: 10, label: '10th' },
-                        { day: 15, label: '15th' },
-                      ].map(({ day, label }) => (
-                        <button
-                          key={day}
-                          type="button"
-                          className="quick-date-btn"
-                          onClick={() => {
-                            const d = new Date();
-                            if (d.getDate() > day) d.setMonth(d.getMonth() + 1, day);
-                            else d.setDate(day);
-                            d.setHours(10, 0, 0, 0);
-                            const pad = n => String(n).padStart(2, '0');
-                            setTrForm(f => ({
-                              ...f,
-                              scheduledAt: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
-                            }));
-                          }}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                    {trDateInvalid && (
-                      <span style={{ color: 'var(--amber)', fontSize: 12 }}>
-                        Reminder: Trainings should normally be between the 1st and 15th (still allowed).
-                      </span>
-                    )}
-                  </div>
-                  <div className="form-row-2">
-                    <div className="field">
-                      <label htmlFor="tr-points">Points</label>
-                      <input
-                        id="tr-points"
-                        type="number"
-                        min={0}
-                        value={trForm.points}
-                        onChange={e => setTrForm({ ...trForm, points: e.target.value })}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="tr-pass">Pass mark (%)</label>
-                      <input
-                        id="tr-pass"
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={trForm.passMark}
-                        onChange={e => setTrForm({ ...trForm, passMark: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="form-section" style={{ borderBottom: 0, paddingBottom: 0 }}>
-                <div className="form-section-head" style={{ justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span className="step-num">3</span>
-                    <div>
-                      <h3>Quiz Questions (Optional)</h3>
-                      <p>Leave empty for video-only completion.</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-brand"
-                    onClick={() => setQuestions(qs => [...qs, emptyQ()])}
-                  >
-                    + Add question
-                  </button>
-                </div>
-
-                {questions.length === 0 ? (
-                  <div className="quiz-empty-hint">
-                    No quiz added — employees will earn <strong>{trForm.points || 0} pts</strong> by marking the video completed.
-                  </div>
-                ) : (
-                  <div style={{ display: 'grid', gap: 12 }}>
-                    {questions.map((q, i) => (
-                      <div key={i} className="quiz-builder-card">
-                        <div className="quiz-card-head">
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span className="badge info">Q{i + 1}</span>
-                            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                              Select the radio button beside the correct answer
-                            </span>
-                          </div>
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              onClick={() => duplicateQ(i)}
-                              title="Duplicate question"
-                            >
-                              Duplicate
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-sm"
-                              onClick={() => setQuestions(qs => qs.filter((_, idx) => idx !== i))}
-                              aria-label={`Remove question ${i + 1}`}
-                            >
-                              <IconTrash size={13} />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="field">
-                          <input
-                            placeholder="Enter your question here…"
-                            value={q.question}
-                            onChange={e => updateQ(i, 'question', e.target.value)}
-                          />
-                        </div>
-
-                        <div className="quiz-opt-list">
-                          {q.options.map((opt, oi) => {
-                            const isCorrect = q.answerIndex === oi;
-                            const letter = String.fromCharCode(65 + oi);
-                            return (
-                              <div key={oi} className={`quiz-opt-row${isCorrect ? ' is-correct' : ''}`}>
-                                <input
-                                  type="radio"
-                                  name={`correct-${i}`}
-                                  checked={isCorrect}
-                                  onChange={() => updateQ(i, 'answerIndex', oi)}
-                                  title="Mark as correct answer"
-                                  aria-label={`Mark option ${letter} as correct`}
-                                />
-                                <span className="quiz-opt-letter">{letter}</span>
-                                <input
-                                  type="text"
-                                  className="quiz-opt-input"
-                                  placeholder={`Type option ${letter}…`}
-                                  value={opt}
-                                  onChange={e => updateQOption(i, oi, e.target.value)}
-                                />
-                                {isCorrect && <span className="badge completed" style={{ fontSize: 10.5 }}>Correct</span>}
-                                {q.options.length > 2 && (
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost btn-sm"
-                                    style={{ padding: '4px 6px' }}
-                                    onClick={() => removeQOption(i, oi)}
-                                    title="Remove option"
-                                    aria-label={`Remove option ${letter}`}
-                                  >
-                                    <IconX size={13} />
-                                  </button>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                        {q.options.length < 6 && (
-                          <div>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => addQOption(i)}
-                              style={{ color: 'var(--brand)', fontWeight: 600 }}
-                            >
-                              + Add option
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                <div className="field">
+                  <label htmlFor="tr-date">Training date & time (1st–15th guideline)</label>
+                  <input
+                    id="tr-date"
+                    type="datetime-local"
+                    required
+                    value={trForm.scheduledAt}
+                    onChange={e => setTrForm({ ...trForm, scheduledAt: e.target.value })}
+                  />
+                  <div className="quick-date-row">
+                    {[
+                      { day: 1, label: '1st' },
+                      { day: 5, label: '5th' },
+                      { day: 10, label: '10th' },
+                      { day: 15, label: '15th' },
+                    ].map(({ day, label }) => (
+                      <button
+                        key={day}
+                        type="button"
+                        className="quick-date-btn"
+                        onClick={() => {
+                          const d = new Date();
+                          if (d.getDate() > day) d.setMonth(d.getMonth() + 1, day);
+                          else d.setDate(day);
+                          d.setHours(10, 0, 0, 0);
+                          const pad = n => String(n).padStart(2, '0');
+                          setTrForm(f => ({
+                            ...f,
+                            scheduledAt: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
+                          }));
+                        }}
+                      >
+                        {label}
+                      </button>
                     ))}
                   </div>
-                )}
+                  {trDateInvalid && (
+                    <span style={{ color: 'var(--amber)', fontSize: 12 }}>
+                      Reminder: Trainings should normally be between the 1st and 15th (still allowed).
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="create-actions">
@@ -1927,9 +1779,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               topic={trForm.topic}
               authorName={user?.name || 'You'}
               scheduledAt={trForm.scheduledAt}
-              points={trForm.points}
-              passMark={trForm.passMark}
-              quizCount={questions.length}
               customThumbnail={trForm.thumbnailData}
               remoteThumbnail={trMeta.thumbnailUrl || parsedAdminVideo.remoteThumbnailUrl}
               autoThumbnail={adminAutoThumb}
@@ -1937,7 +1786,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               summaryRows={[
                 { label: 'Assigns to', value: `${employees.filter(e => e.role === 'employee' && e.active).length} active employees` },
                 { label: 'Auto reminder', value: '3 days before date' },
-                { label: 'Points awarded', value: `${trForm.points || 0} pts` },
               ]}
             />
           </div>
@@ -2182,39 +2030,14 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                   onChange={e => setEditingTr({ ...editingTr, description: e.target.value })}
                 />
               </div>
-              <div className="form-row-2">
-                <div className="field">
-                  <label htmlFor="etr-date">Training date & time</label>
-                  <input
-                    id="etr-date"
-                    type="datetime-local"
-                    value={editingTr.scheduledAt}
-                    onChange={e => setEditingTr({ ...editingTr, scheduledAt: e.target.value })}
-                  />
-                </div>
-                <div className="form-row-2">
-                  <div className="field">
-                    <label htmlFor="etr-points">Points</label>
-                    <input
-                      id="etr-points"
-                      type="number"
-                      min={0}
-                      value={editingTr.points}
-                      onChange={e => setEditingTr({ ...editingTr, points: e.target.value })}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="etr-pass">Pass (%)</label>
-                    <input
-                      id="etr-pass"
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={editingTr.passMark}
-                      onChange={e => setEditingTr({ ...editingTr, passMark: e.target.value })}
-                    />
-                  </div>
-                </div>
+              <div className="field">
+                <label htmlFor="etr-date">Training date & time</label>
+                <input
+                  id="etr-date"
+                  type="datetime-local"
+                  value={editingTr.scheduledAt}
+                  onChange={e => setEditingTr({ ...editingTr, scheduledAt: e.target.value })}
+                />
               </div>
             </div>
             <div className="modal-foot confirm-actions">
