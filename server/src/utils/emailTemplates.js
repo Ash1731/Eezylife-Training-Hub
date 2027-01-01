@@ -1,52 +1,92 @@
-function baseLayout({ preheader, heading, bodyHtml, ctaLabel, ctaUrl }) {
-  const safeUrl = ctaUrl || process.env.CLIENT_URL || 'http://localhost:5173';
+function esc(str = '') {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function fmtIstDate(val) {
+  if (!val) return '';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val);
+  return d.toLocaleString('en-IN', {
+    timeZone: process.env.APP_TZ || 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+function safeHref(url, fallback) {
+  const raw = String(url || fallback || 'https://eezylife-training-hub.vercel.app').trim();
+  if (/^https?:\/\//i.test(raw)) return esc(raw);
+  return esc(fallback || 'https://eezylife-training-hub.vercel.app');
+}
+
+function baseLayout({ preheader, sectionTag = 'Employee Portal', heading, bodyHtml, ctaLabel, ctaUrl }) {
+  const portalUrl = (process.env.CLIENT_URL || 'https://eezylife-training-hub.vercel.app').replace(/\/+$/, '');
+  const safeCtaUrl = safeHref(ctaUrl, portalUrl);
+  const logoUrl = esc(`${portalUrl}/eezylife-logo.png`);
+
   const buttonHtml = ctaLabel
     ? `<tr>
-         <td style="padding: 20px 0 8px;">
-           <a href="${safeUrl}" target="_blank" style="display:inline-block;padding:12px 24px;background:#2f86c3;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;border-radius:6px;">
-             ${ctaLabel}
+         <td style="padding: 22px 0 4px;">
+           <a href="${safeCtaUrl}" target="_blank" style="display:inline-block;padding:12px 24px;background:#563054;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;border-radius:10px;letter-spacing:0.01em;">
+             ${esc(ctaLabel)} &rarr;
            </a>
          </td>
        </tr>`
     : '';
 
   return `<!doctype html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${heading}</title>
+    <title>${esc(heading)}</title>
   </head>
-  <body style="margin:0;padding:0;background:#f2f7fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#111110;">
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${preheader || heading}</div>
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f7fb;padding:32px 16px;">
+  <body style="margin:0;padding:0;background:#f8f2f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#2e1a2e;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader || heading)}</div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8f2f8;padding:28px 14px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #d7e5f0;border-radius:12px;overflow:hidden;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background:#ffffff;border:1px solid #dec7e0;border-radius:16px;overflow:hidden;box-shadow:0 18px 36px -22px rgba(46,26,46,0.28);">
+            <!-- Top Brand Header -->
             <tr>
-              <td style="background:#0e2436;padding:20px 28px;border-bottom:4px solid #2f86c3;">
+              <td style="background:#2e1a2e;background-image:linear-gradient(135deg,#2e1a2e 0%,#563054 60%,#7d4a78 100%);padding:18px 26px;border-bottom:4px solid #a56b9f;">
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                   <tr>
-                    <td style="color:#ffffff;font-size:18px;font-weight:700;letter-spacing:-0.01em;">
-                      Eezylife Systems
+                    <td style="vertical-align:middle;">
+                      <span style="display:inline-block;background:#ffffff;border-radius:8px;padding:5px 10px;vertical-align:middle;">
+                        <img src="${logoUrl}" alt="Eezylife Systems" height="22" style="display:block;height:22px;width:auto;border:0;font-size:14px;font-weight:800;color:#2e1a2e;" />
+                      </span>
                     </td>
-                    <td align="right" style="color:#9fd0f2;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">
-                      Employee Portal
+                    <td align="right" style="vertical-align:middle;">
+                      <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);color:#f2e4f3;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">
+                        ${esc(sectionTag)}
+                      </span>
                     </td>
                   </tr>
                 </table>
               </td>
             </tr>
+
+            <!-- Main Content -->
             <tr>
-              <td style="padding:28px;">
+              <td style="padding:28px 26px 24px;">
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                   <tr>
-                    <td style="font-size:20px;font-weight:700;color:#0e2436;padding-bottom:12px;">
-                      ${heading}
+                    <td style="font-size:21px;font-weight:800;color:#2e1a2e;line-height:1.3;padding-bottom:14px;">
+                      ${esc(heading)}
                     </td>
                   </tr>
                   <tr>
-                    <td style="font-size:14px;line-height:1.6;color:#374151;">
+                    <td style="font-size:14px;line-height:1.65;color:#4b384a;">
                       ${bodyHtml}
                     </td>
                   </tr>
@@ -54,10 +94,12 @@ function baseLayout({ preheader, heading, bodyHtml, ctaLabel, ctaUrl }) {
                 </table>
               </td>
             </tr>
+
+            <!-- Footer -->
             <tr>
-              <td style="background:#f8fafc;border-top:1px solid #e4edf5;padding:16px 28px;font-size:12px;color:#6b7280;line-height:1.5;">
-                This is an automated message from <strong>Eezylife Systems</strong>.
-                Monthly trainings are scheduled between the <strong>1st and 15th</strong> of each month.
+              <td style="background:#faf5fa;border-top:1px solid #ecd9ee;padding:16px 26px;font-size:12px;color:#6b4c69;line-height:1.55;">
+                <div style="font-weight:700;color:#2e1a2e;margin-bottom:2px;">Eezylife Systems · Team Operations Suite</div>
+                <div>Monthly trainings run between the <strong>1st and 15th</strong> of each month. Need help? Reach out to your administrator or open the <a href="${safeHref(portalUrl)}" style="color:#7d4a78;font-weight:700;text-decoration:none;">Eezylife Portal</a>.</div>
               </td>
             </tr>
           </table>
@@ -69,34 +111,54 @@ function baseLayout({ preheader, heading, bodyHtml, ctaLabel, ctaUrl }) {
 }
 
 function credsBox(email, tempPassword) {
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:18px 0;background:#f2f7fb;border:1px solid #cde2f3;border-left:4px solid #2f86c3;border-radius:8px;">
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:18px 0;background:#faf5fa;border:1px solid #dec7e0;border-left:4px solid #7d4a78;border-radius:10px;">
     <tr>
-      <td style="padding:14px 16px;">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#185c8c;margin-bottom:4px;">Login Email</div>
-        <div style="font-size:14px;font-weight:600;color:#0e2436;margin-bottom:12px;">${email}</div>
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#185c8c;margin-bottom:4px;">Temporary Password</div>
-        <div style="font-size:15px;font-weight:700;color:#0e2436;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:0.04em;">${tempPassword}</div>
+      <td style="padding:16px 18px;">
+        <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#7d4a78;margin-bottom:4px;">Work Email</div>
+        <div style="font-size:14.5px;font-weight:700;color:#2e1a2e;margin-bottom:14px;">${esc(email)}</div>
+        <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#7d4a78;margin-bottom:4px;">Temporary Password</div>
+        <div style="display:inline-block;padding:6px 12px;background:#ffffff;border:1px dashed #a56b9f;border-radius:7px;font-size:15.5px;font-weight:800;color:#2e1a2e;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:0.05em;">${esc(tempPassword)}</div>
       </td>
     </tr>
   </table>`;
 }
 
+function detailRowsTable(rows = []) {
+  const valid = rows.filter(([, v]) => v);
+  if (!valid.length) return '';
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:14px 0;background:#ffffff;border:1px solid #ecd9ee;border-radius:10px;overflow:hidden;">
+    ${valid
+      .map(
+        ([k, v], idx) => `<tr>
+          <td style="padding:9px 14px;font-size:12.5px;font-weight:700;color:#6b4c69;background:#faf5fa;width:36%;border-top:${idx ? '1px solid #ecd9ee' : '0'};">${esc(k)}</td>
+          <td style="padding:9px 14px;font-size:13px;font-weight:600;color:#2e1a2e;border-top:${idx ? '1px solid #ecd9ee' : '0'};">${esc(v)}</td>
+        </tr>`,
+      )
+      .join('')}
+  </table>`;
+}
+
 export function welcomeEmail({ name, email, tempPassword, topic, trainingDate, portalUrl }) {
-  const details = [];
-  if (topic) details.push(`<li><strong>Assigned Topic:</strong> ${topic}</li>`);
-  if (trainingDate) details.push(`<li><strong>Training Date:</strong> ${new Date(trainingDate).toLocaleString()}</li>`);
-  const detailsHtml = details.length
-    ? `<ul style="margin:12px 0;padding-left:18px;color:#374151;">${details.join('')}</ul>`
-    : '';
+  const onboardingTable = detailRowsTable([
+    ['Assigned Topic', topic],
+    ['Training Schedule', fmtIstDate(trainingDate)],
+  ]);
 
   return baseLayout({
-    preheader: `Welcome to Eezylife Systems — your login details are inside.`,
+    preheader: `Welcome to Eezylife Systems — your account credentials and portal link are inside.`,
+    sectionTag: 'Employee Onboarding',
     heading: `Welcome to Eezylife Systems, ${name}`,
     bodyHtml: `
-      <p style="margin:0 0 12px;">Your employee account has been created by the administrator. Use the credentials below to sign in:</p>
+      <p style="margin:0 0 12px;">Your employee account is ready. Use your work credentials below to sign in to the portal and Seller Audit tools:</p>
       ${credsBox(email, tempPassword)}
-      ${detailsHtml}
-      <p style="margin:12px 0 0;">For security, you will be asked to set your own password immediately on your first sign-in.</p>
+      ${onboardingTable}
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:14px 0 0;background:#f5eaf6;border:1px solid #dec7e0;border-radius:10px;">
+        <tr>
+          <td style="padding:12px 15px;font-size:13px;color:#2e1a2e;">
+            <strong>Next step:</strong> On your first sign-in, you will be prompted to replace this temporary password with your own private password.
+          </td>
+        </tr>
+      </table>
     `,
     ctaLabel: 'Sign in to Eezylife Portal',
     ctaUrl: portalUrl,
@@ -106,11 +168,12 @@ export function welcomeEmail({ name, email, tempPassword, topic, trainingDate, p
 export function resetPasswordEmail({ name, email, tempPassword, portalUrl }) {
   return baseLayout({
     preheader: 'Your temporary password for Eezylife Systems has been reset.',
+    sectionTag: 'Account Security',
     heading: 'Your password has been reset',
     bodyHtml: `
-      <p style="margin:0 0 12px;">Hi ${name}, your administrator generated a new temporary password for your Eezylife Systems account.</p>
+      <p style="margin:0 0 12px;">Hi <strong>${esc(name)}</strong>, your administrator generated a fresh temporary password for your Eezylife Systems account:</p>
       ${credsBox(email, tempPassword)}
-      <p style="margin:12px 0 0;">Please sign in using this temporary password and choose a new password when prompted.</p>
+      <p style="margin:10px 0 0;font-size:13px;color:#5b435a;">Sign in with this temporary password and set a new personal password immediately. If you did not expect this reset, please contact your admin.</p>
     `,
     ctaLabel: 'Sign in now',
     ctaUrl: portalUrl,
@@ -118,84 +181,107 @@ export function resetPasswordEmail({ name, email, tempPassword, portalUrl }) {
 }
 
 export function reminderEmail({ name, title, topic, scheduledAt, whenText, portalUrl }) {
+  const dateLabel = fmtIstDate(scheduledAt);
   return baseLayout({
     preheader: `Reminder: "${title}" is due ${whenText}.`,
-    heading: `Training reminder: due ${whenText}`,
+    sectionTag: 'Training Reminder',
+    heading: `Training due ${whenText}`,
     bodyHtml: `
-      <p style="margin:0 0 12px;">Hi ${name}, this is a quick reminder to complete your upcoming training session:</p>
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background:#fef7e6;border:1px solid #f5d89a;border-left:4px solid #b45309;border-radius:8px;">
+      <p style="margin:0 0 12px;">Hi <strong>${esc(name)}</strong>, please remember to complete your assigned training module before the window closes:</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #d97706;border-radius:10px;">
         <tr>
-          <td style="padding:14px 16px;">
-            <div style="font-size:15px;font-weight:700;color:#78350f;margin-bottom:4px;">${title}</div>
-            <div style="font-size:13px;color:#92400e;">Topic: <strong>${topic}</strong></div>
-            <div style="font-size:13px;color:#92400e;">Scheduled: <strong>${new Date(scheduledAt).toLocaleString()}</strong></div>
+          <td style="padding:15px 18px;">
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#b45309;margin-bottom:4px;">Due ${esc(whenText)}</div>
+            <div style="font-size:16px;font-weight:800;color:#78350f;margin-bottom:10px;">${esc(title)}</div>
+            ${topic ? `<div style="font-size:13px;color:#92400e;margin-bottom:3px;">Topic: <strong>${esc(topic)}</strong></div>` : ''}
+            ${dateLabel ? `<div style="font-size:13px;color:#92400e;">Scheduled: <strong>${esc(dateLabel)}</strong></div>` : ''}
           </td>
         </tr>
       </table>
-      <p style="margin:12px 0 0;">Please watch the training video and complete it before the deadline.</p>
+      <p style="margin:8px 0 0;">Watch the training session inside the portal and complete the short quiz / confirmation to keep your record updated.</p>
     `,
-    ctaLabel: 'Open Eezylife Portal',
+    ctaLabel: 'Open My Trainings',
     ctaUrl: portalUrl,
   });
 }
 
-export function meetingReminderEmail({ name, brandName, frequency, meetingDate, agenda, meetingLink, slotLabel, doneUrl, notDoneUrl, portalUrl }) {
+export function meetingReminderEmail({
+  name,
+  brandName,
+  frequency,
+  meetingDate,
+  agenda,
+  meetingLink,
+  slotLabel,
+  doneUrl,
+  notDoneUrl,
+  portalUrl,
+}) {
   const freqLabel = frequency === 'monthly' ? 'Monthly Review' : 'Weekly Sync';
-  const dateText = meetingDate ? new Date(meetingDate).toLocaleString() : 'Scheduled soon';
+  const dateText = fmtIstDate(meetingDate) || 'Scheduled soon';
   const reminderTag = slotLabel ? ` (${slotLabel})` : '';
-  const accent = frequency === 'monthly' ? '#6d28d9' : '#2f86c3';
+  const accent = frequency === 'monthly' ? '#7d4a78' : '#563054';
+
   const agendaHtml = agenda
-    ? `<div style="font-size:13px;color:#374151;margin-top:8px;"><strong>Agenda:</strong> ${agenda}</div>`
-    : '';
-  const joinHtml = meetingLink
-    ? `<div style="font-size:13px;margin-top:10px;"><a href="${meetingLink}" target="_blank" style="display:inline-block;padding:8px 14px;background:${accent};color:#ffffff;font-weight:600;text-decoration:none;border-radius:6px;">Join Client Meeting &rarr;</a></div>`
-    : '';
-  const emailResponseBtns = doneUrl && notDoneUrl
-    ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:14px 0 4px;">
-        <tr>
-          <td style="padding-right:10px;">
-            <a href="${doneUrl}" target="_blank" style="display:inline-block;padding:11px 20px;background:#059669;color:#ffffff;text-decoration:none;font-size:13.5px;font-weight:700;border-radius:6px;">
-              &#10003; Mark as Done
-            </a>
-          </td>
-          <td>
-            <a href="${notDoneUrl}" target="_blank" style="display:inline-block;padding:11px 20px;background:#dc2626;color:#ffffff;text-decoration:none;font-size:13.5px;font-weight:700;border-radius:6px;">
-              &#10005; Not Done (Add Reason)
-            </a>
-          </td>
-        </tr>
-      </table>`
+    ? `<div style="font-size:13px;color:#4b384a;margin-top:8px;padding-top:8px;border-top:1px dashed #dec7e0;"><strong>Agenda:</strong> ${esc(agenda)}</div>`
     : '';
 
+  const joinHtml = meetingLink
+    ? `<div style="margin-top:12px;">
+         <a href="${safeHref(meetingLink, portalUrl)}" target="_blank" style="display:inline-block;padding:9px 16px;background:${accent};color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;border-radius:8px;">
+           Join Client Meeting &rarr;
+         </a>
+       </div>`
+    : '';
+
+  const emailResponseBtns =
+    doneUrl && notDoneUrl
+      ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:14px 0 2px;">
+           <tr>
+             <td style="padding-right:10px;padding-bottom:6px;">
+               <a href="${safeHref(doneUrl, portalUrl)}" target="_blank" style="display:inline-block;padding:11px 18px;background:#059669;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;border-radius:8px;">
+                 &#10003; Mark as Done
+               </a>
+             </td>
+             <td style="padding-bottom:6px;">
+               <a href="${safeHref(notDoneUrl, portalUrl)}" target="_blank" style="display:inline-block;padding:11px 18px;background:#dc2626;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;border-radius:8px;">
+                 &#10005; Not Done (Add Reason)
+               </a>
+             </td>
+           </tr>
+         </table>`
+      : '';
+
   return baseLayout({
-    preheader: `Please connect with ${brandName} for your ${freqLabel}, and mark Done or Not Done with reason.`,
+    preheader: `Reminder for ${brandName} (${freqLabel}) — connect with the client and mark Done or Not Done.`,
+    sectionTag: freqLabel,
     heading: `Client Meeting Reminder: ${brandName}${reminderTag}`,
     bodyHtml: `
-      <p style="margin:0 0 12px;">Hi <strong>${name}</strong>,</p>
-      <p style="margin:0 0 14px;">This is a friendly reminder to <strong>connect with the client (${brandName}) and complete your ${freqLabel.toLowerCase()}</strong>.</p>
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:14px 0;background:#f2f7fb;border:1px solid #cde2f3;border-left:4px solid ${accent};border-radius:8px;">
+      <p style="margin:0 0 12px;">Hi <strong>${esc(name)}</strong>,</p>
+      <p style="margin:0 0 14px;">Please connect with <strong>${esc(brandName)}</strong> for your scheduled <strong>${esc(freqLabel.toLowerCase())}</strong> and update the meeting status below.</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:14px 0;background:#faf5fa;border:1px solid #dec7e0;border-left:4px solid ${accent};border-radius:10px;">
         <tr>
-          <td style="padding:14px 16px;">
-            <div style="font-size:16px;font-weight:700;color:#0e2436;margin-bottom:4px;">${brandName}</div>
-            <div style="font-size:13px;color:#185c8c;">Meeting Type: <strong>${freqLabel}</strong></div>
-            <div style="font-size:13px;color:#185c8c;">Scheduled Date &amp; Time: <strong>${dateText}</strong></div>
+          <td style="padding:15px 18px;">
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#7d4a78;margin-bottom:3px;">Brand Account</div>
+            <div style="font-size:17px;font-weight:800;color:#2e1a2e;margin-bottom:8px;">${esc(brandName)}</div>
+            <div style="font-size:13px;color:#563054;margin-bottom:3px;">Meeting Type: <strong>${esc(freqLabel)}</strong></div>
+            <div style="font-size:13px;color:#563054;">Scheduled Date &amp; Time: <strong>${esc(dateText)}</strong></div>
             ${agendaHtml}
             ${joinHtml}
           </td>
         </tr>
       </table>
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #d97706;border-radius:8px;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #d97706;border-radius:10px;">
         <tr>
-          <td style="padding:14px 16px;color:#78350f;font-size:13px;line-height:1.55;">
-            <div style="font-weight:700;font-size:13.5px;margin-bottom:6px;color:#92400e;">Respond Directly From This Email:</div>
-            <div style="margin-bottom:4px;">1. <strong>Connect with the client</strong> and conduct the meeting as scheduled.</div>
-            <div style="margin-bottom:4px;">2. Click <strong>Mark as Done</strong> if completed (optional note).</div>
-            <div>3. Click <strong>Not Done (Add Reason)</strong> if missed or pending (reason required).</div>
+          <td style="padding:15px 18px;color:#78350f;font-size:13px;line-height:1.55;">
+            <div style="font-weight:800;font-size:13.5px;margin-bottom:6px;color:#92400e;">Update Status Directly From Email:</div>
+            <div style="margin-bottom:4px;">1. <strong>Connect with the client</strong> and complete the sync.</div>
+            <div style="margin-bottom:4px;">2. Click <strong>Mark as Done</strong> if completed (optional remark).</div>
+            <div>3. Click <strong>Not Done</strong> if rescheduled or missed (reason required).</div>
             ${emailResponseBtns}
           </td>
         </tr>
       </table>
-      <p style="margin:12px 0 0;color:#4b5563;font-size:13px;">Or open the portal below to view all your assigned brand meetings.</p>
     `,
     ctaLabel: 'Open Brand Meetings',
     ctaUrl: portalUrl,

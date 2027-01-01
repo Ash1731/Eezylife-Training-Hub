@@ -26,27 +26,27 @@ function renderEmailResponsePage({ title, subtitle, bodyHtml }) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${escapeHtml(title)} · Eezylife Systems</title>
     <style>
-      body{margin:0;padding:24px 16px;background:#eef5fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0e2436;min-height:100vh;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
-      .card{width:100%;max-width:480px;background:#fff;border:1px solid #d7e5f0;border-radius:14px;overflow:hidden;box-shadow:0 18px 40px -22px rgba(14,36,54,.35)}
-      .head{background:#0e2436;color:#fff;padding:20px 24px;border-bottom:4px solid #2f86c3}
-      .head small{display:block;color:#9fd0f2;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+      body{margin:0;padding:24px 16px;background:#f8f2f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#2e1a2e;min-height:100vh;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+      .card{width:100%;max-width:480px;background:#fff;border:1px solid #dec7e0;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px -22px rgba(46,26,46,.32)}
+      .head{background:linear-gradient(135deg,#2e1a2e 0%,#563054 60%,#7d4a78 100%);color:#fff;padding:20px 24px;border-bottom:4px solid #a56b9f}
+      .head small{display:block;color:#f2e4f3;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
       .head h1{margin:0;font-size:19px}
-      .head p{margin:4px 0 0;color:#cbd5e1;font-size:13px}
+      .head p{margin:4px 0 0;color:#ecd9ee;font-size:13px}
       .body{padding:24px}
-      .meta{background:#f2f7fb;border:1px solid #cde2f3;border-radius:9px;padding:12px 14px;font-size:13px;line-height:1.5;margin-bottom:16px}
+      .meta{background:#faf5fa;border:1px solid #dec7e0;border-left:4px solid #7d4a78;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.5;margin-bottom:16px}
       .choice-row{display:flex;gap:10px;margin:10px 0 16px}
-      .choice{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:11px;border-radius:8px;border:2px solid #d7e5f0;font-weight:700;font-size:13.5px;cursor:pointer;background:#f8fafc;color:#334155}
+      .choice{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:11px;border-radius:9px;border:2px solid #dec7e0;font-weight:700;font-size:13.5px;cursor:pointer;background:#faf5fa;color:#563054}
       .choice input{margin:0}
       .choice.done:has(input:checked){background:#ecfdf5;border-color:#059669;color:#047857}
       .choice.notdone:has(input:checked){background:#fef2f2;border-color:#dc2626;color:#b91c1c}
-      label.lbl{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
-      textarea{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;font:inherit;font-size:13.5px;min-height:92px;resize:vertical}
-      textarea:focus{outline:none;border-color:#2f86c3;box-shadow:0 0 0 3px rgba(47,134,195,.15)}
-      .btn{width:100%;margin-top:14px;padding:12px;border:0;border-radius:8px;background:#2f86c3;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
-      .btn:hover{background:#236fa4}
+      label.lbl{display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:#2e1a2e}
+      textarea{width:100%;box-sizing:border-box;border:1px solid #d8bfd9;border-radius:9px;padding:10px 12px;font:inherit;font-size:13.5px;min-height:92px;resize:vertical}
+      textarea:focus{outline:none;border-color:#7d4a78;box-shadow:0 0 0 3px rgba(125,74,120,.16)}
+      .btn{width:100%;margin-top:14px;padding:12px;border:0;border-radius:10px;background:linear-gradient(135deg,#563054 0%,#7d4a78 100%);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+      .btn:hover{filter:brightness(1.06)}
       .ok-box{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:14px;border-radius:10px;font-size:14px;line-height:1.5}
       .err-box{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:14px;border-radius:10px;font-size:14px;line-height:1.5}
-      .link{display:inline-block;margin-top:14px;color:#2f86c3;font-weight:600;text-decoration:none;font-size:13px}
+      .link{display:inline-block;margin-top:14px;color:#7d4a78;font-weight:700;text-decoration:none;font-size:13px}
     </style>
   </head>
   <body>
