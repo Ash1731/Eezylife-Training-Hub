@@ -382,6 +382,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
     try {
       const payload = {
         ...empForm,
+        department: empForm.designation || '',
         trainingDate: empForm.trainingDate ? new Date(empForm.trainingDate).toISOString() : undefined,
       };
       const { data } = await api.post('/admin/employees', payload);
@@ -394,6 +395,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       }
       if (data.windowWarning) toast?.warning(data.windowWarning, 6000);
       setEmpForm({ name: '', email: '', department: '', designation: '', assignedTopic: '', trainingDate: '' });
+      setAddCustomDesig(false);
       setShowAddEmp(false);
       await loadAll();
     } catch (err) {
@@ -559,6 +561,13 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
         setConfirmBusy(true);
         try {
           await api.patch(`/admin/employees/${emp._id}/role`, { role: nextRole });
+          setEmployees(prev => {
+            const next = prev.map(item =>
+              String(item._id) === String(emp._id) ? { ...item, role: nextRole } : item
+            );
+            setCached('admin:employees', next);
+            return next;
+          });
           toast?.success(`${emp.name} is now ${nextRole === 'admin' ? 'an Admin' : 'an Employee'}.`);
           setConfirmState(null);
           await loadAll();
@@ -630,7 +639,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       const { data: updated } = await api.patch(`/admin/employees/${editingEmp._id}`, {
         name: editingEmp.name,
         email: editingEmp.email,
-        department: editingEmp.department,
+        department: editingEmp.designation || '',
         designation: editingEmp.designation,
         role: editingEmp.role,
         managerName: editingEmp.managerName,
@@ -1206,15 +1215,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
 
               <div className="form-row-2">
                 <div className="field">
-                  <label htmlFor="emp-dept">Department</label>
-                  <input
-                    id="emp-dept"
-                    placeholder="e.g. Operations, Marketplace, Tech"
-                    value={empForm.department}
-                    onChange={e => setEmpForm({ ...empForm, department: e.target.value })}
-                  />
-                </div>
-                <div className="field">
                   <label>Designation / Role Tier</label>
                   <CustomSelect
                     value={addCustomDesig ? '__custom__' : (empForm.designation || '')}
@@ -1244,9 +1244,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     />
                   )}
                 </div>
-              </div>
-
-              <div className="form-row-2">
                 <div className="field">
                   <label htmlFor="emp-topic">Assigned training topic</label>
                   <input
@@ -1256,15 +1253,16 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     onChange={e => setEmpForm({ ...empForm, assignedTopic: e.target.value })}
                   />
                 </div>
-                <div className="field">
-                  <label htmlFor="emp-date">Training date (optional · 1st–15th guideline)</label>
-                  <input
-                    id="emp-date"
-                    type="datetime-local"
-                    value={empForm.trainingDate}
-                    onChange={e => setEmpForm({ ...empForm, trainingDate: e.target.value })}
-                  />
-                </div>
+              </div>
+
+              <div className="field">
+                <label htmlFor="emp-date">Training date (optional · 1st–15th guideline)</label>
+                <input
+                  id="emp-date"
+                  type="datetime-local"
+                  value={empForm.trainingDate}
+                  onChange={e => setEmpForm({ ...empForm, trainingDate: e.target.value })}
+                />
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
@@ -1359,10 +1357,11 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                               {isAdminRole && <span className="emp-admin-pill">Admin</span>}
                               {isSelf && <span className="me-tag">You</span>}
                             </div>
-                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                              {emp.department || 'Eezylife Team'}
-                              {emp.assignedTopic ? ` · ${emp.assignedTopic}` : ''}
-                            </div>
+                            {emp.assignedTopic && (
+                              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                                {emp.assignedTopic}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -1904,14 +1903,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
               </div>
               <div className="form-row-2">
                 <div className="field">
-                  <label htmlFor="edit-dept">Department</label>
-                  <input
-                    id="edit-dept"
-                    value={editingEmp.department}
-                    onChange={e => setEditingEmp({ ...editingEmp, department: e.target.value })}
-                  />
-                </div>
-                <div className="field">
                   <label>Designation (sets hierarchy order)</label>
                   <CustomSelect
                     value={editCustomDesig ? '__custom__' : (editingEmp.designation || '')}
@@ -1940,8 +1931,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     />
                   )}
                 </div>
-              </div>
-              <div className="form-row-2">
                 <div className="field">
                   <label>Account role</label>
                   <CustomSelect
@@ -1955,6 +1944,8 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     ]}
                   />
                 </div>
+              </div>
+              <div className="form-row-2">
                 <div className="field">
                   <label htmlFor="edit-manager">Reports to (TL / Manager)</label>
                   <input
@@ -1964,8 +1955,6 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     onChange={e => setEditingEmp({ ...editingEmp, managerName: e.target.value })}
                   />
                 </div>
-              </div>
-              <div className="form-row-2">
                 <div className="field">
                   <label htmlFor="edit-topic">Assigned training topic</label>
                   <input
@@ -1974,15 +1963,15 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                     onChange={e => setEditingEmp({ ...editingEmp, assignedTopic: e.target.value })}
                   />
                 </div>
-                <div className="field">
-                  <label htmlFor="edit-date">Training date (optional, 1st–15th schedule)</label>
-                  <input
-                    id="edit-date"
-                    type="datetime-local"
-                    value={editingEmp.trainingDate}
-                    onChange={e => setEditingEmp({ ...editingEmp, trainingDate: e.target.value })}
-                  />
-                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="edit-date">Training date (optional, 1st–15th schedule)</label>
+                <input
+                  id="edit-date"
+                  type="datetime-local"
+                  value={editingEmp.trainingDate}
+                  onChange={e => setEditingEmp({ ...editingEmp, trainingDate: e.target.value })}
+                />
               </div>
               {editEmpError && (
                 <Alert type="error" onClose={() => setEditEmpError('')}>{editEmpError}</Alert>
