@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { clearCache, setCached } from '../api.js';
-import { IconEye, IconEyeOff, IconPlay, IconMail, IconCheckCircle, IconClock } from '../components/Icons.jsx';
+import { IconEye, IconEyeOff, IconTrendingUp, IconCheckCircle, IconPuzzle, IconPlay } from '../components/Icons.jsx';
 import { Alert, useToast } from '../components/Toast.jsx';
 import WaveGrid from '../components/WaveGrid.jsx';
 
@@ -59,14 +59,14 @@ export default function Login({ onLogin }) {
         <WaveGrid color="rgba(210, 167, 200, 0.78)" spacing={28} amplitude={10} speed={0.0014} dotSize={1.7} />
         <div className="login-side-eyebrow">
           <span className="login-side-bar" />
-          <span>Eezylife Systems</span>
+          <span>Eezylife Systems · Workspace</span>
         </div>
 
         <div className="login-side-copy">
-          <h2>Internal video training, built for your team.</h2>
+          <h2>E-Commerce Operations, Audits &amp; Team Growth Hub.</h2>
           <p>
-            One clean hub for OneDrive and YouTube sessions, monthly deadlines, automated
-            email reminders, and team progress tracking.
+            One unified platform for Amazon.in Seller Intelligence, Blinkit &amp; Social Account Audits,
+            Brand Meetings, and monthly team upskilling.
           </p>
         </div>
 
@@ -75,16 +75,20 @@ export default function Login({ onLogin }) {
             <span className="showcase-win-dot" />
             <span className="showcase-win-dot" />
             <span className="showcase-win-dot" />
-            <span className="showcase-url">training.eezylife.in</span>
+            <span className="showcase-url">portal.eezylife.in</span>
+            <span className="showcase-live-badge">
+              <span className="showcase-live-dot" />
+              LIVE SYNC
+            </span>
           </div>
           <div className="showcase-body">
             <div className="showcase-video">
               <div className="showcase-play">
-                <IconPlay size={18} />
+                <IconTrendingUp size={19} />
               </div>
               <div className="showcase-video-meta">
-                <strong>Monthly Team Briefing</strong>
-                <span>OneDrive & YouTube · 10 pts</span>
+                <strong>Amazon.in &amp; Quick Commerce Suite</strong>
+                <span>Live ASIN Telemetry · Account Audit · Seller Hub</span>
               </div>
               <div className="showcase-progress">
                 <div className="showcase-progress-fill" />
@@ -92,28 +96,34 @@ export default function Login({ onLogin }) {
             </div>
             <div className="showcase-pills">
               <div className="showcase-item">
-                <IconClock size={14} />
+                <IconPuzzle size={15} />
                 <div>
-                  <strong>1st–15th</strong>
-                  <span>Monthly window</span>
+                  <strong>Seller Hub</strong>
+                  <span>Extension Auto-Sync</span>
                 </div>
               </div>
               <div className="showcase-item">
-                <IconMail size={14} />
+                <IconCheckCircle size={15} />
                 <div>
-                  <strong>3-day alert</strong>
-                  <span>Email reminders</span>
+                  <strong>Account Audit</strong>
+                  <span>Amazon · Blinkit · Social</span>
                 </div>
               </div>
               <div className="showcase-item">
-                <IconCheckCircle size={14} />
+                <IconPlay size={15} />
                 <div>
-                  <strong>Live feed</strong>
-                  <span>Likes & Q&A</span>
+                  <strong>Growth Hub</strong>
+                  <span>Meetings &amp; Trainings</span>
                 </div>
               </div>
             </div>
           </div>
+        </div>
+
+        <div className="login-feature-chips">
+          <span>✓ Cloud Auto-Updating Extension</span>
+          <span>✓ Brand &amp; Competitor Analytics</span>
+          <span>✓ Word &amp; Excel Reports</span>
         </div>
       </div>
 
@@ -124,15 +134,15 @@ export default function Login({ onLogin }) {
             <img src="/eezylife-logo.png" alt="Eezylife Systems" className="login-card-logo" />
             <span className="login-card-eyebrow">
               <span className="login-eyebrow-dot" />
-              <span>Employee Portal</span>
+              <span>Team Workspace</span>
             </span>
           </div>
 
           <div className="login-card-divider" />
 
-          <div>
+          <div className="login-card-head">
             <h1>Sign in</h1>
-            <p className="subtitle">Use your registered work email and password to continue.</p>
+            <p className="subtitle">Enter your registered work credentials to access the portal.</p>
           </div>
 
           <div className="field">
@@ -142,7 +152,7 @@ export default function Login({ onLogin }) {
               type="email"
               required
               autoComplete="email"
-              placeholder="name@company.in"
+              placeholder="name@eezylife.in"
               value={email}
               onChange={e => setEmail(e.target.value)}
             />
@@ -156,7 +166,7 @@ export default function Login({ onLogin }) {
                 type={showPassword ? 'text' : 'password'}
                 required
                 autoComplete="current-password"
-                placeholder="Enter password"
+                placeholder="Enter your password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 onKeyUp={e => setCapsLock(e.getModifierState?.('CapsLock') || false)}
@@ -186,12 +196,12 @@ export default function Login({ onLogin }) {
           )}
 
           <button type="submit" className="btn btn-brand login-submit" disabled={busy}>
-            {busy ? 'Signing in…' : 'Sign in'}
+            {busy ? 'Signing in…' : 'Sign in to Workspace →'}
           </button>
 
           <div className="login-card-footer">
             <span>Need help signing in? Contact your administrator.</span>
-            <span className="login-brand-foot">Eezylife Systems · Internal Learning Portal</span>
+            <span className="login-brand-foot">Eezylife Systems · Operations &amp; Intelligence Hub</span>
           </div>
         </form>
       </div>
