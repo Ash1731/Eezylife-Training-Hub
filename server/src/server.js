@@ -8,7 +8,7 @@ import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 import trainingRoutes from './routes/trainings.js';
 import meetingRoutes from './routes/meetings.js';
-import amazonRoutes from './routes/amazon.js';
+import amazonRoutes, { readExtensionMeta } from './routes/amazon.js';
 import accountAuditRoutes from './routes/accountAudits.js';
 import { startJobs } from './jobs/scheduler.js';
 
@@ -27,8 +27,9 @@ app.use(cors({
     }
     return cb(null, false);
   },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 }));
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: false }));
 
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }), authRoutes);
@@ -39,7 +40,8 @@ app.use('/api/amazon', amazonRoutes);
 app.use('/api/account-audits', accountAuditRoutes);
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, version: '2.0.35', features: ['mrp', 'bsrSubRank', 'bulk-delete', 'stockStatus'], ts: Date.now() });
+  const extMeta = readExtensionMeta();
+  res.json({ ok: true, version: extMeta.version, features: ['mrp', 'bsrSubRank', 'bulk-delete', 'stockStatus', 'blinkitAudit', 'autoUpdate'], ts: Date.now() });
 });
 
 app.use((err, req, res, next) => {

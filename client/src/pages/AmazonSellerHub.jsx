@@ -360,7 +360,9 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
   const [extFilter, setExtFilter] = useState('all'); // all | connected | today | pending
   const [extSearch, setExtSearch] = useState('');
   const [myExt, setMyExt] = useState(() => getCached('amazon:my-ext', null));
+  const [extMeta, setExtMeta] = useState(() => getCached('amazon:ext-meta', { version: '2.0.39' }));
   const [brandLogos, setBrandLogos] = useState(() => getCached('amazon:brand-logos', {}));
+  const latestExtVersion = extMeta?.version || myExt?.latestVersion || '2.0.39';
 
   async function handleBrandLogoUpload(brandName, file) {
     if (!file || !file.type?.startsWith('image/')) {
@@ -412,14 +414,19 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
   async function loadProducts(silent = false) {
     if (!silent && products.length === 0) setLoading(true);
     try {
-      const [{ data }, myExtRes, logoRes] = await Promise.all([
+      const [{ data }, myExtRes, metaRes, logoRes] = await Promise.all([
         api.get('/amazon'),
         api.get('/amazon/my-ext').catch(() => ({ data: null })),
+        api.get('/amazon/extension-meta').catch(() => ({ data: null })),
         api.get('/amazon/brand-logos').catch(() => ({ data: null })),
       ]);
       if (myExtRes?.data) {
         setMyExt(myExtRes.data);
         setCached('amazon:my-ext', myExtRes.data);
+      }
+      if (metaRes?.data?.version) {
+        setExtMeta(metaRes.data);
+        setCached('amazon:ext-meta', metaRes.data);
       }
       if (logoRes?.data && typeof logoRes.data === 'object') {
         setBrandLogos(prev => {
@@ -920,8 +927,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
         </div>
       </div>
 
-      {/* Outdated extension / userscript alert if connected user is below 2.0.38 */}
-      {myExt?.version && myExt.version !== '2.0.38' && (
+      {/* Outdated extension / userscript alert if connected user is below latest */}
+      {myExt?.version && myExt.version !== latestExtVersion && (
         <div
           className="panel"
           style={{
@@ -938,12 +945,13 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
           <div style={{ fontSize: 13, color: '#92400e' }}>
             <strong>Extension Update Needed:</strong> Your browser synced from{' '}
             <code>v{myExt.version}</code> ({myExt.source === 'extension' ? 'Chrome Extension' : 'Tampermonkey Userscript'}) —{' '}
-            latest fixes require <strong>v2.0.38</strong>.
+            latest release is <strong>v{latestExtVersion}</strong>.{' '}
+            {myExt.source === 'extension' && 'Switch to the Tampermonkey script once so future updates sync automatically across laptops.'}
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <a href="/eezylife-amazon.user.js" className="btn btn-sm btn-primary">
+            <a href={`/eezylife-amazon.user.js?v=${encodeURIComponent(latestExtVersion)}`} className="btn btn-sm btn-primary">
               <IconDownload size={14} />
-              Update Userscript (v2.0.38)
+              Update Userscript (v{latestExtVersion})
             </a>
             <button type="button" className="btn btn-sm" onClick={() => setTab('extension')}>
               Extension Guide
@@ -2269,9 +2277,14 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                       <td>
                         {emp.connected ? (
                           <div style={{ display: 'grid', gap: 2 }}>
-                            <strong>{emp.version ? `v${emp.version}` : '—'}</strong>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <strong>{emp.version ? `v${emp.version}` : '—'}</strong>
+                              {(emp.outdated || (emp.version && emp.version !== latestExtVersion)) && (
+                                <span className="badge missed" style={{ fontSize: 10 }}>Update → v{latestExtVersion}</span>
+                              )}
+                            </div>
                             <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                              {emp.source === 'userscript' ? 'Tampermonkey' : emp.source === 'extension' ? 'Chrome Ext' : '—'}
+                              {emp.source === 'userscript' ? 'Tampermonkey (Auto-Sync)' : emp.source === 'extension' ? 'Chrome Ext (.zip)' : '—'}
                             </span>
                           </div>
                         ) : (
@@ -2306,7 +2319,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
           </div>
 
           <p className="page-subtitle" style={{ fontSize: 12 }}>
-            Status updates automatically whenever an employee signs into the Eezylife extension (v2.0.14+) or opens an Amazon.in product/search page. Employees on older versions should update via <strong>Chrome Extension → Install Free Script</strong>.
+            Status updates automatically whenever an employee opens Amazon.in. Latest version is <strong>v{latestExtVersion}</strong> — employees using <strong>Tampermonkey</strong> receive automatic updates everywhere via <code>@updateURL</code>, while outdated <code>.zip</code> installs receive an instant on-screen update alert.
           </p>
         </div>
       )}
@@ -2318,13 +2331,13 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
               <div className="amz-ext-badges">
                 <span className="amz-ext-pill navy">
                   <IconPuzzle size={13} />
-                  Eezylife Extension v2.0
+                  Eezylife Extension v{latestExtVersion}
                 </span>
                 <span className="amz-ext-pill lock">
                   <IconLock size={12} />
-                  Company Only · Login Required
+                  Company Only · Auto-Syncs Laptops
                 </span>
-                <span className="amz-ext-pill live">100% Free · ₹0 Setup</span>
+                <span className="amz-ext-pill live">100% Free · Auto-Updating</span>
               </div>
               <h2>Eezylife Amazon.in Seller Audit Extension</h2>
               <p>

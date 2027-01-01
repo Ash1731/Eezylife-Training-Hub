@@ -1,0 +1,9 @@
+{
+  "version": "2.0.39",
+  "userscriptUrl": "https://eezylife-training-hub.vercel.app/eezylife-amazon.user.js",
+  "zipUrl": "https://eezylife-training-hub.vercel.app/eezylife-amazon-extension.zip",
+  "guideUrl": "https://eezylife-training-hub.vercel.app/amazon-hub",
+  "changelog": "Cross-laptop live auto-update notifications, remote CSS/selector sync, and Blinkit Account Audit integration.",
+  "remoteCss": "",
+  "selectors": {}
+}

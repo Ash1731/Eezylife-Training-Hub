@@ -1,11 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 const extDir = path.join(rootDir, 'chrome-extension');
 const outFile = path.join(rootDir, 'client', 'public', 'eezylife-amazon.user.js');
+const zipOutFile = path.join(rootDir, 'client', 'public', 'eezylife-amazon-extension.zip');
+const serverMetaFile = path.join(rootDir, 'server', 'src', 'extension-meta.json');
+
+const manifest = JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8'));
+const EXT_VERSION = String(manifest.version || '2.0.39').trim();
 
 const contentCss = fs.readFileSync(path.join(extDir, 'content.css'), 'utf8');
 const indiaMapJs = fs.readFileSync(path.join(extDir, 'india-map.js'), 'utf8');
@@ -180,7 +186,7 @@ const extraCss = `
 const userscript = `// ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.38
+// @version      ${EXT_VERSION}
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -191,6 +197,7 @@ const userscript = `// ==UserScript==
 // @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
 // @connect      eezylife-training-hub.onrender.com
+// @connect      eezylife-training-hub.vercel.app
 // @updateURL    https://eezylife-training-hub.vercel.app/eezylife-amazon.user.js
 // @downloadURL  https://eezylife-training-hub.vercel.app/eezylife-amazon.user.js
 // @run-at       document-idle
@@ -426,7 +433,7 @@ const userscript = `// ==UserScript==
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.38', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '${EXT_VERSION}', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -441,7 +448,7 @@ const userscript = `// ==UserScript==
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.38';
+  window.__EEZY_VERSION__ = '${EXT_VERSION}';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
@@ -461,4 +468,32 @@ ${contentJs}
 
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, userscript, 'utf8');
-console.log(`Generated ${outFile} (${Buffer.byteLength(userscript, 'utf8')} bytes)`);
+console.log(`Generated ${outFile} (v${EXT_VERSION}, ${Buffer.byteLength(userscript, 'utf8')} bytes)`);
+
+// Keep server/src/extension-meta.json synced to chrome-extension/manifest.json version
+try {
+  const existingMeta = fs.existsSync(serverMetaFile) ? JSON.parse(fs.readFileSync(serverMetaFile, 'utf8')) : {};
+  existingMeta.version = EXT_VERSION;
+  existingMeta.userscriptUrl = existingMeta.userscriptUrl || 'https://eezylife-training-hub.vercel.app/eezylife-amazon.user.js';
+  existingMeta.zipUrl = existingMeta.zipUrl || 'https://eezylife-training-hub.vercel.app/eezylife-amazon-extension.zip';
+  existingMeta.guideUrl = existingMeta.guideUrl || 'https://eezylife-training-hub.vercel.app/amazon-hub';
+  fs.writeFileSync(serverMetaFile, JSON.stringify(existingMeta, null, 2) + '\n', 'utf8');
+  console.log(`Synced ${serverMetaFile} to v${EXT_VERSION}`);
+} catch (err) {
+  console.warn('Could not sync extension-meta.json:', err.message);
+}
+
+// Rebuild client/public/eezylife-amazon-extension.zip cleanly
+try {
+  if (process.platform === 'win32') {
+    execSync(
+      `powershell -NoProfile -Command "Compress-Archive -Path '${extDir}\\*' -DestinationPath '${zipOutFile}' -Force"`,
+      { stdio: 'pipe' },
+    );
+  } else {
+    execSync(`cd "${extDir}" && zip -r "${zipOutFile}" .`, { stdio: 'pipe' });
+  }
+  console.log(`Packaged ${zipOutFile} (${fs.statSync(zipOutFile).size} bytes)`);
+} catch (err) {
+  console.warn('Could not package extension .zip automatically:', err.message);
+}

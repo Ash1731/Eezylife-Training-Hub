@@ -28,6 +28,37 @@ function renderAuth(data) {
 
 chrome.storage.local.get(['eezyToken', 'eezyUser', 'eezyEnabled'], renderAuth);
 
+const currentVer = chrome.runtime?.getManifest?.().version || '2.0.39';
+const verLabelEl = document.getElementById('p-ext-version');
+if (verLabelEl) verLabelEl.textContent = `v${currentVer} · Live Data`;
+
+function cmpVer(a = '0', b = '0') {
+  const pa = String(a).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+    if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+  }
+  return 0;
+}
+
+fetch(`${API_BASE}/amazon/extension-meta?t=${Date.now()}`)
+  .then(r => (r.ok ? r.json() : null))
+  .then(meta => {
+    if (!meta?.version || cmpVer(currentVer, meta.version) >= 0) return;
+    const banner = document.getElementById('p-update-banner');
+    const txt = document.getElementById('p-update-text');
+    const sLink = document.getElementById('p-update-script');
+    const zLink = document.getElementById('p-update-zip');
+    if (banner && txt) {
+      txt.textContent = `Update v${meta.version} available (installed: v${currentVer}). Use Tampermonkey script for automatic updates on every laptop.`;
+      if (sLink && meta.userscriptUrl) sLink.href = `${meta.userscriptUrl}?v=${encodeURIComponent(meta.version)}`;
+      if (zLink && meta.zipUrl) zLink.href = meta.zipUrl;
+      banner.style.display = 'grid';
+    }
+  })
+  .catch(() => {});
+
 chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
   const url = tabs[0]?.url || '';
   if (/amazon\.in/i.test(url)) {
@@ -87,7 +118,7 @@ document.getElementById('login-btn').addEventListener('click', async () => {
     fetch(`${API_BASE}/amazon/ext-ping`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.token}` },
-      body: JSON.stringify({ version: chrome.runtime?.getManifest?.().version || '2.0.14', source: 'extension', isAudit: false }),
+      body: JSON.stringify({ version: chrome.runtime?.getManifest?.().version || '2.0.39', source: 'extension', isAudit: false }),
     }).catch(() => {});
     renderAuth({ eezyToken: data.token, eezyUser: data.user, eezyEnabled: enabledEl.checked });
     showMsg('Signed in! Amazon.in audit suite unlocked.');

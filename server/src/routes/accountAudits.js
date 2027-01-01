@@ -38,6 +38,27 @@ function sectionCountForPlatform(platform = 'amazon') {
 }
 
 function computeStats(sections = {}, platform = 'amazon') {
+  if (platform === 'blinkit' && sections?._blinkit && typeof sections._blinkit === 'object') {
+    const modules = sections._blinkit.modules && typeof sections._blinkit.modules === 'object' ? sections._blinkit.modules : {};
+    let filled = 0;
+    let screenshotCount = 0;
+    for (const mod of Object.values(modules)) {
+      if (!mod || typeof mod !== 'object') continue;
+      const hasRows = Array.isArray(mod.rows) && mod.rows.some(r =>
+        r && typeof r === 'object' && Object.values(r).some(v => v !== undefined && v !== null && String(v).trim() !== '' && (typeof v !== 'object' || Object.keys(v).length > 0))
+      );
+      if (hasRows || (typeof mod.remarks === 'string' && mod.remarks.trim())) filled += 1;
+      if (Array.isArray(mod.shots)) screenshotCount += mod.shots.length;
+    }
+    return {
+      healthScore: filled > 0 ? Math.round((filled / 9) * 100) : null,
+      ratedCount: filled,
+      totalSections: 9,
+      counts: { good: filled, needsWork: 9 - filled, critical: 0 },
+      screenshotCount,
+    };
+  }
+
   let good = 0;
   let needsWork = 0;
   let critical = 0;
@@ -67,11 +88,52 @@ function computeStats(sections = {}, platform = 'amazon') {
   };
 }
 
+function sanitizeBlinkitModuleRow(row = {}) {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(row).slice(0, 20)) {
+    const key = String(k).slice(0, 80);
+    if (key === 'stores' && v && typeof v === 'object' && !Array.isArray(v)) {
+      const cleanStores = {};
+      for (const [storeName, metrics] of Object.entries(v).slice(0, 40)) {
+        if (!metrics || typeof metrics !== 'object') continue;
+        const cleanMetrics = {};
+        for (const [mk, mv] of Object.entries(metrics).slice(0, 10)) {
+          cleanMetrics[String(mk).slice(0, 60)] = String(mv ?? '').slice(0, 80);
+        }
+        cleanStores[String(storeName).slice(0, 120)] = cleanMetrics;
+      }
+      out.stores = cleanStores;
+    } else {
+      out[key] = String(v ?? '').slice(0, 400);
+    }
+  }
+  return out;
+}
+
 function sanitizeSections(raw = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const clean = {};
+  if (raw._blinkit && typeof raw._blinkit === 'object') {
+    const rawMods = raw._blinkit.modules && typeof raw._blinkit.modules === 'object' ? raw._blinkit.modules : {};
+    const cleanMods = {};
+    for (const [mKey, mod] of Object.entries(rawMods).slice(0, 15)) {
+      if (!mod || typeof mod !== 'object') continue;
+      cleanMods[String(mKey).slice(0, 40)] = {
+        rows: Array.isArray(mod.rows) ? mod.rows.slice(0, 80).map(sanitizeBlinkitModuleRow) : [{}],
+        remarks: String(mod.remarks ?? '').slice(0, 2000),
+        shots: Array.isArray(mod.shots)
+          ? mod.shots.filter(item => typeof item === 'string' && item.startsWith('data:image/')).slice(0, 12)
+          : [],
+      };
+    }
+    clean._blinkit = {
+      seller: String(raw._blinkit.seller ?? '').slice(0, 140),
+      modules: cleanMods,
+    };
+  }
   for (const [title, sec] of Object.entries(raw).slice(0, 30)) {
-    if (!sec || typeof sec !== 'object') continue;
+    if (title === '_blinkit' || !sec || typeof sec !== 'object') continue;
     const status = VALID_STATUS.has(sec.status) ? sec.status : '';
     const values = {};
     if (sec.values && typeof sec.values === 'object') {
@@ -107,6 +169,19 @@ function stripShots(sections = {}) {
   if (!sections || typeof sections !== 'object') return out;
   for (const [title, sec] of Object.entries(sections)) {
     if (!sec || typeof sec !== 'object') continue;
+    if (title === '_blinkit') {
+      const mods = {};
+      for (const [mKey, mod] of Object.entries(sec.modules || {})) {
+        if (!mod || typeof mod !== 'object') continue;
+        mods[mKey] = {
+          ...mod,
+          shots: undefined,
+          shotCount: Array.isArray(mod.shots) ? mod.shots.length : 0,
+        };
+      }
+      out._blinkit = { ...sec, modules: mods };
+      continue;
+    }
     const shotCounts = {};
     if (sec.shots && typeof sec.shots === 'object') {
       for (const [k, arr] of Object.entries(sec.shots)) {
@@ -128,7 +203,7 @@ router.get('/portals', async (req, res) => {
   }
 });
 
-router.patch('/portals', async (req, res) => {
+async function handleUpdatePortal(req, res) {
   try {
     const userId = req.user?.id || req.user?._id;
     const actor = userId ? await User.findById(userId).select('name email role').lean() : null;
@@ -162,7 +237,10 @@ router.patch('/portals', async (req, res) => {
   } catch (err) {
     res.status(500).json({ message: err.message || 'Could not update portal permission' });
   }
-});
+}
+
+router.patch('/portals', handleUpdatePortal);
+router.post('/portals', handleUpdatePortal);
 
 router.get('/', async (req, res) => {
   const list = await AccountAudit.find()

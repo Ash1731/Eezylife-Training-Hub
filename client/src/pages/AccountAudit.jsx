@@ -17,7 +17,9 @@ import {
   IconTrendingUp,
 } from '../components/Icons.jsx';
 import { exportAccountAuditWorkbook } from '../utils/excelExport.js';
-import AuditChannelCards, { CHANNEL_GROUPS, DEFAULT_ENABLED_PORTALS } from '../components/AuditChannelCards.jsx';
+import AuditChannelCards, { CHANNEL_GROUPS, DEFAULT_ENABLED_PORTALS, PORTAL_LOGOS } from '../components/AuditChannelCards.jsx';
+import BlinkitAuditWorkspace from '../components/BlinkitAuditWorkspace.jsx';
+import { createEmptyBlinkitData } from '../utils/blinkitConfig.js';
 
 const CHANNELS = [
   ['ecom', 'E-Commerce'],
@@ -428,6 +430,22 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       return {};
     }
   });
+  const [sellerName, setSellerName] = useState(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      return raw ? JSON.parse(raw).sellerName || '' : '';
+    } catch {
+      return '';
+    }
+  });
+  const [blinkitData, setBlinkitData] = useState(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      return raw && JSON.parse(raw).blinkitData ? JSON.parse(raw).blinkitData : createEmptyBlinkitData();
+    } catch {
+      return createEmptyBlinkitData();
+    }
+  });
 
   const [step, setStep] = useState(() => (accountName.trim() ? 'audit' : 'setup'));
   const [workspaceTab, setWorkspaceTab] = useState('checklist'); // 'checklist' | 'action-plan' | 'history'
@@ -456,11 +474,11 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
   useEffect(() => {
     if (activeId) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ accountName, auditorName, platform, channels, sectionData }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ accountName, auditorName, sellerName, platform, channels, sectionData, blinkitData }));
     } catch {
       // ignore quota errors
     }
-  }, [activeId, accountName, auditorName, platform, channels, sectionData]);
+  }, [activeId, accountName, auditorName, sellerName, platform, channels, sectionData, blinkitData]);
 
   async function fetchSavedList(silent = false) {
     if (!silent) setLoadingList(true);
@@ -821,7 +839,16 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     if (!isAdmin) return;
     setTogglingPortalId(portalId);
     try {
-      const { data } = await api.patch('/account-audits/portals', { portalId, enabled: nextEnabled });
+      let data;
+      try {
+        ({ data } = await api.post('/account-audits/portals', { portalId, enabled: nextEnabled }));
+      } catch (postErr) {
+        if (postErr.response?.status === 404 || postErr.response?.status === 405) {
+          ({ data } = await api.patch('/account-audits/portals', { portalId, enabled: nextEnabled }));
+        } else {
+          throw postErr;
+        }
+      }
       const nextMap = { ...DEFAULT_ENABLED_PORTALS, ...(data?.portals || {}), [portalId]: nextEnabled };
       setEnabledPortals(nextMap);
       setCached('account-audit-portals', nextMap);
@@ -848,12 +875,15 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     }
     setSaving(true);
     try {
+      const payloadSections = platform === 'blinkit'
+        ? { _blinkit: { seller: sellerName.trim() || accountName.trim(), modules: blinkitData } }
+        : sectionData;
       const payload = {
         accountName: accountName.trim(),
         auditorName: auditorName.trim() || user?.name || '',
         platform,
         channels,
-        sections: sectionData,
+        sections: payloadSections,
       };
       let saved;
       if (activeId) {
@@ -886,7 +916,23 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
         : (data.channels?.social ? 'instagram' : data.channels?.quick ? 'blinkit' : 'amazon');
       setPlatform(loadedPlat);
       setChannels(data.channels || { ecom: true, quick: false, social: false });
-      setSectionData(data.sections || {});
+      if (loadedPlat === 'blinkit' && data.sections?._blinkit) {
+        setSellerName(asDuplicate ? '' : (data.sections._blinkit.seller || ''));
+        const merged = createEmptyBlinkitData();
+        Object.entries(data.sections._blinkit.modules || {}).forEach(([k, v]) => {
+          if (merged[k] && v) {
+            merged[k] = {
+              rows: Array.isArray(v.rows) && v.rows.length ? v.rows : [{}],
+              shots: asDuplicate ? [] : (Array.isArray(v.shots) ? v.shots : []),
+              remarks: v.remarks || '',
+            };
+          }
+        });
+        setBlinkitData(merged);
+        setSectionData({});
+      } else {
+        setSectionData(data.sections || {});
+      }
       setStep('audit');
       setShowSavedDrawer(false);
       toast?.info(asDuplicate ? `Started new re-audit cloned from ${data.accountName}` : `Loaded audit for ${data.accountName}`);
@@ -914,10 +960,12 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
   function startNewAudit() {
     setActiveId(null);
     setAccountName('');
+    setSellerName('');
     setAuditorName(user?.name || '');
     setPlatform('amazon');
     setChannels({ ecom: true, quick: false, social: false });
     setSectionData({});
+    setBlinkitData(createEmptyBlinkitData());
     localStorage.removeItem(DRAFT_KEY);
     setStep('setup');
     setWorkspaceTab('checklist');
@@ -1012,20 +1060,24 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
               >
                 {saving ? 'Saving...' : activeId ? 'Update Audit' : 'Save Audit'}
               </button>
-              <button
-                type="button"
-                className="btn btn-sm aa-excel-btn"
-                onClick={handleExportExcel}
-              >
-                <IconDownload size={14} /> Export Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm aa-hero-btn"
-                onClick={() => setShowReportModal(true)}
-              >
-                <IconEye size={14} /> Preview / PDF
-              </button>
+              {platform !== 'blinkit' && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm aa-excel-btn"
+                    onClick={handleExportExcel}
+                  >
+                    <IconDownload size={14} /> Export Excel (.xlsx)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm aa-hero-btn"
+                    onClick={() => setShowReportModal(true)}
+                  >
+                    <IconEye size={14} /> Preview / PDF
+                  </button>
+                </>
+              )}
             </>
           )}
         </div>
@@ -1119,21 +1171,71 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
             onTogglePortal={handleTogglePortal}
           />
 
-          <div className="card aa-setup-card">
-            <div className="aa-setup-grid">
-              <div>
-                <label className="aa-label">
-                  Account / Brand Name *
-                  <input
-                    className="aa-input"
-                    placeholder="e.g. Hira Sweets, Fanovation, Longway"
-                    value={accountName}
-                    onChange={e => setAccountName(e.target.value)}
-                  />
-                </label>
+          {(() => {
+            const SelectedLogo = PORTAL_LOGOS[platform];
+            const isBlinkit = platform === 'blinkit';
+            const moduleCountLabel = isBlinkit ? '9 Blinkit Operational Modules + .docx Report' : `${activeSections.length} Audit Sections`;
+            return (
+              <div className="card aa-setup-card aa-setup-card-v2">
+                <div className="aa-setup-head">
+                  <div className="aa-setup-portal-id">
+                    {SelectedLogo && (
+                      <div className="aa-setup-logo-pill">
+                        <SelectedLogo />
+                      </div>
+                    )}
+                    <div>
+                      <div className="aa-setup-kicker">{activeMeta.groupTitle} Workspace</div>
+                      <h3>Configure {activeMeta.name} Account Audit</h3>
+                    </div>
+                  </div>
+                  <div className="aa-setup-badges">
+                    <span className="aa-portal-count-pill">{moduleCountLabel}</span>
+                    {isBlinkit && <span className="aa-portal-live-pill">Dark Store &amp; Fee Calc Ready</span>}
+                  </div>
+                </div>
+
+                <div className={`aa-setup-grid ${isBlinkit ? 'is-three-col' : ''}`}>
+                  <div>
+                    <label className="aa-label">
+                      Account / Brand Name *
+                      <input
+                        className="aa-input"
+                        placeholder="e.g. Hira Sweets, Fanovation, Longway"
+                        value={accountName}
+                        onChange={e => setAccountName(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  {isBlinkit && (
+                    <div>
+                      <label className="aa-label">
+                        Seller / Entity Name (Optional)
+                        <input
+                          className="aa-input"
+                          placeholder="e.g. Longway Enterprises"
+                          value={sellerName}
+                          onChange={e => setSellerName(e.target.value)}
+                        />
+                      </label>
+                    </div>
+                  )}
+                  <div>
+                    <label className="aa-label">
+                      Auditor Name
+                      <input
+                        className="aa-input"
+                        placeholder="Your name"
+                        value={auditorName}
+                        onChange={e => setAuditorName(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                </div>
+
                 {quickBrandSuggestions.length > 0 && (
-                  <div className="aa-chip-row">
-                    <span className="muted" style={{ fontSize: 12 }}>Tracked brands:</span>
+                  <div className="aa-chip-row aa-setup-brands">
+                    <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>Tracked brands:</span>
                     {quickBrandSuggestions.map(b => (
                       <button
                         key={b}
@@ -1146,48 +1248,64 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                     ))}
                   </div>
                 )}
-              </div>
-              <div>
-                <label className="aa-label">
-                  Auditor Name
-                  <input
-                    className="aa-input"
-                    placeholder="Your name"
-                    value={auditorName}
-                    onChange={e => setAuditorName(e.target.value)}
-                  />
-                </label>
-              </div>
-            </div>
 
-            {platform === 'amazon' && brandSnapshot && (
-              <div className="aa-hub-sync-banner">
-                <div>
-                  <strong>Seller Hub Data Found for {accountName}:</strong> {brandSnapshot.totalAsins} tracked ASINs · Avg Rating {brandSnapshot.avgRating}★ ({brandSnapshot.totalReviews.toLocaleString('en-IN')} reviews) · Avg LQS {brandSnapshot.avgLqs}/100 · FBA {brandSnapshot.fbaSharePct}%
+                {platform === 'amazon' && brandSnapshot && (
+                  <div className="aa-hub-sync-banner">
+                    <div>
+                      <strong>Seller Hub Data Found for {accountName}:</strong> {brandSnapshot.totalAsins} tracked ASINs · Avg Rating {brandSnapshot.avgRating}★ ({brandSnapshot.totalReviews.toLocaleString('en-IN')} reviews) · Avg LQS {brandSnapshot.avgLqs}/100 · FBA {brandSnapshot.fbaSharePct}%
+                    </div>
+                    <span className="badge completed">Ready to auto-sync</span>
+                  </div>
+                )}
+
+                {isBlinkit && (
+                  <div className="aa-hub-sync-banner aa-blinkit-ready-banner">
+                    <div>
+                      <strong>Blinkit Full Audit Suite:</strong> Includes Listing Status, Sales, Complaints &amp; Returns, Replenishment Orders (RO), Seller Tier, Product Expansion Levels, 9-Cluster Dark Store Coverage, Automated Platform Fee Slab Calculator, Payout Tracking &amp; Formatted <strong>Word (.docx) Report</strong>.
+                    </div>
+                    <span className="badge completed">9 Modules Ready</span>
+                  </div>
+                )}
+
+                <div className="aa-setup-footer aa-setup-footer-v2">
+                  <span className="aa-selected-portal-note">
+                    Selected Portal: <strong>{activePlatformLabel}</strong> · {isBlinkit ? '9 modules + Ctrl+V screenshots + .docx export' : `${activeSections.length} audit sections`}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-primary aa-start-btn"
+                    disabled={!accountName.trim()}
+                    onClick={() => setStep('audit')}
+                  >
+                    Start {activeMeta.name} Audit &rarr;
+                  </button>
                 </div>
-                <span className="badge completed">Ready to auto-sync</span>
               </div>
-            )}
-
-            <div className="aa-setup-footer" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-              <span className="aa-selected-portal-note">
-                Selected Portal: <strong>{activePlatformLabel}</strong> ({activeSections.length} audit sections)
-              </span>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!accountName.trim()}
-                onClick={() => setStep('audit')}
-              >
-                Start {activeMeta.name} Audit &rarr;
-              </button>
-            </div>
-          </div>
+            );
+          })()}
         </div>
       )}
 
+      {/* Blinkit Dedicated Quick Commerce Audit Workspace */}
+      {step === 'audit' && platform === 'blinkit' && (
+        <BlinkitAuditWorkspace
+          accountName={accountName}
+          auditorName={auditorName || user?.name || ''}
+          sellerName={sellerName}
+          onSellerNameChange={setSellerName}
+          blinkitData={blinkitData}
+          onChangeBlinkitData={setBlinkitData}
+          onSaveAudit={saveAudit}
+          onBackToSetup={() => setStep('setup')}
+          onNewAudit={startNewAudit}
+          saving={saving}
+          activeId={activeId}
+          toast={toast}
+        />
+      )}
+
       {/* Main Audit Workspace */}
-      {step === 'audit' && (
+      {step === 'audit' && platform !== 'blinkit' && (
         <>
           {/* Live Executive Scorecard + Pillar Breakdown */}
           <div className="card aa-exec-board">

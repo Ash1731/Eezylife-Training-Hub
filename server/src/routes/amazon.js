@@ -1,11 +1,70 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
 import AmazonProduct from '../models/AmazonProduct.js';
 import AmazonBrand from '../models/AmazonBrand.js';
+import Setting from '../models/Setting.js';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { logAudit } from '../utils/audit.js';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const META_PATH = path.resolve(__dirname, '../extension-meta.json');
+
+const FALLBACK_EXT_META = {
+  version: '2.0.39',
+  userscriptUrl: 'https://eezylife-training-hub.vercel.app/eezylife-amazon.user.js',
+  zipUrl: 'https://eezylife-training-hub.vercel.app/eezylife-amazon-extension.zip',
+  guideUrl: 'https://eezylife-training-hub.vercel.app/amazon-hub',
+  changelog: 'Cross-laptop live auto-update notifications and remote selector/CSS sync.',
+  remoteCss: '',
+  selectors: {},
+};
+
+export function readExtensionMeta() {
+  try {
+    const raw = fs.readFileSync(META_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    return { ...FALLBACK_EXT_META, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+  } catch {
+    return { ...FALLBACK_EXT_META };
+  }
+}
+
+function compareVersions(a = '0.0.0', b = '0.0.0') {
+  const pa = String(a).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va < vb) return -1;
+    if (va > vb) return 1;
+  }
+  return 0;
+}
+
 const router = Router();
+
+// Public live extension metadata + remote CSS/selector overrides (checked by all employee laptops)
+router.get('/extension-meta', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const fileMeta = readExtensionMeta();
+  try {
+    const doc = await Setting.findOne({ key: 'amazon_extension_overrides' }).lean();
+    const overrides = doc?.value && typeof doc.value === 'object' ? doc.value : {};
+    res.json({
+      ...fileMeta,
+      remoteCss: typeof overrides.remoteCss === 'string' ? overrides.remoteCss : fileMeta.remoteCss,
+      selectors: overrides.selectors && typeof overrides.selectors === 'object' ? overrides.selectors : fileMeta.selectors,
+      changelog: typeof overrides.changelog === 'string' && overrides.changelog ? overrides.changelog : fileMeta.changelog,
+      ts: Date.now(),
+    });
+  } catch {
+    res.json({ ...fileMeta, ts: Date.now() });
+  }
+});
+
 router.use(requireAuth);
 
 const ALLOWED_FULFILLMENT = new Set(['FBA', 'Easy Ship', 'Self Ship']);
@@ -86,9 +145,13 @@ router.get('/my-ext', async (req, res) => {
   try {
     const u = await User.findById(req.user.id).select('extensionStatus').lean();
     const ext = u?.extensionStatus || {};
+    const meta = readExtensionMeta();
+    const version = ext.version || '';
     res.json({
       connected: !!(ext.connected || ext.lastSeenAt),
-      version: ext.version || '',
+      version,
+      latestVersion: meta.version,
+      outdated: Boolean(version && compareVersions(version, meta.version) < 0),
       source: ext.source || '',
       lastSeenAt: ext.lastSeenAt || null,
     });
@@ -97,11 +160,34 @@ router.get('/my-ext', async (req, res) => {
   }
 });
 
+// Admin-only: update remote CSS/selector overrides pushed live to all employee laptops
+router.put('/extension-meta', async (req, res) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Admin access required' });
+  }
+  try {
+    const payload = {
+      remoteCss: String(req.body?.remoteCss || '').slice(0, 12000),
+      changelog: String(req.body?.changelog || '').slice(0, 500),
+      selectors: req.body?.selectors && typeof req.body.selectors === 'object' ? req.body.selectors : {},
+    };
+    await Setting.findOneAndUpdate(
+      { key: 'amazon_extension_overrides' },
+      { value: payload },
+      { upsert: true, new: true },
+    );
+    res.json({ ok: true, ...readExtensionMeta(), ...payload });
+  } catch (err) {
+    res.status(400).json({ message: err.message || 'Could not save extension config' });
+  }
+});
+
 // Admin-only: see which employees are signed in & actively using the Amazon extension
 router.get('/ext-status', async (req, res) => {
   if (req.user.role !== 'admin') {
     return res.status(403).json({ message: 'Admin access required' });
   }
+  const meta = readExtensionMeta();
   const [users, asinCounts] = await Promise.all([
     User.find({})
       .select('name email role department designation active extensionStatus createdAt')
@@ -121,6 +207,7 @@ router.get('/ext-status', async (req, res) => {
     const lastSeen = ext.lastSeenAt ? new Date(ext.lastSeenAt) : null;
     const activeToday = !!(lastSeen && (now - lastSeen.getTime()) <= dayMs);
     const connected = !!(ext.connected || lastSeen);
+    const version = ext.version || '';
     return {
       id: u._id,
       name: u.name,
@@ -131,7 +218,9 @@ router.get('/ext-status', async (req, res) => {
       active: u.active !== false,
       connected,
       activeToday,
-      version: ext.version || '',
+      version,
+      latestVersion: meta.version,
+      outdated: Boolean(version && compareVersions(version, meta.version) < 0),
       source: ext.source || '',
       lastAsin: ext.lastAsin || '',
       lastSeenAt: lastSeen,

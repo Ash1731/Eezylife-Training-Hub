@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.38
+// @version      2.0.39
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -12,6 +12,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
 // @connect      eezylife-training-hub.onrender.com
+// @connect      eezylife-training-hub.vercel.app
 // @updateURL    https://eezylife-training-hub.vercel.app/eezylife-amazon.user.js
 // @downloadURL  https://eezylife-training-hub.vercel.app/eezylife-amazon.user.js
 // @run-at       document-idle
@@ -247,7 +248,7 @@
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.38', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.39', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -262,7 +263,7 @@
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.38';
+  window.__EEZY_VERSION__ = '2.0.39';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   // Real geographic India states SVG data (@svg-maps/india, CC-BY-4.0)
@@ -278,12 +279,82 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   // Run the exact extension content script with GM-backed chrome + fetch shims
   (function (chrome, fetch) {
 (() => {
+  const API_BASE = 'https://eezylife-training-hub.onrender.com/api';
   const EXT_VERSION =
     (typeof window !== 'undefined' && window.__EEZY_VERSION__) ||
     (typeof chrome !== 'undefined' && chrome.runtime?.getManifest?.().version) ||
-    '2.0.38';
+    '2.0.39';
   const EXT_SOURCE = (typeof window !== 'undefined' && window.__EEZY_SOURCE__) || 'extension';
   const pingedAsins = new Set();
+  let remoteExtMeta = null;
+
+  function compareSemver(a = '0.0.0', b = '0.0.0') {
+    const pa = String(a).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    const pb = String(b).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) {
+      const va = pa[i] || 0;
+      const vb = pb[i] || 0;
+      if (va < vb) return -1;
+      if (va > vb) return 1;
+    }
+    return 0;
+  }
+
+  function applyRemoteMeta(meta) {
+    if (!meta || typeof meta !== 'object') return;
+    remoteExtMeta = meta;
+    if (meta.selectors && typeof meta.selectors === 'object') {
+      window.__EEZY_REMOTE_SELECTORS__ = meta.selectors;
+    }
+    if (typeof meta.remoteCss === 'string' && meta.remoteCss.trim()) {
+      let styleEl = document.getElementById('eezy-remote-css');
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'eezy-remote-css';
+        document.head.appendChild(styleEl);
+      }
+      if (styleEl.textContent !== meta.remoteCss) styleEl.textContent = meta.remoteCss;
+    }
+    const existingPill = document.getElementById('eezy-update-inline-slot');
+    if (existingPill) existingPill.innerHTML = renderUpdateBannerHtml();
+  }
+
+  function renderUpdateBannerHtml() {
+    if (!remoteExtMeta?.version || compareSemver(EXT_VERSION, remoteExtMeta.version) >= 0) return '';
+    const nextV = esc(remoteExtMeta.version);
+    const scriptUrl = esc(`${remoteExtMeta.userscriptUrl || 'https://eezylife-training-hub.vercel.app/eezylife-amazon.user.js'}?v=${encodeURIComponent(remoteExtMeta.version)}`);
+    const zipUrl = esc(remoteExtMeta.zipUrl || 'https://eezylife-training-hub.vercel.app/eezylife-amazon-extension.zip');
+    const isExtZip = EXT_SOURCE === 'extension';
+    return `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px;border-radius:10px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1px solid #f59e0b;color:#78350f;font-size:12px;">
+        <div>
+          <strong>Update Available (v${nextV}):</strong> You are running <code>v${esc(EXT_VERSION)}</code>. ${isExtZip ? 'Install the auto-updating script once so every laptop updates automatically, or grab latest .zip.' : 'Click to install the latest release.'}
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <a href="${scriptUrl}" target="_blank" rel="noreferrer" style="padding:4px 10px;border-radius:7px;background:#563054;color:#ffffff;font-weight:700;text-decoration:none;font-size:11.5px;">Auto-Update Now ↗</a>
+          ${isExtZip ? `<a href="${zipUrl}" target="_blank" rel="noreferrer" style="padding:4px 9px;border-radius:7px;background:#ffffff;color:#78350f;border:1px solid #d97706;font-weight:700;text-decoration:none;font-size:11.5px;">Download .zip</a>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  async function syncRemoteExtensionMeta(force = false) {
+    try {
+      const cached = await chrome.storage.local.get(['eezyRemoteMeta', 'eezyRemoteMetaAt']);
+      if (cached?.eezyRemoteMeta) applyRemoteMeta(cached.eezyRemoteMeta);
+      const stale = !cached?.eezyRemoteMetaAt || (Date.now() - Number(cached.eezyRemoteMetaAt) > 5 * 60 * 1000);
+      if (!force && !stale) return;
+      const res = await fetch(`${API_BASE}/amazon/extension-meta?t=${Date.now()}`);
+      if (!res || !res.ok) return;
+      const meta = await res.json();
+      if (meta && meta.version) {
+        await chrome.storage.local.set({ eezyRemoteMeta: meta, eezyRemoteMetaAt: Date.now() });
+        applyRemoteMeta(meta);
+      }
+    } catch (_) {}
+  }
+
+  syncRemoteExtensionMeta(false);
 
   async function sendExtensionPing(asin = '', isAudit = false, force = false) {
     try {
@@ -310,7 +381,6 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     } catch (_) {}
   }
 
-  const API_BASE = 'https://eezylife-training-hub.onrender.com/api';
   const LOGO_URL =
     (typeof window !== 'undefined' && window.__EEZY_LOGO__) ||
     (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function'
@@ -2761,6 +2831,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
 
     function draw() {
       strip.innerHTML = `
+        <div id="eezy-update-inline-slot">${renderUpdateBannerHtml()}</div>
         <div class="eezy-strip-head">
           <div class="eezy-strip-brand">
             <span class="eezy-logo-pill">${logoImg('eezy-logo-img')}</span>

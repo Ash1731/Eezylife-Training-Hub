@@ -182,6 +182,10 @@ export const CHANNEL_GROUPS = [
   },
 ];
 
+export const PORTAL_LOGOS = Object.fromEntries(
+  CHANNEL_GROUPS.flatMap(g => g.portals.map(p => [p.id, p.Logo])),
+);
+
 export default function AuditChannelCards({
   selectedPlatform,
   enabledPortals = DEFAULT_ENABLED_PORTALS,
