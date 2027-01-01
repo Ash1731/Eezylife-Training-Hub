@@ -12268,9 +12268,9 @@ select {
 }
 
 .aa-blinkit-ready-banner {
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-  border: 1px solid #fde68a;
-  color: #78350f;
+  background: linear-gradient(135deg, #ffffff 0%, #faf7ff 100%);
+  border: 1px solid #d1b8ff;
+  color: #2e1a2e;
 }
 
 .aa-setup-footer-v2 {
@@ -12296,15 +12296,15 @@ select {
   box-shadow: 0 8px 20px -8px rgba(86, 48, 84, 0.55);
 }
 
-/* ---- Blinkit Quick Commerce Audit Workspace ---- */
+/* ---- Blinkit Quick Commerce Audit Workspace (Matching Amazon Berry Plum Website Theme) ---- */
 .aa-bk-workspace {
   display: grid;
   gap: 16px;
 }
 
 .aa-bk-hero-card {
-  background: linear-gradient(150deg, #ffffff 0%, #fffdf2 55%, #f9effa 100%);
-  border: 1.5px solid #e2cde3;
+  background: linear-gradient(135deg, #ffffff 0%, #faf7ff 100%);
+  border: 1px solid #d2a7c8;
   border-radius: 18px;
   padding: 20px 22px;
   display: grid;
@@ -12323,14 +12323,14 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 4px 11px;
   border-radius: 999px;
-  background: #fef08a;
-  color: #1f2937;
+  background: #f5eaf6;
+  color: #563054;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.05em;
-  border: 1px solid #facc15;
+  border: 1px solid #dec7e0;
   margin-bottom: 6px;
 }
 
@@ -12338,7 +12338,7 @@ select {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #16a34a;
+  background: #7d4a78;
 }
 
 .aa-bk-title-row {
@@ -12387,17 +12387,6 @@ select {
   justify-content: flex-end;
 }
 
-.aa-bk-docx-btn {
-  background: linear-gradient(135deg, #f5b700 0%, #eab308 100%);
-  color: #111827;
-  border: 1px solid #ca8a04;
-  font-weight: 800;
-}
-
-.aa-bk-docx-btn:hover:not(:disabled) {
-  filter: brightness(0.96);
-}
-
 .aa-bk-kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -12406,7 +12395,7 @@ select {
 
 .aa-bk-kpi {
   background: #ffffff;
-  border: 1px solid #ecd9ee;
+  border: 1px solid #e2cde3;
   border-radius: 12px;
   padding: 10px 12px;
   display: grid;
@@ -12439,7 +12428,7 @@ select {
 }
 
 .aa-bk-nav-pill {
-  border: 1px solid #e2cde3;
+  border: 1px solid #dec7e0;
   background: #ffffff;
   color: #563054;
   border-radius: 999px;
@@ -12457,8 +12446,8 @@ select {
 }
 
 .aa-bk-nav-pill.active {
-  background: #2e1a2e;
-  border-color: #2e1a2e;
+  background: linear-gradient(135deg, #563054 0%, #7d4a78 100%);
+  border-color: #563054;
   color: #ffffff;
 }
 
@@ -12468,13 +12457,23 @@ select {
 }
 
 .aa-bk-section-card {
-  border: 1px solid #e2cde3;
-  border-left: 5px solid #f5b700;
-  border-radius: 16px;
+  border: 1px solid var(--border);
+  border-left: 5px solid #9d71e8;
+  border-radius: 14px;
   padding: 18px 20px;
   display: grid;
   gap: 14px;
   background: #ffffff;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.aa-bk-section-card.is-filled {
+  border-left-color: #15803d;
+}
+
+.aa-bk-section-card:hover {
+  border-color: #d1b8ff;
+  box-shadow: 0 10px 26px -14px rgba(109, 40, 217, 0.22);
 }
 
 .aa-bk-sec-head {
@@ -12501,9 +12500,9 @@ select {
 }
 
 .aa-bk-hint-pill {
-  background: #fef9c3;
-  color: #854d0e;
-  border: 1px solid #fde047;
+  background: #f5eaf6;
+  color: #563054;
+  border: 1px solid #dec7e0;
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 11.5px;
@@ -12633,9 +12632,9 @@ select {
 }
 
 .aa-bk-fee-banner {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #92400e;
+  background: #f5eaf6;
+  border: 1px solid #d1b8ff;
+  color: #2e1a2e;
   padding: 9px 12px;
   border-radius: 10px;
   font-size: 12.5px;
@@ -12699,6 +12698,148 @@ select {
   padding: 16px 20px;
   border-radius: 16px;
   border: 1.5px solid #dec7e0;
+}
+
+/* ---- Blinkit Report Preview Modal ---- */
+.aa-bk-preview-sheet {
+  color: #1e293b;
+}
+
+.aa-bk-preview-banner {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 55%, #7d4a78 100%);
+  color: #ffffff;
+  padding: 20px 22px;
+  border-radius: 12px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.aa-bk-preview-meta-pill {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.aa-bk-preview-sec {
+  display: grid;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.aa-bk-preview-sec h3 {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f5eaf6;
+  border-left: 4px solid #563054;
+  color: #2e1a2e;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.aa-bk-preview-analysis {
+  margin: 0;
+  font-size: 13.5px;
+  color: #334155;
+}
+
+.aa-bk-preview-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e2cde3;
+  border-radius: 10px;
+}
+
+.aa-bk-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.aa-bk-preview-table th {
+  background: #2e1a2e;
+  color: #ffffff;
+  text-align: left;
+  padding: 8px 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.aa-bk-preview-table td {
+  padding: 7px 10px;
+  border-top: 1px solid #ecd9ee;
+  color: #1e293b;
+}
+
+.aa-bk-preview-table tbody tr:nth-child(even) td {
+  background: #faf7fc;
+}
+
+.aa-bk-preview-chart {
+  background: #fcf8fd;
+  border: 1px solid #dec7e0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.aa-bk-preview-bars {
+  display: grid;
+  gap: 6px;
+}
+
+.aa-bk-preview-bar-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 210px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.aa-bk-bar-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2e1a2e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aa-bk-bar-track {
+  height: 12px;
+  background: #ebd8ec;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.aa-bk-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #563054 0%, #9d71e8 100%);
+  border-radius: 999px;
+}
+
+.aa-bk-bar-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: #563054;
+}
+
+.aa-bk-preview-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.aa-bk-preview-shots img {
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  border: 1px solid #dec7e0;
+  border-radius: 8px;
+  background: #f8fafc;
 }
 
 @media (max-width: 900px) {

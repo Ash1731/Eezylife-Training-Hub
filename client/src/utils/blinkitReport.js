@@ -31,7 +31,7 @@ const uniq = (rows, k) => [...new Set(rows.map((r) => r[k]?.trim()).filter(Boole
 const P = (text, o = {}) => new Paragraph({ children: [new TextRun({ text, ...o })], spacing: { after: 120 } });
 const H = (text) =>
   new Paragraph({
-    children: [new TextRun({ text, bold: true, size: 26, color: '111827' })],
+    children: [new TextRun({ text, bold: true, size: 26 })],
     keepNext: true,
     shading: { type: ShadingType.CLEAR, fill: 'FFE599' },
     spacing: { before: 240, after: 140 },
@@ -54,7 +54,7 @@ const table = (head, rows) => {
               new TableCell({
                 width: { size: widths[i], type: WidthType.DXA },
                 margins: { top: 50, bottom: 50, left: 90, right: 90 },
-                shading: { type: ShadingType.CLEAR, fill: r === 0 ? '2E1A2E' : r % 2 ? 'FFFFFF' : 'F8F4F9' },
+                shading: { type: ShadingType.CLEAR, fill: r === 0 ? '1F2937' : r % 2 ? 'FFFFFF' : 'F3F4F6' },
                 children: [
                   new Paragraph({
                     children: [
@@ -108,10 +108,9 @@ const chart = (title, items) => {
   list.forEach(([label, v], i) => {
     const y = 60 + i * 38;
     const w = (v / max) * 520;
-    g.fillStyle = '#563054';
+    g.fillStyle = '#1F2937';
     g.fillRect(330, y, w, 24);
     g.textAlign = 'right';
-    g.fillStyle = '#111';
     g.fillText(label.slice(0, 34), 318, y + 19);
     g.textAlign = 'left';
     g.fillText(v.toLocaleString('en-IN'), 338 + w, y + 19);
@@ -133,7 +132,7 @@ const shot = (src) =>
     img.src = src;
   });
 
-export async function buildBlinkitReport({ brand, seller, auditorName, data }) {
+export function buildBlinkitReportData({ brand, seller, data }) {
   const rows = Object.fromEntries(
     BLINKIT_SECTIONS.map(([k]) => [k, (data[k]?.rows || []).filter((r) => Object.values(r || {}).some(Boolean))]),
   );
@@ -169,7 +168,7 @@ export async function buildBlinkitReport({ brand, seller, auditorName, data }) {
   if (pending) act(`Complete Pay & Submit for ${pending} pending listing(s) after confirming the fee`, 'This week');
   if (drafts) act(`Finish ${drafts} draft listing(s)`, 'This week');
   if (ro.some((r) => r.Status === 'Open')) act('Deliver open ROs before their expiry date', 'Before expiry');
-  if (old.length) act(`Clear ageing stock: ${old.map((r) => r.Product).filter(Boolean).join(', ') || 'Ageing SKUs'}`, 'This month');
+  if (old.length) act(`Clear ageing stock: ${old.map((r) => r.Product).join(', ')}`, 'This month');
   if (!payments.length) act('Download payout details and match them with sales', 'This week');
 
   const analysis = {
@@ -185,59 +184,43 @@ export async function buildBlinkitReport({ brand, seller, auditorName, data }) {
   };
 
   const date = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-  const label = (a, b) => [new TextRun({ text: a, bold: true }), new TextRun(b)];
-  const body = [
-    P(`${brand} — Blinkit Account Audit Report`, { bold: true, size: 40, color: '2E1A2E' }),
-    new Paragraph({
-      children: [
-        ...label('Seller: ', `${seller || brand}  |  `),
-        ...label('Brand: ', `${brand}  |  `),
-        ...(auditorName ? label('Auditor: ', `${auditorName}  |  `) : []),
-        ...label('Report date: ', date),
-      ],
-      border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: 'F5B700', space: 6 } },
-    }),
-    P('Prepared by Eezylife Systems · Source: Blinkit Seller Panel audit data & screenshots', { italics: true, color: '595959' }),
-    H('1. Executive summary'),
-    table(
-      ['Area', 'Position'],
-      [
-        ['Listing requests', has('listing', listing.length)],
-        ['Active listings', has('listing', count('Active') + count('Created (Trial)'))],
-        ['Draft listings', has('listing', drafts)],
-        ['Pending Pay & Submit', has('listing', pending)],
-        ['Total sales', has('sales', `${rs(total)} / ${units} units`)],
-        ['Complaints / returns', has('complaints', `${cCount} / ${returns}`)],
-        ['ROs created', has('ro', ro.length)],
-        ['Seller tier', tierName || 'Not provided'],
-        ['Live dark stores / cities', has('cities', `${uniq(cities, 'Dark store').length} / ${cityNames.length}`)],
-        ['Payment received', has('payments', rs(paid))],
-      ],
-    ),
+  const executiveRows = [
+    ['Listing requests', has('listing', listing.length)],
+    ['Active listings', has('listing', count('Active') + count('Created (Trial)'))],
+    ['Draft listings', has('listing', drafts)],
+    ['Pending Pay & Submit', has('listing', pending)],
+    ['Total sales', has('sales', `${rs(total)} / ${units} units`)],
+    ['Complaints / returns', has('complaints', `${cCount} / ${returns}`)],
+    ['ROs created', has('ro', ro.length)],
+    ['Seller tier', tierName || 'Not provided'],
+    ['Live dark stores / cities', has('cities', `${uniq(cities, 'Dark store').length} / ${cityNames.length}`)],
+    ['Payment received', has('payments', rs(paid))],
   ];
 
-  BLINKIT_SECTIONS.forEach(([key, title, cols], i) => {
-    body.push(H(`${i + 2}. ${title}`), P(analysis[key]));
+  const sectionDetails = BLINKIT_SECTIONS.map(([key, title, cols]) => {
     const list = rows[key];
+    let tables = [];
+    let chartData = null;
+
     if (list.length && key === 'charges') {
-      body.push(
-        P('Pre sale charges', { bold: true }),
-        table(
-          ['Product', 'Qty received', 'Inwarding total', 'Storage days', 'Storage per unit'],
-          list.map((r) => {
+      tables = [
+        {
+          caption: 'Pre sale charges',
+          head: ['Product', 'Qty received', 'Inwarding total', 'Storage days', 'Storage per unit'],
+          rows: list.map((r) => {
             const f = calculateBlinkitFees(r);
             return [r.Product, f.qty, rs(f.inward), f.days, rs(f.storage)];
           }),
-        ),
-        P('Post sale charges and total per unit', { bold: true }),
-        table(
-          ['Product', 'Selling price', 'Fulfilment', 'Commission', 'Total per unit', '% of SP'],
-          list.map((r) => {
+        },
+        {
+          caption: 'Post sale charges and total per unit',
+          head: ['Product', 'Selling price', 'Fulfilment', 'Commission', 'Total per unit', '% of SP'],
+          rows: list.map((r) => {
             const f = calculateBlinkitFees(r);
             return [r.Product, rs(f.price), rs(f.fulfilment), `${rs(f.commission)} (${f.rate}%)`, rs(f.total), f.price ? `${f.share.toFixed(1)}%` : '-'];
           }),
-        ),
-      );
+        },
+      ];
     } else if (list.length) {
       let head = key === 'cities' ? ['Product', 'City', 'Warehouse', 'Dark store', 'Daily units', 'Daily value (₹)', 'Complaints %'] : cols.map((c) => c.split(':')[0]);
       let cells = list.map((r) => head.map((h) => r[h]));
@@ -245,24 +228,87 @@ export async function buildBlinkitReport({ brand, seller, auditorName, data }) {
         head = [...head, 'Share'];
         cells = list.map((r, j) => [...cells[j], total ? `${((n(r['Sales (₹)']) / total) * 100).toFixed(1)}%` : '-']);
       }
-      body.push(table(head, cells));
+      tables = [{ caption: '', head, rows: cells }];
     }
-    if (key === 'listing') body.push(...chart('Listings by status', uniq(list, 'Status').map((s) => [s, count(s)])));
-    if (key === 'cities') body.push(...chart('Daily sales value per dark store (₹)', list.map((r) => [r['Dark store'] || r.City || '-', n(r['Daily value (₹)'])])));
-    if (key === 'charges') body.push(...chart('Total fee per unit sold (₹)', list.map((r) => [r.Product || '-', Math.round(calculateBlinkitFees(r).total * 100) / 100])));
-    if (data[key]?.remarks) body.push(new Paragraph({ children: label('Auditor note: ', data[key].remarks), spacing: { before: 120 } }));
+
+    if (key === 'listing') {
+      const items = uniq(list, 'Status').map((s) => [s, count(s)]).filter(([, v]) => v > 0);
+      if (items.length) chartData = { title: 'Listings by status', items };
+    }
+    if (key === 'cities') {
+      const items = list.map((r) => [r['Dark store'] || r.City || '-', n(r['Daily value (₹)'])]).filter(([, v]) => v > 0);
+      if (items.length) chartData = { title: 'Daily sales value per dark store (₹)', items };
+    }
+    if (key === 'charges') {
+      const items = list.map((r) => [r.Product || '-', Math.round(calculateBlinkitFees(r).total * 100) / 100]).filter(([, v]) => v > 0);
+      if (items.length) chartData = { title: 'Total fee per unit sold (₹)', items };
+    }
+
+    return {
+      key,
+      title,
+      analysis: analysis[key],
+      tables,
+      chartData,
+      remarks: data[key]?.remarks || '',
+      shots: data[key]?.shots || [],
+    };
+  });
+
+  const missing = BLINKIT_SECTIONS.filter(([k]) => !rows[k].length).map(([, t]) => t);
+
+  return {
+    brand,
+    seller: seller || brand,
+    date,
+    rows,
+    executiveRows,
+    sectionDetails,
+    actions,
+    missing,
+    analysis,
+    count,
+    total,
+    listing,
+    charges,
+  };
+}
+
+// Preserves the exact final .docx report template from blinkit-audit.zip unchanged
+export async function buildBlinkitReport({ brand, seller, data }) {
+  const { date, executiveRows, sectionDetails, actions, missing } = buildBlinkitReportData({ brand, seller, data });
+
+  const label = (a, b) => [new TextRun({ text: a, bold: true }), new TextRun(b)];
+  const body = [
+    P(`${brand} Blinkit Account Audit Report`, { bold: true, size: 40 }),
+    new Paragraph({
+      children: [...label('Seller: ', `${seller || brand}  |  `), ...label('Brand: ', `${brand}  |  `), ...label('Report date: ', date)],
+      border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: 'F5B700', space: 6 } },
+    }),
+    P('Source: Blinkit seller panel screenshots and details shared by the seller', { italics: true, color: '595959' }),
+    H('1. Executive summary'),
+    table(['Area', 'Position'], executiveRows),
+  ];
+
+  sectionDetails.forEach((sec, i) => {
+    body.push(H(`${i + 2}. ${sec.title}`), P(sec.analysis));
+    sec.tables.forEach((tbl) => {
+      if (tbl.caption) body.push(P(tbl.caption, { bold: true }));
+      body.push(table(tbl.head, tbl.rows));
+    });
+    if (sec.chartData) body.push(...chart(sec.chartData.title, sec.chartData.items));
+    if (sec.remarks) body.push(new Paragraph({ children: label('Auditor note: ', sec.remarks), spacing: { before: 120 } }));
   });
 
   body.push(H('11. Action plan'), actions.length ? table(['Priority', 'Action', 'When'], actions) : P('No actions flagged from the details provided.'));
-  const missing = BLINKIT_SECTIONS.filter(([k]) => !rows[k].length).map(([, t]) => t);
   body.push(H('12. Information still needed'), ...(missing.length ? missing.map(B) : [P('All sections have been filled.')]));
 
-  const shots = BLINKIT_SECTIONS.filter(([k]) => data[k]?.shots?.length);
+  const shots = sectionDetails.filter((sec) => sec.shots?.length);
   if (shots.length) {
     body.push(H('Annexure: Screenshots'));
-    for (const [k, title] of shots) {
-      body.push(new Paragraph({ children: [new TextRun({ text: title, bold: true })], keepNext: true }));
-      for (const src of data[k].shots) {
+    for (const sec of shots) {
+      body.push(new Paragraph({ children: [new TextRun({ text: sec.title, bold: true })], keepNext: true }));
+      for (const src of sec.shots) {
         try {
           body.push(await shot(src));
         } catch {
@@ -283,15 +329,9 @@ export async function buildBlinkitReport({ brand, seller, auditorName, data }) {
       styles: { default: { document: { run: { font: 'Calibri', size: 20, color: '111111' } } } },
       sections: [
         {
-          properties: {
-            page: { size: { width: 11906, height: 16838 }, margin: { top: 1100, bottom: 1100, left: 1100, right: 1100 } },
-          },
+          properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1100, bottom: 1100, left: 1100, right: 1100 } } },
           headers: { default: new Header({ children: [small([{ text: `${seller || brand} · ${brand} Blinkit Audit` }])] }) },
-          footers: {
-            default: new Footer({
-              children: [small([{ children: ['Page ', PageNumber.CURRENT, ' of ', PageNumber.TOTAL_PAGES] }])],
-            }),
-          },
+          footers: { default: new Footer({ children: [small([{ children: ['Page ', PageNumber.CURRENT, ' of ', PageNumber.TOTAL_PAGES] }])] }) },
           children: body,
         },
       ],

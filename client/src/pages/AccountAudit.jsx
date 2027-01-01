@@ -1070,22 +1070,22 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
                 {saving ? 'Saving...' : activeId ? 'Update Audit' : 'Save Audit'}
               </button>
               {platform !== 'blinkit' && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-sm aa-excel-btn"
-                    onClick={handleExportExcel}
-                  >
-                    <IconDownload size={14} /> Export Excel (.xlsx)
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm aa-hero-btn"
-                    onClick={() => setShowReportModal(true)}
-                  >
-                    <IconEye size={14} /> Preview / PDF
-                  </button>
-                </>
+                <button
+                  type="button"
+                  className="btn btn-sm aa-excel-btn"
+                  onClick={handleExportExcel}
+                >
+                  <IconDownload size={14} /> Export Excel (.xlsx)
+                </button>
+              )}
+              {step === 'audit' && (
+                <button
+                  type="button"
+                  className="btn btn-sm aa-hero-btn"
+                  onClick={() => setShowReportModal(true)}
+                >
+                  <IconEye size={14} /> Preview / PDF
+                </button>
               )}
             </>
           )}
@@ -1309,6 +1309,9 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
           onNewAudit={startNewAudit}
           saving={saving}
           activeId={activeId}
+          showPreview={showReportModal}
+          onOpenPreview={() => setShowReportModal(true)}
+          onClosePreview={() => setShowReportModal(false)}
           toast={toast}
         />
       )}
@@ -1948,7 +1951,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
       )}
 
       {/* Printable Report Preview Modal */}
-      {showReportModal && createPortal(
+      {showReportModal && platform !== 'blinkit' && createPortal(
         <div className="aa-report-overlay" onClick={() => setShowReportModal(false)}>
           <div className="aa-report-toolbar noprint" onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
