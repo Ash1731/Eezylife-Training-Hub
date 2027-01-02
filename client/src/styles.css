@@ -11294,6 +11294,111 @@ body {
   flex-wrap: wrap;
 }
 
+.amz-ads-quick-strip {
+  display: grid;
+  gap: 5px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fff9ec 0%, #f8eef9 100%);
+  border: 1px solid #ecd4ea;
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.amz-ads-quick-strip:hover {
+  border-color: #a56b9f;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -14px rgba(86, 48, 84, 0.35);
+}
+
+.amz-ads-quick-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #563054;
+}
+
+.amz-ads-quick-vals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11.5px;
+  color: #2e1a2e;
+}
+
+.amz-ads-modal-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #faf5fb 0%, #f2e4f3 100%);
+  border: 1px solid #d2a7c8;
+  border-left: 4px solid #563054;
+  font-size: 12.5px;
+  color: #2e1a2e;
+}
+
+.amz-ads-modal-ctrls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.amz-ads-modal-ctrls label {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #563054;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.amz-ads-modal-ctrls input,
+.amz-ads-modal-ctrls select {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid #d2a7c8;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  color: #2e1a2e;
+}
+
+.amz-adformats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.amz-adformat-card {
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid #e7d5e8;
+  background: #ffffff;
+  display: grid;
+  gap: 4px;
+}
+
+.amz-adformat-card.is-detected {
+  border-color: #a56b9f;
+  background: #fdf9fe;
+}
+
+@media (max-width: 640px) {
+  .amz-ads-modal-ctrls,
+  .amz-adformats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---- Fix Sidebar Stacking, Single-Box Icons, True Colors & Single-Row Employee Actions ---- */
 .sidebar {
   z-index: 95;

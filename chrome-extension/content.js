@@ -1215,10 +1215,26 @@
       });
     }
 
-    const spAdBadgeCount = document.querySelectorAll('#sp_detail, #sp_detail2, #sp_detail_thematic, [id*="sp_detail"]').length;
+    const spBoxes = document.querySelectorAll('#sp_detail, #sp_detail2, #sp_detail_thematic, [id*="sp_detail"]');
+    const spAdBadgeCount = spBoxes.length;
+    const sbDetected = document.querySelectorAll('[data-cel-widget*="sb_"], [id*="ape_Detail_hero-quick-promo"], .sb-desktop-grid, a[href*="/stores/"][data-csa-c-slot-id]').length > 0;
+    const sbvDetected = document.querySelectorAll('[data-component-type="sbv-video-single-product"], [id*="spv_"], #sp_detail [data-video-url], .sponsored-video-container').length > 0;
+    const sdDetected = document.querySelectorAll('[id*="ape_Detail"], [data-ad-placement], [data-cel-widget*="sd_"], #HLCXComparisonWidget_feature_div').length > 0;
+    const detectedAdTypes = [];
+    if (spAdBadgeCount > 0 || competitors.some(c => c.sponsored)) detectedAdTypes.push('SP');
+    if (sbDetected) detectedAdTypes.push('SB');
+    if (sbvDetected) detectedAdTypes.push('SBV');
+    if (sdDetected) detectedAdTypes.push('SD');
+
     return {
       competitors,
       sponsoredWidgets: spAdBadgeCount,
+      detectedAdTypes: detectedAdTypes.length ? detectedAdTypes : ['SP'],
+      spDetected: spAdBadgeCount > 0,
+      sbDetected,
+      sbvDetected,
+      sdDetected,
+      placement: 'Product Detail Page',
       competitionLevel: spAdBadgeCount >= 2 || competitors.filter(c => c.sponsored).length >= 5
         ? 'High'
         : spAdBadgeCount === 1 || competitors.length >= 3
@@ -1252,10 +1268,75 @@
     const phraseBudget = Math.round(totalDailyBudget * 0.35);
     const autoPatBudget = Math.max(100, totalDailyBudget - exactBudget - phraseBudget);
 
-    const allSourceKw = [
-      ...customKeywords.map(term => ({ term, ngram: term.trim().split(/\s+/).length || 2, count: 1, inT: true, inB: true, inD: false, weight: 8, relevancy: 'High' })),
-      ...(p.keywordRows || []),
+    const detectedTypes = Array.isArray(p.adsContext?.detectedAdTypes) && p.adsContext.detectedAdTypes.length
+      ? p.adsContext.detectedAdTypes
+      : ['SP'];
+
+    const adFormats = [
+      {
+        code: 'SP',
+        name: 'Sponsored Products (SP)',
+        status: detectedTypes.includes('SP') ? 'Active on Page' : 'Core Campaign',
+        detected: detectedTypes.includes('SP'),
+        sharePct: 55,
+        budget: Math.round(totalDailyBudget * 0.55),
+        bidRange: `₹${Math.max(2, +(baseBid * 0.8).toFixed(1))} – ₹${+(baseBid * 1.25).toFixed(1)}`,
+        suggestedBid: +baseBid.toFixed(2),
+        placement: 'Top of Search (+25%) & Product Pages',
+        note: 'Exact, Phrase & Auto campaigns driving high-intent keyword & ASIN sales.',
+      },
+      {
+        code: 'SB',
+        name: 'Sponsored Brands (SB)',
+        status: p.hasBrandStore ? (detectedTypes.includes('SB') ? 'Active · Store Linked' : 'Store Eligible') : (detectedTypes.includes('SB') ? 'Rivals Active' : 'Needs Brand Store'),
+        detected: detectedTypes.includes('SB') || !!p.hasBrandStore,
+        sharePct: 20,
+        budget: Math.max(100, Math.round(totalDailyBudget * 0.20)),
+        bidRange: `₹${Math.max(3, +(baseBid * 1.05).toFixed(1))} – ₹${+(baseBid * 1.55).toFixed(1)}`,
+        suggestedBid: +(baseBid * 1.22).toFixed(2),
+        placement: 'Top-of-Search Headline Banner',
+        note: 'Top banner showcasing 3 brand ASINs + Brand Store destination.',
+      },
+      {
+        code: 'SBV',
+        name: 'Sponsored Brands Video (SBV)',
+        status: p.hasVideo ? (detectedTypes.includes('SBV') ? 'Active · Video Ready' : 'Video Ready') : (detectedTypes.includes('SBV') ? 'Rivals Running Video' : 'Add Product Video'),
+        detected: detectedTypes.includes('SBV') || !!p.hasVideo,
+        sharePct: 15,
+        budget: Math.max(100, Math.round(totalDailyBudget * 0.15)),
+        bidRange: `₹${Math.max(2.5, +(baseBid * 0.9).toFixed(1))} – ₹${+(baseBid * 1.38).toFixed(1)}`,
+        suggestedBid: +(baseBid * 1.12).toFixed(2),
+        placement: 'Mid-Search Auto-Play Video Slot',
+        note: 'High CTR video ad in search feed highlighting key product demo.',
+      },
+      {
+        code: 'SD',
+        name: 'Sponsored Display (SD)',
+        status: detectedTypes.includes('SD') ? 'Active Placement' : 'Retargeting + PAT',
+        detected: detectedTypes.includes('SD'),
+        sharePct: 10,
+        budget: Math.max(80, totalDailyBudget - Math.round(totalDailyBudget * 0.55) - Math.max(100, Math.round(totalDailyBudget * 0.20)) - Math.max(100, Math.round(totalDailyBudget * 0.15))),
+        bidRange: `₹${Math.max(2, +(baseBid * 0.72).toFixed(1))} – ₹${+(baseBid * 1.08).toFixed(1)}`,
+        suggestedBid: +(baseBid * 0.88).toFixed(2),
+        placement: 'Product Detail Buy-Box & Views Remarketing',
+        note: 'Defends own ASIN buy-box slot & retargets 30-day category shoppers.',
+      },
     ];
+
+    const seenKwTerms = new Set();
+    const allSourceKw = [];
+    for (const term of customKeywords) {
+      const clean = String(term || '').trim().toLowerCase();
+      if (!clean || seenKwTerms.has(clean)) continue;
+      seenKwTerms.add(clean);
+      allSourceKw.push({ term: clean, ngram: clean.split(/\s+/).length || 2, count: 2, inT: true, inB: true, inD: false, weight: 9, relevancy: 'Matched Query' });
+    }
+    for (const row of (p.keywordRows || [])) {
+      const clean = String(row.term || '').trim().toLowerCase();
+      if (!clean || seenKwTerms.has(clean)) continue;
+      seenKwTerms.add(clean);
+      allSourceKw.push(row);
+    }
 
     const topKeywords = allSourceKw.slice(0, 32).map((k, idx) => {
       const matchType = k.ngram >= 2 && (k.inT || k.weight >= 7 || idx < 6)
@@ -1292,7 +1373,7 @@
     const campaigns = [
       {
         name: 'SP · Exact Match Winners',
-        share: '45% Budget',
+        share: '45% SP Budget',
         budget: exactBudget,
         bidding: lqi.score >= 8 && p.rating >= 4.0 ? 'Dynamic Bids – Up & Down (+25% Top of Search)' : 'Dynamic Bids – Down Only',
         targetCount: topKeywords.filter(k => k.matchType === 'Exact').length,
@@ -1300,7 +1381,7 @@
       },
       {
         name: 'SP · Phrase Discovery',
-        share: '35% Budget',
+        share: '35% SP Budget',
         budget: phraseBudget,
         bidding: 'Dynamic Bids – Down Only',
         targetCount: topKeywords.filter(k => k.matchType === 'Phrase').length,
@@ -1308,7 +1389,7 @@
       },
       {
         name: 'SP · Auto + Competitor ASIN PAT',
-        share: '20% Budget',
+        share: '20% SP Budget',
         budget: autoPatBudget,
         bidding: 'Fixed / Down Only (Close + Substitutes + PAT)',
         targetCount: Math.max(4, p.adsContext?.competitors?.length || 4),
@@ -1321,7 +1402,7 @@
     if (lqi.score < 7) warnings.push(`Listing LQI is ${lqi.score}/10 — improve images/bullets/A+ before aggressive scaling to avoid wasted clicks.`);
     if ((p.rating || 0) > 0 && p.rating < 3.8) warnings.push(`Rating (${p.rating}★) is below 3.8★ — keep bids conservative until review rating improves.`);
     if (targetAcos > breakEvenAcos) warnings.push(`Target ACoS (${targetAcos}%) exceeds your Break-Even ACoS (${breakEvenAcos}%) — lower target ACoS or raise price.`);
-    if (warnings.length === 0) warnings.push('Listing health (LQI), Buy Box & margin are ready — safe to launch Exact Winners + Competitor PAT.');
+    if (warnings.length === 0) warnings.push('Listing health (LQI), Buy Box & margin are ready — safe to launch Exact Winners + SB/SBV + Competitor PAT.');
 
     const negativeStarters = ['free', 'used', 'second hand', 'refurbished', 'repair', 'spare part', 'cheap', 'fake', 'diy', 'wholesale', 'manual pdf'];
 
@@ -1332,6 +1413,9 @@
       maxBreakEvenCpc,
       baseBid: +baseBid.toFixed(2),
       totalDailyBudget,
+      detectedAdTypes: detectedTypes,
+      adFormats,
+      placement: p.adsContext?.placement || 'Product Detail Page',
       campaigns,
       topKeywords,
       warnings,
@@ -1480,6 +1564,25 @@
           bullets: (product.bullets || []).slice(0, 5),
           description: product.description || '',
           keywords: (product.keywords || []).slice(0, 30),
+          adsAnalysis: extra?.adsAnalysis || (() => {
+            const pLqi = computeLqi(product);
+            const plan = computeAdsAnalysis(product, pLqi, extra || profitState, adsState);
+            return {
+              detectedAdTypes: plan.detectedAdTypes || ['SP'],
+              placement: plan.placement || product.adsContext?.placement || 'Product Detail Page',
+              competitionLevel: product.adsContext?.competitionLevel || 'Moderate',
+              searchQuery: extra?.searchQuery || '',
+              targetAcos: plan.targetAcos,
+              cvrPct: plan.cvr,
+              breakEvenAcos: plan.breakEvenAcos,
+              maxBreakEvenCpc: plan.maxBreakEvenCpc,
+              suggestedBid: plan.baseBid,
+              estDailyBudget: plan.totalDailyBudget,
+              adFormats: plan.adFormats,
+              campaigns: plan.campaigns,
+              topKeywords: plan.topKeywords.slice(0, 20),
+            };
+          })(),
         }),
       });
       const data = await res.json();
@@ -2180,6 +2283,31 @@
                 <div class="eezy-dkpi"><small>Suggested Target Bid</small><strong id="ea-base-bid">₹${adsPlan.baseBid} / click</strong></div>
                 <div class="eezy-dkpi"><small>Max Break-Even CPC</small><strong id="ea-max-cpc" style="color:#047857;">₹${adsPlan.maxBreakEvenCpc} / click</strong></div>
                 <div class="eezy-dkpi"><small>Break-Even ACoS Ceiling</small><strong id="ea-be-acos">${adsPlan.breakEvenAcos}%</strong></div>
+              </div>
+
+              <div class="eezy-adtype-section">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                  <strong style="font-size:13px;color:#2E1A2E;">Amazon.in Ad Types Strategy (SP · SB · SBV · SD)</strong>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    ${adsPlan.detectedAdTypes.map(t => `<span class="eezy-adtype-pill is-live">${t} Detected</span>`).join('')}
+                  </div>
+                </div>
+                <div class="eezy-adtype-grid">
+                  ${adsPlan.adFormats.map(af => `
+                    <div class="eezy-adtype-card${af.detected ? ' is-detected' : ''}">
+                      <div class="eezy-ads-camp-top">
+                        <strong style="font-size:12px;color:#2E1A2E;">${esc(af.name)}</strong>
+                        <span class="eezy-adtype-pill${af.detected ? ' is-live' : ''}">${esc(af.status)}</span>
+                      </div>
+                      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:2px;">
+                        <span style="font-size:17px;font-weight:800;color:#563054;">₹${af.budget.toLocaleString('en-IN')}<small style="font-size:10.5px;color:#7D4A78;">/day (${af.sharePct}%)</small></span>
+                        <span style="font-size:11px;font-weight:700;color:#047857;">Bid ${esc(af.bidRange)}</span>
+                      </div>
+                      <div style="font-size:10.5px;font-weight:700;color:#563054;">Placement: ${esc(af.placement)}</div>
+                      <div style="font-size:11px;color:#475569;line-height:1.35;">${esc(af.note)}</div>
+                    </div>
+                  `).join('')}
+                </div>
               </div>
 
               <div class="eezy-ads-camp-grid" id="ea-camp-grid">
@@ -2962,6 +3090,7 @@
     }
 
     function draw() {
+      const adsPlanPreview = computeAdsAnalysis(p, lqi, profitState, adsState);
       strip.innerHTML = `
         <div id="eezy-update-inline-slot">${renderUpdateBannerHtml()}</div>
         <div class="eezy-strip-head">
@@ -3040,7 +3169,7 @@
         </div>
         <div class="eezy-strip-foot">
           <span>
-            <strong>Sold By:</strong> ${esc(p.soldBy)} · <strong>${p.fulfillment}</strong> · <strong>ETA:</strong> ${esc(p.delivery.label)} (${esc(p.locationLabel)}) · <strong>Images:</strong> ${p.imageCount} · <strong>Video:</strong> ${p.hasVideo ? '✓' : '✗'} · <strong>A+:</strong> ${p.hasAPlus ? `✓ (${p.aPlusImageCount})` : '✗'} · <strong>Brand Store:</strong> ${p.hasBrandStore ? `<a href="${esc(p.brandStoreUrl)}" target="_blank" rel="noreferrer" style="color:#2563eb;font-weight:700;text-decoration:none;">✓</a>` : '✗'} · <strong>Brand Story:</strong> ${p.hasBrandStory ? '✓' : '✗'}
+            <strong>Sold By:</strong> ${esc(p.soldBy)} · <strong>${p.fulfillment}</strong> · <strong>ETA:</strong> ${esc(p.delivery.label)} (${esc(p.locationLabel)}) · <strong>Ads (${esc((adsPlanPreview.detectedAdTypes || ['SP']).join('/'))}):</strong> Est. Bid <strong>₹${adsPlanPreview.baseBid}</strong> · Budget <strong>₹${adsPlanPreview.totalDailyBudget.toLocaleString('en-IN')}/day</strong> · <strong>Images:</strong> ${p.imageCount} · <strong>Video:</strong> ${p.hasVideo ? '✓' : '✗'} · <strong>A+:</strong> ${p.hasAPlus ? `✓ (${p.aPlusImageCount})` : '✗'}
           </span>
           <button type="button" class="eezy-kpi-link" id="eezy-s-toggle-details" style="border:0;background:none;">${detailsOpen ? 'Hide Details ▲' : 'More Details ▼'}</button>
         </div>
@@ -3127,6 +3256,8 @@
     const primeCount = valid.filter(r => r.isPrime).length;
     const primePct = Math.round((primeCount / valid.length) * 100);
     const sponsoredCount = valid.filter(r => r.isSponsored).length;
+    const serpAdTypes = detectSerpAdTypes();
+    const avgBid = valid.length ? +(valid.reduce((s, r) => s + (r.ads?.baseBid || 0), 0) / valid.length).toFixed(1) : 0;
     const searchQuery = new URLSearchParams(window.location.search).get('k') || 'Search Results';
 
     bar.innerHTML = `
@@ -3135,16 +3266,17 @@
           <span class="eezy-logo-pill">${logoImg('eezy-logo-img')}</span>
           <span class="eezy-asin-tag">Search: <strong>${esc(searchQuery)}</strong></span>
           <span class="eezy-live-tag">● ${valid.length} Scanned</span>
+          ${serpAdTypes.map(t => `<span class="eezy-adtype-pill is-live">${t} Ads</span>`).join('')}
         </div>
         <div class="eezy-strip-actions">
           <button type="button" class="eezy-sbtn primary" id="eezy-serp-export">↓ Export ${valid.length} Listings (CSV)</button>
         </div>
       </div>
       <div class="eezy-serp-summary-grid">
-        <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Listings Found</span><strong class="eezy-kpi-val">${valid.length}</strong><span class="eezy-kpi-sub">${sponsoredCount} Sponsored</span></div>
+        <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Listings Found</span><strong class="eezy-kpi-val">${valid.length}</strong><span class="eezy-kpi-sub">${sponsoredCount} Sponsored · Est Avg Bid ₹${avgBid}</span></div>
         <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Avg SP</span><strong class="eezy-kpi-val">${avgPrice ? `₹${avgPrice.toLocaleString('en-IN')}` : '—'}</strong><span class="eezy-kpi-sub">${priced.length} priced${avgMrp ? ` · Avg MRP ₹${avgMrp.toLocaleString('en-IN')}` : ''}</span></div>
         <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Avg Rating</span><div class="eezy-rating-inline"><strong class="eezy-kpi-val">${avgRating}</strong>${avgRating !== '—' ? renderAmazonStars(Number(avgRating), 13) : ''}</div><span class="eezy-kpi-sub">${rated.length} rated</span></div>
-        <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Prime / FBA</span><strong class="eezy-kpi-val">${primePct}%</strong><span class="eezy-kpi-sub">${primeCount} of ${valid.length} Prime</span></div>
+        <div class="eezy-kpi-cell"><span class="eezy-kpi-lbl">Prime / FBA</span><strong class="eezy-kpi-val">${primePct}%</strong><span class="eezy-kpi-sub">${primeCount} of ${valid.length} Prime · ${serpAdTypes.join('/')}</span></div>
       </div>
     `;
 
@@ -3157,6 +3289,94 @@
     };
   }
 
+  function detectSerpAdTypes() {
+    const types = ['SP'];
+    if (document.querySelector('[data-component-type="s-ads-metrics"], [data-cel-widget*="TOP_BANNER"], .s-sponsored-header, [data-component-type="sb-desktop-grid"]')) {
+      types.push('SB');
+    }
+    if (document.querySelector('[data-component-type="sbv-video-single-product"], .sbv-video-container, [data-component-type*="sbv"]')) {
+      types.push('SBV');
+    }
+    if (document.querySelector('[data-cel-widget*="ape_Search"], [id*="ape_Search"], [data-cel-widget*="sd_"]')) {
+      types.push('SD');
+    }
+    return types;
+  }
+
+  function buildSerpAdsModel({ title, price, ratingNum, reviewCount, isPrime, isSponsored, searchQuery, slotIdx, serpAdTypes }) {
+    const sp = price > 0 ? price : 800;
+    const estShipping = isPrime ? 65 : 75;
+    const estRefPct = sp <= 1000 ? 0 : 12;
+    const estCogs = Math.round(sp * 0.35);
+    const prof = calcProfit({ price: sp, cogs: estCogs, refPct: estRefPct, ship: estShipping, gstPct: 0, misc: 25, adPct: 0, zeroRefUnder1k: true });
+    const breakEvenAcos = Math.max(8, Number(prof.acos) || 22);
+    const cvr = ratingNum >= 4.2 && reviewCount >= 100 ? 12 : ratingNum >= 3.8 ? 9 : 7;
+    const maxBreakEvenCpc = Math.max(2, +(sp * (breakEvenAcos / 100) * (cvr / 100)).toFixed(2));
+    const slotMult = isSponsored && slotIdx < 4 ? 1.18 : 1.0;
+    const baseBid = Math.max(3, +Math.min(maxBreakEvenCpc * 0.95, sp * 0.16 * (cvr / 100) * slotMult).toFixed(2));
+    const priceScale = sp >= 2000 ? 1.35 : sp >= 1000 ? 1.15 : 1.0;
+    const totalDailyBudget = Math.round(((isSponsored ? 950 : 650) * priceScale) / 50) * 50;
+    const placement = isSponsored
+      ? (slotIdx < 4 ? 'Top of Search (#1 Row)' : slotIdx < 12 ? 'Mid Search Feed' : 'Rest of Search')
+      : 'Organic Rank · Ad Opportunity';
+
+    const cleanQ = String(searchQuery || '').trim().toLowerCase();
+    const extracted = extractKeywordRows(title, [], cleanQ);
+    const kwList = [];
+    const seen = new Set();
+    if (cleanQ && cleanQ.length >= 2) {
+      seen.add(cleanQ);
+      kwList.push({ term: cleanQ, ngram: cleanQ.split(/\s+/).length, inT: true, weight: 10 });
+    }
+    for (const k of extracted) {
+      if (seen.has(k.term)) continue;
+      seen.add(k.term);
+      kwList.push(k);
+      if (kwList.length >= 12) break;
+    }
+
+    const topKeywords = kwList.map((k, idx) => {
+      const matchType = idx === 0 || (k.ngram >= 2 && k.inT && idx < 4) ? 'Exact' : k.ngram >= 2 ? 'Phrase' : 'Broad';
+      const mf = matchType === 'Exact' ? 1.15 : matchType === 'Phrase' ? 0.94 : 0.76;
+      const bid = Math.max(2.5, +(baseBid * mf).toFixed(2));
+      const minBid = Math.max(1.8, +(bid * 0.75).toFixed(2));
+      const maxBid = +(bid * 1.32).toFixed(2);
+      const kwDailyBudget = Math.max(70, Math.round((totalDailyBudget * (matchType === 'Exact' ? 0.16 : 0.1)) / 10) * 10);
+      return {
+        term: k.term,
+        matchType,
+        minBid,
+        maxBid,
+        suggestedBid: bid,
+        kwDailyBudget,
+        estClicks: Math.max(3, Math.round(kwDailyBudget / bid)),
+        priority: idx < 3 ? 'Core Winner' : idx < 7 ? 'Scale' : 'Test',
+      };
+    });
+
+    const adFormats = [
+      { code: 'SP', name: 'Sponsored Products', status: isSponsored ? 'Running Live' : 'Recommended', detected: isSponsored, sharePct: 55, budget: Math.round(totalDailyBudget * 0.55), suggestedBid: baseBid },
+      { code: 'SB', name: 'Sponsored Brands', status: serpAdTypes.includes('SB') ? 'Active on SERP' : 'Optional', detected: serpAdTypes.includes('SB'), sharePct: 20, budget: Math.round(totalDailyBudget * 0.20), suggestedBid: +(baseBid * 1.2).toFixed(2) },
+      { code: 'SBV', name: 'SB Video', status: serpAdTypes.includes('SBV') ? 'Active on SERP' : 'High CTR', detected: serpAdTypes.includes('SBV'), sharePct: 15, budget: Math.round(totalDailyBudget * 0.15), suggestedBid: +(baseBid * 1.1).toFixed(2) },
+      { code: 'SD', name: 'Sponsored Display', status: serpAdTypes.includes('SD') ? 'Active on SERP' : 'Retargeting', detected: serpAdTypes.includes('SD'), sharePct: 10, budget: Math.max(80, totalDailyBudget - Math.round(totalDailyBudget * 0.90)), suggestedBid: +(baseBid * 0.88).toFixed(2) },
+    ];
+
+    return {
+      detectedAdTypes: isSponsored ? ['SP', ...serpAdTypes.filter(t => t !== 'SP')] : serpAdTypes,
+      placement,
+      competitionLevel: serpAdTypes.length >= 3 ? 'High' : 'Moderate',
+      searchQuery: cleanQ,
+      targetAcos: 18,
+      cvrPct: cvr,
+      breakEvenAcos,
+      maxBreakEvenCpc,
+      baseBid,
+      totalDailyBudget,
+      adFormats,
+      topKeywords,
+    };
+  }
+
   function injectSearchCards() {
     // Only inject on true top-level Amazon search result cards (never carousels / swatches / duplicates)
     const cards = Array.from(document.querySelectorAll('div[data-component-type="s-search-result"][data-asin]')).filter(c => {
@@ -3166,8 +3386,10 @@
       if (c.closest('.a-carousel-card, .s-carousel, [data-component-type="sbv-video-single-product"]')) return false;
       return true;
     });
+    const serpAdTypes = detectSerpAdTypes();
+    const searchQuery = new URLSearchParams(window.location.search).get('k') || (document.querySelector('#twotabsearchtextbox')?.value || '').trim();
 
-    for (const card of cards) {
+    cards.forEach((card, slotIdx) => {
       const asin = card.getAttribute('data-asin').trim().toUpperCase();
       const cardText = cleanNodeText(card);
       const title = cleanNodeText(card.querySelector('h2 a span, h2 span')) || `Amazon Product ${asin}`;
@@ -3276,11 +3498,13 @@
         /^\s*Sponsored\b/i.test(cardText)
       );
       const boughtText = (cardText.match(/\b(\d+[K+]?\+?\s*bought in past month)/i) || [])[1] || '';
-      const delivMatch = cardText.match(/((?:FREE\s+)?delivery\s+(?:Today|Tomorrow|[A-Z][a-z]{2,8},?\s*\d{1,2}\s+[A-Z][a-z]{2,8}))\b/i);
+      const delivMatch = cardText.match(/((?:FREE\s+)?delivery\s+(?:Today|Tomorrow|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),?\s+\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)))\b/i);
       const delivText = delivMatch ? delivMatch[1].replace(/^(?:FREE\s+)?delivery\s+/i, '').trim() : '';
+      const ads = buildSerpAdsModel({ title, price, ratingNum, reviewCount, isPrime, isSponsored, searchQuery, slotIdx, serpAdTypes });
+      const dpAdsHref = `https://www.amazon.in/dp/${asin}#eezy-ads${searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ''}`;
 
       if (!serpRows.some(r => r.asin === asin)) {
-        serpRows.push({ asin, title, imageUrl, price, mrp, discountPct, ratingNum, rating, reviewCount, boughtText, delivText, isPrime, isSponsored, isOutOfStock });
+        serpRows.push({ asin, title, imageUrl, price, mrp, discountPct, ratingNum, rating, reviewCount, boughtText, delivText, isPrime, isSponsored, isOutOfStock, ads });
       }
 
       const box = document.createElement('div');
@@ -3293,7 +3517,7 @@
           </div>
           <div class="eezy-sc-asin-row">
             <span class="eezy-sc-asin">ASIN: <strong>${asin}</strong> <span class="eezy-sc-copy" data-copy="${asin}">Copy</span></span>
-            ${isSponsored ? '<span class="eezy-spon-tag">Sponsored</span>' : ''}
+            ${isSponsored ? '<span class="eezy-spon-tag">Sponsored · SP</span>' : ''}
           </div>
         </div>
         <div class="eezy-sc-kpis">
@@ -3315,11 +3539,67 @@
           </div>
           ${delivText ? `<div class="eezy-sc-kpi is-wide"><small>Delivery</small><strong>${esc(delivText)}</strong></div>` : ''}
         </div>
+        <div class="eezy-sc-ads-bar${isSponsored ? ' is-sponsored' : ''}">
+          <div class="eezy-sc-ads-row">
+            <span class="eezy-sc-ads-chip"><strong>Ad Type:</strong> ${isSponsored ? `SP · ${slotIdx < 4 ? 'Top Slot' : 'Search Feed'}` : `Organic (${serpAdTypes.join('/')})`}</span>
+            <span class="eezy-sc-ads-chip"><strong>Est. Bid:</strong> ₹${ads.baseBid}/click</span>
+            <span class="eezy-sc-ads-chip"><strong>Est. Budget:</strong> ₹${ads.totalDailyBudget.toLocaleString('en-IN')}/day</span>
+          </div>
+          <button type="button" class="eezy-sc-ads-toggle" aria-expanded="${isSponsored ? 'true' : 'false'}">
+            <span>${isSponsored ? 'Top Keywords & Bids ▲' : 'Ads Analysis ▾'}</span>
+          </button>
+        </div>
+        <div class="eezy-sc-ads-drawer"${isSponsored ? '' : ' hidden'}>
+          <div class="eezy-sc-ads-meta">
+            <span>Placement: <strong>${esc(ads.placement)}</strong></span>
+            <span>Max Safe CPC: <strong>₹${ads.maxBreakEvenCpc}</strong> · Est. Break-Even ACoS: <strong>${ads.breakEvenAcos}%</strong></span>
+          </div>
+          <div class="eezy-sc-adtypes-row">
+            ${ads.adFormats.map(af => `<span class="eezy-adtype-pill${af.detected ? ' is-live' : ''}">${af.code}: ₹${af.budget}/d (${af.sharePct}%)</span>`).join('')}
+          </div>
+          <div class="eezy-sc-kw-list">
+            <div class="eezy-sc-kw-head">
+              <span>Top Targeting Keyword</span>
+              <span>Match</span>
+              <span>Est. Bid</span>
+              <span>Budget/d</span>
+            </div>
+            ${ads.topKeywords.slice(0, 5).map(k => `
+              <div class="eezy-sc-kw-item">
+                <span class="eezy-sc-kw-term" title="${esc(k.term)}">${esc(k.term)}</span>
+                <span class="eezy-match-pill ${k.matchType.toLowerCase()}">${k.matchType}</span>
+                <strong>₹${k.suggestedBid}</strong>
+                <span>₹${k.kwDailyBudget}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="eezy-sc-ads-note">
+            <span>*Est. PPC model (Amazon hides private Seller Central bids)</span>
+            <a href="${dpAdsHref}" target="_blank" rel="noreferrer">Open Full Ads Tab ↗</a>
+          </div>
+        </div>
         <div class="eezy-sc-foot">
           <button type="button" class="eezy-sc-save-btn" data-save="${asin}">+ Save</button>
-          <a href="https://www.amazon.in/dp/${asin}" target="_blank" class="eezy-sc-audit-link">Full Audit ↗</a>
+          <a href="${dpAdsHref}" target="_blank" class="eezy-sc-audit-link">Full Audit ↗</a>
         </div>
       `;
+
+      const toggleBtn = box.querySelector('.eezy-sc-ads-toggle');
+      const drawer = box.querySelector('.eezy-sc-ads-drawer');
+      toggleBtn?.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const isHidden = drawer.hasAttribute('hidden');
+        if (isHidden) {
+          drawer.removeAttribute('hidden');
+          toggleBtn.setAttribute('aria-expanded', 'true');
+          toggleBtn.innerHTML = '<span>Hide Ads Analysis ▲</span>';
+        } else {
+          drawer.setAttribute('hidden', '');
+          toggleBtn.setAttribute('aria-expanded', 'false');
+          toggleBtn.innerHTML = '<span>Ads Analysis ▾</span>';
+        }
+      });
 
       box.querySelector('[data-copy]')?.addEventListener('click', e => {
         e.preventDefault();
@@ -3354,8 +3634,25 @@
           hasAPlus: false,
           bullets: [],
           description: '',
-          keywords: [],
-        }, { brandTag: title.split(/\s+/)[0] || 'Client Brand' }, (msg, isErr) => {
+          keywords: ads.topKeywords.map(k => k.term),
+        }, {
+          brandTag: title.split(/\s+/)[0] || 'Client Brand',
+          searchQuery,
+          adsAnalysis: {
+            detectedAdTypes: ads.detectedAdTypes,
+            placement: ads.placement,
+            competitionLevel: ads.competitionLevel,
+            searchQuery: ads.searchQuery,
+            targetAcos: ads.targetAcos,
+            cvrPct: ads.cvrPct,
+            breakEvenAcos: ads.breakEvenAcos,
+            maxBreakEvenCpc: ads.maxBreakEvenCpc,
+            suggestedBid: ads.baseBid,
+            estDailyBudget: ads.totalDailyBudget,
+            adFormats: ads.adFormats,
+            topKeywords: ads.topKeywords,
+          },
+        }, (msg, isErr) => {
           btn.textContent = isErr ? 'Sign in first' : '✓ Saved!';
           btn.style.color = isErr ? '#b91c1c' : '#047857';
           if (isErr) setTimeout(() => { btn.disabled = false; btn.textContent = '+ Save'; btn.style.color = ''; }, 2000);
@@ -3373,7 +3670,7 @@
         target.style.overflow = 'visible';
       }
       target.appendChild(box);
-    }
+    });
 
     renderSerpSummaryBar();
   }
@@ -3538,6 +3835,21 @@
       mountFab();
       startVariationWatcher();
       sendExtensionPing(currentProduct.asin, true);
+
+      // If opened from Search Card (#eezy-ads&q=...), inject matched search keyword and open Ads tab
+      const hashRaw = window.location.hash || '';
+      if (hashRaw.startsWith('#eezy-ads')) {
+        const qM = hashRaw.match(/[?&]q=([^&]+)/i);
+        if (qM && qM[1]) {
+          const decodedQ = decodeURIComponent(qM[1]).trim().toLowerCase();
+          if (decodedQ && !customKeywords.includes(decodedQ)) {
+            customKeywords = [decodedQ, ...customKeywords];
+          }
+        }
+        setTimeout(() => {
+          if (suiteMounted && currentProduct) openModal('ads');
+        }, 280);
+      }
 
       // Re-scrape once after 1.6s in case Amazon Business lazy-loaded BSR / Sold By / Price / MRP / A+ / Brand Story
       if (!currentProduct.bsr || !currentProduct.sellingPrice || !currentProduct.mrp || currentProduct.soldBy === 'Not shown' || !currentProduct.hasAPlus || !currentProduct.hasBrandStory) {
