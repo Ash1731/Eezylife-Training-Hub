@@ -5,6 +5,7 @@ import { IconSearch, IconLogout, IconEye, IconEyeOff, IconMenu, IconX, IconChevr
 import { initialsOf } from './VideoCard.jsx';
 import { Alert, useToast } from './Toast.jsx';
 import ProfileModal from './ProfileModal.jsx';
+import WaveGrid from './WaveGrid.jsx';
 
 export default function Layout({
   user,
@@ -62,6 +63,7 @@ export default function Layout({
   if (user?.mustChangePassword) {
     return (
       <div className="login-form-wrap" style={{ minHeight: '100vh' }}>
+        <WaveGrid color="rgba(165, 107, 159, 0.35)" spacing={26} amplitude={8} speed={0.0011} dotSize={1.45} />
         <form className="login-card" onSubmit={savePassword}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <img src="/eezylife-logo.png" alt="Eezylife Systems" style={{ height: 42, width: 'auto', display: 'block' }} />
@@ -114,6 +116,10 @@ export default function Layout({
 
   return (
     <>
+      <div className="global-wave-bg" aria-hidden="true">
+        <WaveGrid color="rgba(165, 107, 159, 0.34)" spacing={26} amplitude={8} speed={0.0011} dotSize={1.45} />
+      </div>
+
       <header className="topbar">
         <div className="topbar-left">
           {navItems.length > 0 && (
