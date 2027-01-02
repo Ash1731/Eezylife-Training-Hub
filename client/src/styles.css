@@ -4751,6 +4751,121 @@ tbody tr:hover td {
   overflow-wrap: anywhere;
 }
 
+.mtg-modal-head {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 58%, #7d4a78 100%) !important;
+  color: #ffffff;
+  border-bottom: 1px solid #a56b9f;
+}
+
+.mtg-modal-head > *:not(.wg-layer) {
+  position: relative;
+  z-index: 2;
+}
+
+.mtg-modal-head-copy {
+  display: grid;
+  gap: 3px;
+}
+
+.mtg-modal-kicker {
+  display: inline-block;
+  width: fit-content;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(242, 228, 243, 0.16);
+  border: 1px solid rgba(242, 228, 243, 0.35);
+  color: #f2e4f3;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.mtg-modal-head h2 {
+  color: #ffffff;
+  margin: 0;
+}
+
+.mtg-modal-head .page-subtitle {
+  color: #ecd9ee;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.mtg-modal-close {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+}
+
+.mtg-modal-close:hover {
+  background: rgba(255, 255, 255, 0.26) !important;
+}
+
+.mtg-modal-body {
+  display: grid !important;
+  gap: 12px;
+  padding: 16px 20px !important;
+  background: #fdfafe;
+}
+
+.mtg-modal-section {
+  background: #ffffff;
+  border: 1px solid #e7d5e8;
+  border-radius: 14px;
+  padding: 13px 15px;
+  display: grid;
+  gap: 10px;
+}
+
+.mtg-modal-sec-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7d4a78;
+}
+
+.mtg-sched-grid-3 {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+.mtg-chips-split {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding-top: 2px;
+}
+
+.mtg-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mtg-modal-foot-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #047857;
+}
+
+@media (max-width: 680px) {
+  .mtg-sched-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 600px) {
   .mtg-sched-preview-grid {
     grid-template-columns: 1fr;

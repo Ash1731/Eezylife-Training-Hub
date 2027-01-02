@@ -1597,21 +1597,23 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
       {isAdmin && modalOpen && createPortal(
         <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !saving) setModalOpen(false); }}>
           <form
-            className="modal-card modal-structured"
-            style={{ maxWidth: 600 }}
+            className="modal-card modal-structured mtg-modal-card"
+            style={{ maxWidth: 780, width: '95vw' }}
             role="dialog"
             aria-modal="true"
             onClick={e => e.stopPropagation()}
             onSubmit={handleSave}
           >
-            <div className="modal-head">
-              <div>
+            <div className="modal-head mtg-modal-head">
+              <DarkWave />
+              <div className="mtg-modal-head-copy">
+                <span className="mtg-modal-kicker">Eezylife Scheduler · 2× Auto Email Alerts</span>
                 <h2>{editing ? `Edit Meeting · ${editing.brandName}` : 'Schedule Brand Meeting'}</h2>
-                <p className="page-subtitle">Automatic email reminders are sent to the assigned employee's registered email.</p>
+                <p className="page-subtitle">Pick a brand, cadence, and slot — reminders trigger 9:00 AM &amp; 6:00 PM the day before.</p>
               </div>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-ghost btn-sm mtg-modal-close"
                 onClick={() => setModalOpen(false)}
                 disabled={saving}
                 aria-label="Close modal"
@@ -1620,269 +1622,310 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
               </button>
             </div>
 
-            <div className="modal-body" style={{ display: 'grid', gap: 14 }}>
-              <div className="form-row-2">
-                <div className="field">
-                  <label htmlFor="mtg-brand">Brand / Account Name *</label>
-                  <input
-                    id="mtg-brand"
-                    required
-                    placeholder="Type brand (e.g. Shivaji, Anuttama)"
-                    value={form.brandName}
-                    onChange={e => setForm(f => ({ ...f, brandName: e.target.value }))}
-                  />
-                  {brandSuggestions.length > 0 && (
-                    <div className="mtg-quick-chips">
-                      {brandSuggestions.slice(0, 8).map(b => (
+            <div className="modal-body mtg-modal-body">
+              <section className="mtg-modal-section">
+                <div className="mtg-modal-sec-title">1. Client Brand &amp; Account Manager</div>
+                <div className="form-row-2">
+                  <div className="field">
+                    <label htmlFor="mtg-brand">Brand / Account Name *</label>
+                    <input
+                      id="mtg-brand"
+                      required
+                      placeholder="Type brand (e.g. Shivaji, Sujata)"
+                      value={form.brandName}
+                      onChange={e => setForm(f => ({ ...f, brandName: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label>Account Manager (Reminder sent here)</label>
+                    <CustomSelect
+                      value={form.ownerId}
+                      onChange={val => setForm(f => ({ ...f, ownerId: val }))}
+                      ariaLabel="Account Manager"
+                      options={employees.map(emp => ({
+                        value: emp._id,
+                        label: `${emp.name}${emp.designation ? ` (${emp.designation})` : ''}`,
+                      }))}
+                    />
+                  </div>
+                </div>
+
+                {brandSuggestions.length > 0 && (
+                  <div className="mtg-quick-chips" style={{ marginTop: 8 }}>
+                    <span className="mtg-time-hint">Brands:</span>
+                    {brandSuggestions.slice(0, 10).map(b => (
+                      <button
+                        key={b}
+                        type="button"
+                        className={`mtg-mini-chip${form.brandName === b ? ' active' : ''}`}
+                        onClick={() => {
+                          const matchedOwner = brandOwnerMap.get(b.toLowerCase());
+                          setForm(f => ({
+                            ...f,
+                            brandName: b,
+                            ...(matchedOwner ? { ownerId: matchedOwner } : {}),
+                          }));
+                        }}
+                        title="Click to fill brand & auto-select its Account Manager"
+                      >
+                        {b}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="mtg-modal-section">
+                <div className="mtg-modal-sec-title">2. Schedule, Frequency &amp; Auto-Reminders</div>
+                <div className="mtg-sched-grid-3">
+                  <div className="field">
+                    <label htmlFor="mtg-date">Meeting Date &amp; Time *</label>
+                    <input
+                      id="mtg-date"
+                      type="datetime-local"
+                      required
+                      value={form.meetingDate}
+                      onChange={e => setForm(f => ({ ...f, meetingDate: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label>Cadence</label>
+                    <div className="meeting-freq-toggle">
+                      <button
+                        type="button"
+                        className={`chip${form.frequency === 'weekly' ? ' active' : ''}`}
+                        onClick={() => setForm(f => ({ ...f, frequency: 'weekly' }))}
+                      >
+                        Weekly
+                      </button>
+                      <button
+                        type="button"
+                        className={`chip${form.frequency === 'monthly' ? ' active' : ''}`}
+                        onClick={() => setForm(f => ({ ...f, frequency: 'monthly' }))}
+                      >
+                        Monthly
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <label>Status</label>
+                    <CustomSelect
+                      value={form.status}
+                      onChange={val => setForm(f => ({ ...f, status: val }))}
+                      ariaLabel="Meeting status"
+                      options={[
+                        { value: 'scheduled', label: 'Scheduled' },
+                        { value: 'completed', label: 'Done' },
+                        { value: 'rescheduled', label: 'Rescheduled' },
+                        { value: 'missed', label: 'Not Done' },
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                <div className="mtg-chips-split">
+                  <div className="mtg-quick-chips" style={{ marginTop: 0 }}>
+                    <span className="mtg-time-hint">Day:</span>
+                    {[
+                      ['today', 'Today 4 PM'],
+                      ['tomorrow', 'Tomorrow 11 AM'],
+                      ['nextMonday', 'Next Monday'],
+                      ['nextWeek', '+7 Days'],
+                      ['nextMonth', '+1 Month'],
+                    ].map(([kind, lbl]) => {
+                      const val = presetDateValue(kind);
+                      return (
                         <button
-                          key={b}
+                          key={kind}
                           type="button"
-                          className={`mtg-mini-chip${form.brandName === b ? ' active' : ''}`}
-                          onClick={() => {
-                            const matchedOwner = brandOwnerMap.get(b.toLowerCase());
-                            setForm(f => ({
-                              ...f,
-                              brandName: b,
-                              ...(matchedOwner ? { ownerId: matchedOwner } : {}),
-                            }));
-                          }}
-                          title="Click to fill brand & auto-select its Account Manager"
+                          className={`mtg-mini-chip${form.meetingDate === val ? ' active' : ''}`}
+                          onClick={() => setForm(f => ({ ...f, meetingDate: val }))}
                         >
-                          {b}
+                          {lbl}
                         </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mtg-quick-chips" style={{ marginTop: 0 }}>
+                    <span className="mtg-time-hint">Time:</span>
+                    {[
+                      [10, 30, '10:30 AM'],
+                      [11, 0, '11:00 AM'],
+                      [12, 30, '12:30 PM'],
+                      [15, 0, '3:00 PM'],
+                      [16, 30, '4:30 PM'],
+                      [18, 0, '6:00 PM'],
+                    ].map(([hh, mm, lbl]) => {
+                      const hhmm = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+                      const isActive = Boolean(form.meetingDate && form.meetingDate.endsWith(`T${hhmm}`));
+                      return (
+                        <button
+                          key={lbl}
+                          type="button"
+                          className={`mtg-mini-chip is-time${isActive ? ' active' : ''}`}
+                          onClick={() => setForm(f => ({ ...f, meetingDate: applyClockTime(f.meetingDate, hh, mm) }))}
+                        >
+                          {lbl}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {(() => {
+                  const ownerObj = employees.find(e => String(e._id) === String(form.ownerId));
+                  const remPrev = getReminderPreviewDates(form.meetingDate);
+                  return (
+                    <div className="mtg-sched-preview">
+                      <div className="mtg-sched-preview-head">
+                        <IconMail size={14} />
+                        <strong>Auto Reminder &amp; Call Preview</strong>
+                      </div>
+                      <div className="mtg-sched-preview-grid">
+                        <div>
+                          <small>Meeting Slot</small>
+                          <strong>{form.meetingDate ? formatDateTime(form.meetingDate) : 'Pick date & time'}</strong>
+                        </div>
+                        <div>
+                          <small>2× Day-Before Email Alerts</small>
+                          <strong>{remPrev ? `${remPrev.dayLabel} · 9:00 AM & 6:00 PM` : '—'}</strong>
+                        </div>
+                        <div>
+                          <small>Recipient Email</small>
+                          <strong>{ownerObj?.email || 'Registered user'}{form.secondaryEmail ? ` + ${form.secondaryEmail}` : ''}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </section>
+
+              <section className="mtg-modal-section">
+                <div className="mtg-modal-sec-title">3. Call Link, Backup Email &amp; Agenda</div>
+                <div className="form-row-2">
+                  <div className="field">
+                    <label htmlFor="mtg-link">Meeting Link (optional)</label>
+                    <input
+                      id="mtg-link"
+                      placeholder="Teams / Zoom / Google Meet URL"
+                      value={form.meetingLink}
+                      onChange={e => setForm(f => ({ ...f, meetingLink: e.target.value }))}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="mtg-secondary-email">Secondary / Backup Email (optional)</label>
+                    <input
+                      id="mtg-secondary-email"
+                      type="email"
+                      placeholder="e.g. employee Gmail backup alert"
+                      value={form.secondaryEmail}
+                      onChange={e => setForm(f => ({ ...f, secondaryEmail: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                <div className="mtg-builder-box">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                    <label htmlFor="mtg-new-item" style={{ margin: 0 }}>Agenda Checklist &amp; Quick Templates</label>
+                    <div className="mtg-quick-chips" style={{ marginTop: 0 }}>
+                      {AGENDA_TEMPLATES.map(tpl => (
+                        <button
+                          key={tpl.key}
+                          type="button"
+                          className="mtg-mini-chip"
+                          onClick={() => {
+                            setForm(f => {
+                              const existingSet = new Set((f.actionItems || []).map(a => a.text.toLowerCase()));
+                              const merged = [
+                                ...(f.actionItems || []),
+                                ...tpl.items.filter(t => !existingSet.has(t.toLowerCase())).map(text => ({ text, done: false })),
+                              ];
+                              return {
+                                ...f,
+                                agenda: f.agenda.trim() ? f.agenda : tpl.agenda,
+                                actionItems: merged,
+                              };
+                            });
+                          }}
+                        >
+                          + {tpl.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="mtg-builder-row">
+                    <input
+                      id="mtg-new-item"
+                      placeholder="e.g. Check Blinkit stock level, review ROAS…"
+                      value={newItemText}
+                      onChange={e => setNewItemText(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addDraftActionItem();
+                        }
+                      }}
+                    />
+                    <button type="button" className="btn btn-sm btn-brand" onClick={addDraftActionItem}>
+                      + Add
+                    </button>
+                  </div>
+                  {(form.actionItems || []).length > 0 && (
+                    <div className="mtg-draft-items">
+                      {form.actionItems.map((item, idx) => (
+                        <div key={idx} className="mtg-draft-pill">
+                          <span>{item.text}</span>
+                          <button type="button" onClick={() => removeDraftActionItem(idx)} aria-label="Remove item">
+                            <IconX size={13} />
+                          </button>
+                        </div>
                       ))}
                     </div>
                   )}
                 </div>
 
-                <div className="field">
-                  <label>Account Manager (Reminder sent here)</label>
-                  <CustomSelect
-                    value={form.ownerId}
-                    onChange={val => setForm(f => ({ ...f, ownerId: val }))}
-                    ariaLabel="Account Manager"
-                    options={employees.map(emp => ({
-                      value: emp._id,
-                      label: `${emp.name}${emp.designation ? ` (${emp.designation})` : ''}`,
-                    }))}
-                  />
-                </div>
-              </div>
-
-              <div className="field">
-                <label htmlFor="mtg-secondary-email">Secondary / Backup Email (optional)</label>
-                <input
-                  id="mtg-secondary-email"
-                  type="email"
-                  placeholder="e.g. employee Gmail so reminders also arrive if Outlook filters it"
-                  value={form.secondaryEmail}
-                  onChange={e => setForm(f => ({ ...f, secondaryEmail: e.target.value }))}
-                />
-              </div>
-
-              <div className="form-row-2">
-                <div className="field">
-                  <label>Reminder Frequency</label>
-                  <div className="meeting-freq-toggle">
-                    <button
-                      type="button"
-                      className={`chip${form.frequency === 'weekly' ? ' active' : ''}`}
-                      onClick={() => setForm(f => ({ ...f, frequency: 'weekly' }))}
-                    >
-                      Weekly
-                    </button>
-                    <button
-                      type="button"
-                      className={`chip${form.frequency === 'monthly' ? ' active' : ''}`}
-                      onClick={() => setForm(f => ({ ...f, frequency: 'monthly' }))}
-                    >
-                      Monthly
-                    </button>
+                <div className="form-row-2">
+                  <div className="field">
+                    <label htmlFor="mtg-agenda">Agenda / Topics</label>
+                    <textarea
+                      id="mtg-agenda"
+                      rows={2}
+                      placeholder="Main objective of the call…"
+                      value={form.agenda}
+                      onChange={e => setForm(f => ({ ...f, agenda: e.target.value }))}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="mtg-notes">Admin Notes</label>
+                    <textarea
+                      id="mtg-notes"
+                      rows={2}
+                      placeholder="Internal notes for this brand…"
+                      value={form.notes}
+                      onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
+                    />
                   </div>
                 </div>
-
-                <div className="field">
-                  <label>Status</label>
-                  <CustomSelect
-                    value={form.status}
-                    onChange={val => setForm(f => ({ ...f, status: val }))}
-                    ariaLabel="Meeting status"
-                    options={[
-                      { value: 'scheduled', label: 'Scheduled' },
-                      { value: 'completed', label: 'Done' },
-                      { value: 'rescheduled', label: 'Rescheduled' },
-                      { value: 'missed', label: 'Not Done' },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              <div className="field">
-                <label htmlFor="mtg-date">Meeting Date &amp; Time *</label>
-                <input
-                  id="mtg-date"
-                  type="datetime-local"
-                  required
-                  value={form.meetingDate}
-                  onChange={e => setForm(f => ({ ...f, meetingDate: e.target.value }))}
-                />
-                <div className="mtg-quick-chips">
-                  <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('today') }))}>Today 4 PM</button>
-                  <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('tomorrow') }))}>Tomorrow 11 AM</button>
-                  <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('nextMonday') }))}>Next Monday</button>
-                  <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('nextWeek') }))}>+7 Days</button>
-                  <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('nextMonth') }))}>+1 Month</button>
-                </div>
-                <div className="mtg-quick-chips" style={{ marginTop: 6 }}>
-                  <span className="mtg-time-hint">Quick Time:</span>
-                  {[
-                    [10, 30, '10:30 AM'],
-                    [11, 30, '11:30 AM'],
-                    [13, 0, '1:00 PM'],
-                    [15, 0, '3:00 PM'],
-                    [16, 30, '4:30 PM'],
-                    [18, 0, '6:00 PM'],
-                  ].map(([hh, mm, lbl]) => (
-                    <button
-                      key={lbl}
-                      type="button"
-                      className="mtg-mini-chip is-time"
-                      onClick={() => setForm(f => ({ ...f, meetingDate: applyClockTime(f.meetingDate, hh, mm) }))}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {(() => {
-                const ownerObj = employees.find(e => String(e._id) === String(form.ownerId));
-                const remPrev = getReminderPreviewDates(form.meetingDate);
-                return (
-                  <div className="mtg-sched-preview">
-                    <div className="mtg-sched-preview-head">
-                      <IconMail size={14} />
-                      <strong>Auto Reminder &amp; Call Preview</strong>
-                    </div>
-                    <div className="mtg-sched-preview-grid">
-                      <div>
-                        <small>Meeting Slot</small>
-                        <strong>{form.meetingDate ? formatDateTime(form.meetingDate) : 'Pick date & time'}</strong>
-                      </div>
-                      <div>
-                        <small>2× Day-Before Email Alerts</small>
-                        <strong>{remPrev ? `${remPrev.dayLabel} · 9:00 AM & 6:00 PM` : '—'}</strong>
-                      </div>
-                      <div>
-                        <small>Recipient Email</small>
-                        <strong>{ownerObj?.email || 'Registered user'}{form.secondaryEmail ? ` + ${form.secondaryEmail}` : ''}</strong>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <div className="field">
-                <label htmlFor="mtg-link">Meeting Link (optional)</label>
-                <input
-                  id="mtg-link"
-                  placeholder="Teams / Zoom / Google Meet URL"
-                  value={form.meetingLink}
-                  onChange={e => setForm(f => ({ ...f, meetingLink: e.target.value }))}
-                />
-              </div>
-
-              <div className="mtg-builder-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                  <label htmlFor="mtg-new-item" style={{ margin: 0 }}>Agenda Checklist &amp; Quick Templates</label>
-                  <div className="mtg-quick-chips" style={{ marginTop: 0 }}>
-                    {AGENDA_TEMPLATES.map(tpl => (
-                      <button
-                        key={tpl.key}
-                        type="button"
-                        className="mtg-mini-chip"
-                        onClick={() => {
-                          setForm(f => {
-                            const existingSet = new Set((f.actionItems || []).map(a => a.text.toLowerCase()));
-                            const merged = [
-                              ...(f.actionItems || []),
-                              ...tpl.items.filter(t => !existingSet.has(t.toLowerCase())).map(text => ({ text, done: false })),
-                            ];
-                            return {
-                              ...f,
-                              agenda: f.agenda.trim() ? f.agenda : tpl.agenda,
-                              actionItems: merged,
-                            };
-                          });
-                        }}
-                      >
-                        + {tpl.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="mtg-builder-row">
-                  <input
-                    id="mtg-new-item"
-                    placeholder="e.g. Check Blinkit stock level, review ROAS…"
-                    value={newItemText}
-                    onChange={e => setNewItemText(e.target.value)}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addDraftActionItem();
-                      }
-                    }}
-                  />
-                  <button type="button" className="btn btn-sm btn-brand" onClick={addDraftActionItem}>
-                    + Add
-                  </button>
-                </div>
-                {(form.actionItems || []).length > 0 && (
-                  <div className="mtg-draft-items">
-                    {form.actionItems.map((item, idx) => (
-                      <div key={idx} className="mtg-draft-pill">
-                        <span>{item.text}</span>
-                        <button type="button" onClick={() => removeDraftActionItem(idx)} aria-label="Remove item">
-                          <IconX size={13} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="form-row-2">
-                <div className="field">
-                  <label htmlFor="mtg-agenda">Agenda / Topics</label>
-                  <textarea
-                    id="mtg-agenda"
-                    rows={2}
-                    placeholder="Main objective of the call…"
-                    value={form.agenda}
-                    onChange={e => setForm(f => ({ ...f, agenda: e.target.value }))}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="mtg-notes">Admin Notes</label>
-                  <textarea
-                    id="mtg-notes"
-                    rows={2}
-                    placeholder="Internal notes for this brand…"
-                    value={form.notes}
-                    onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
-                  />
-                </div>
-              </div>
+              </section>
             </div>
 
-            <div className="modal-foot" style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button type="button" className="btn" onClick={() => setModalOpen(false)} disabled={saving}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? 'Saving…' : editing ? 'Save changes' : 'Schedule meeting'}
-              </button>
+            <div className="modal-foot mtg-modal-foot">
+              <span className="mtg-modal-foot-hint">
+                <IconMail size={13} />
+                2× automated reminders active
+              </span>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button type="button" className="btn" onClick={() => setModalOpen(false)} disabled={saving}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={saving}>
+                  {saving ? 'Saving…' : editing ? 'Save changes' : 'Schedule meeting'}
+                </button>
+              </div>
             </div>
           </form>
         </div>,
