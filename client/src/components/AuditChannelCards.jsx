@@ -22,18 +22,7 @@ const BigBasketLogo = makeImgLogo('/logos/bigbasket.png', 'Big Basket', 'cover')
 const InstagramLogo = makeImgLogo('/logos/instagram.png', 'Instagram', 'cover');
 const FacebookLogo = makeImgLogo('/logos/facebook.png', 'Facebook', 'cover');
 const LinkedInLogo = makeImgLogo('/logos/linkedin.png', 'LinkedIn', 'cover');
-
-const JioMartLogo = () => (
-  <svg viewBox="0 0 120 40" className="aa-brand-svg" aria-hidden="true">
-    <circle cx="32" cy="20" r="14" fill="#E31E24" />
-    <text x="32" y="24.5" textAnchor="middle" fill="#FFFFFF" fontFamily="system-ui, sans-serif" fontWeight="900" fontSize="11.5">
-      Jio
-    </text>
-    <text x="69" y="24.5" textAnchor="middle" fill="#E31E24" fontFamily="system-ui, sans-serif" fontWeight="800" fontSize="14.5">
-      Mart
-    </text>
-  </svg>
-);
+const JioMartLogo = makeImgLogo('/logos/jiomart.svg', 'JioMart', 'cover');
 
 export const DEFAULT_ENABLED_PORTALS = {
   amazon: true,
