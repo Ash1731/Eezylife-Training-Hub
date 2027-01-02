@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Eezylife Amazon.in Seller Audit
 // @namespace    https://eezylife-training-hub.vercel.app
-// @version      2.0.45
+// @version      2.0.46
 // @description  Free company-only SellerApp-style Amazon.in audit suite (LQI, Keywords, Profit & GST INR, Delivery Timelines & Eezylife Hub Sync). Auto-updates from Eezylife Systems.
 // @author       Eezylife
 // @match        https://www.amazon.in/*
@@ -41,9 +41,9 @@
   const curHost = window.location.hostname || '';
   if (curHost.includes('eezylife-training-hub.vercel.app') || curHost === 'localhost' || curHost === '127.0.0.1') {
     const cachedPortalCloud = GM_getValue('eezyCloudPayload', null);
-    const activeVer = (cachedPortalCloud && cachedPortalCloud.version && cmpCloudVer(cachedPortalCloud.version, '2.0.45') > 0)
+    const activeVer = (cachedPortalCloud && cachedPortalCloud.version && cmpCloudVer(cachedPortalCloud.version, '2.0.46') > 0)
       ? cachedPortalCloud.version
-      : '2.0.45';
+      : '2.0.46';
 
     const syncPortalSession = (forcePing = false) => {
       try {
@@ -315,7 +315,7 @@
         eezyFetch(API_BASE + '/amazon/ext-ping', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.token },
-          body: JSON.stringify({ version: '2.0.45', source: 'userscript', isAudit: false }),
+          body: JSON.stringify({ version: '2.0.46', source: 'userscript', isAudit: false }),
         }).catch(() => {});
         msgEl.textContent = 'Signed in! Unlocking Amazon.in audit suite…';
         msgEl.className = 'ezl-msg ok';
@@ -330,7 +330,7 @@
   }
 
   window.__EEZY_SOURCE__ = 'userscript';
-  window.__EEZY_VERSION__ = '2.0.45';
+  window.__EEZY_VERSION__ = '2.0.46';
   window.__EEZY_OPEN_LOGIN__ = openLoginModal;
 
   function injectCssString(cssStr) {
@@ -352,7 +352,7 @@
   // Run cached cloud payload if newer than bundled version; otherwise run bundled script immediately
   const cachedCloud = GM_getValue('eezyCloudPayload', null);
   let ranCloud = false;
-  if (cachedCloud && cachedCloud.version && cachedCloud.code && cmpCloudVer(cachedCloud.version, '2.0.45') > 0) {
+  if (cachedCloud && cachedCloud.version && cachedCloud.code && cmpCloudVer(cachedCloud.version, '2.0.46') > 0) {
     try {
       if (cachedCloud.css) injectCssString(cachedCloud.css);
       window.__EEZY_VERSION__ = cachedCloud.version;
@@ -360,7 +360,7 @@
       runner(chromeShim, eezyFetch, window, document);
       ranCloud = true;
     } catch (_) {
-      window.__EEZY_VERSION__ = '2.0.45';
+      window.__EEZY_VERSION__ = '2.0.46';
       ranCloud = false;
     }
   }
@@ -1649,13 +1649,13 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
   }
 
   function computeMarketCpc({ sp, competitionLevel = 'Moderate', isTopSlot = false, modeMult = 1.0, maxBreakEvenCpc = 15, goal = 'balanced' }) {
-    // Sub-linear Amazon.in India CPC benchmark calibrated by Selling Price tier
-    const tierBase = sp <= 400 ? 5.5 : sp <= 900 ? 8.2 : sp <= 1800 ? 11.2 : sp <= 3500 ? 14.2 : sp <= 7000 ? 17.5 : 21.0;
-    const compMult = competitionLevel === 'High' ? 1.14 : competitionLevel === 'Low' ? 0.88 : 1.0;
-    const slotMult = isTopSlot ? 1.12 : 1.0;
+    // Realistic Amazon.in Seller Central India CPC curve (verified ₹3.8 - ₹8.5 range across consumer tiers)
+    const tierBase = sp <= 450 ? 3.8 : sp <= 1000 ? 4.5 : sp <= 1900 ? 5.2 : sp <= 3200 ? 6.0 : sp <= 6000 ? 7.4 : 9.2;
+    const compMult = competitionLevel === 'High' ? 1.12 : competitionLevel === 'Low' ? 0.88 : 1.0;
+    const slotMult = isTopSlot ? 1.10 : 1.0;
     const rawMarket = +(tierBase * compMult * slotMult * modeMult).toFixed(2);
     const ceiling = goal === 'launch' ? maxBreakEvenCpc * 1.05 : maxBreakEvenCpc * 0.85;
-    return Math.max(2.5, +Math.min(Math.max(5.5, ceiling), rawMarket).toFixed(2));
+    return Math.max(2.0, +Math.min(Math.max(3.5, ceiling), rawMarket).toFixed(2));
   }
 
   function computeAdsAnalysis(p, lqi, profState, aState) {
@@ -1669,7 +1669,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
 
     // Max Break-Even CPC (strict math from Selling Price, Profit Margin & CVR)
     const maxBreakEvenCpc = Math.max(2, +(sp * (breakEvenAcos / 100) * (cvr / 100)).toFixed(2));
-    // Realistic Amazon.in India Market Bid benchmark (bounded safely below break-even)
+    // Realistic Amazon.in India Market Bid benchmark (calibrated to ₹4-₹8 Seller Central CPCs)
     const marketBid = computeMarketCpc({
       sp,
       competitionLevel: p.adsContext?.competitionLevel || 'Moderate',
@@ -1679,13 +1679,12 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
       goal,
     });
     const acosCap = Math.max(2.5, +(sp * (targetAcos / 100) * (cvr / 100) * modeMult).toFixed(2));
-    const baseBid = +Math.min(marketBid, Math.max(4, acosCap * 1.1)).toFixed(2);
+    const baseBid = +Math.min(marketBid, Math.max(3.0, acosCap)).toFixed(2);
 
-    // Daily Budget targeting ~45-60 daily clicks scaled by BSR demand & price tier
+    // Suggested daily budget aligned with Amazon.in Seller Central starter/scale campaigns (₹100 - ₹400/day)
     const bsr = Number(p.bsr) || 0;
-    const clicksTarget = bsr > 0 && bsr <= 500 ? 75 : bsr > 0 && bsr <= 3000 ? 60 : bsr > 0 && bsr <= 15000 ? 48 : 38;
-    const rawBudget = Math.max(450, Math.min(3500, baseBid * clicksTarget * modeMult));
-    const totalDailyBudget = Math.round(rawBudget / 50) * 50;
+    const baseBudget = bsr > 0 && bsr <= 500 ? 350 : bsr > 0 && bsr <= 3000 ? 250 : sp >= 2000 ? 250 : 200;
+    const totalDailyBudget = Math.max(100, Math.round((baseBudget * modeMult) / 50) * 50);
 
     const exactBudget = Math.round(totalDailyBudget * 0.45);
     const phraseBudget = Math.round(totalDailyBudget * 0.35);
@@ -3744,8 +3743,7 @@ window.__EEZY_INDIA_MAP__ = {"viewBox":"0 0 612 696","states":[{"code":"AN","nam
     const competitionLevel = serpAdTypes.length >= 3 ? 'High' : 'Moderate';
     const isTopSlot = isSponsored && slotIdx < 4;
     const baseBid = computeMarketCpc({ sp, competitionLevel, isTopSlot, modeMult: 1.0, maxBreakEvenCpc, goal: 'balanced' });
-    const clicksTarget = isTopSlot ? 55 : isSponsored ? 45 : 38;
-    const totalDailyBudget = Math.round(Math.max(400, Math.min(2800, baseBid * clicksTarget)) / 50) * 50;
+    const totalDailyBudget = isTopSlot ? 250 : (sp >= 2000 ? 200 : 150);
     const placement = isSponsored
       ? (slotIdx < 4 ? 'Top of Search (#1 Row)' : slotIdx < 12 ? 'Mid Search Feed' : 'Rest of Search')
       : 'Organic Rank · Ad Opportunity';

@@ -1276,13 +1276,13 @@
   }
 
   function computeMarketCpc({ sp, competitionLevel = 'Moderate', isTopSlot = false, modeMult = 1.0, maxBreakEvenCpc = 15, goal = 'balanced' }) {
-    // Sub-linear Amazon.in India CPC benchmark calibrated by Selling Price tier
-    const tierBase = sp <= 400 ? 5.5 : sp <= 900 ? 8.2 : sp <= 1800 ? 11.2 : sp <= 3500 ? 14.2 : sp <= 7000 ? 17.5 : 21.0;
-    const compMult = competitionLevel === 'High' ? 1.14 : competitionLevel === 'Low' ? 0.88 : 1.0;
-    const slotMult = isTopSlot ? 1.12 : 1.0;
+    // Realistic Amazon.in Seller Central India CPC curve (verified ₹3.8 - ₹8.5 range across consumer tiers)
+    const tierBase = sp <= 450 ? 3.8 : sp <= 1000 ? 4.5 : sp <= 1900 ? 5.2 : sp <= 3200 ? 6.0 : sp <= 6000 ? 7.4 : 9.2;
+    const compMult = competitionLevel === 'High' ? 1.12 : competitionLevel === 'Low' ? 0.88 : 1.0;
+    const slotMult = isTopSlot ? 1.10 : 1.0;
     const rawMarket = +(tierBase * compMult * slotMult * modeMult).toFixed(2);
     const ceiling = goal === 'launch' ? maxBreakEvenCpc * 1.05 : maxBreakEvenCpc * 0.85;
-    return Math.max(2.5, +Math.min(Math.max(5.5, ceiling), rawMarket).toFixed(2));
+    return Math.max(2.0, +Math.min(Math.max(3.5, ceiling), rawMarket).toFixed(2));
   }
 
   function computeAdsAnalysis(p, lqi, profState, aState) {
@@ -1296,7 +1296,7 @@
 
     // Max Break-Even CPC (strict math from Selling Price, Profit Margin & CVR)
     const maxBreakEvenCpc = Math.max(2, +(sp * (breakEvenAcos / 100) * (cvr / 100)).toFixed(2));
-    // Realistic Amazon.in India Market Bid benchmark (bounded safely below break-even)
+    // Realistic Amazon.in India Market Bid benchmark (calibrated to ₹4-₹8 Seller Central CPCs)
     const marketBid = computeMarketCpc({
       sp,
       competitionLevel: p.adsContext?.competitionLevel || 'Moderate',
@@ -1306,13 +1306,12 @@
       goal,
     });
     const acosCap = Math.max(2.5, +(sp * (targetAcos / 100) * (cvr / 100) * modeMult).toFixed(2));
-    const baseBid = +Math.min(marketBid, Math.max(4, acosCap * 1.1)).toFixed(2);
+    const baseBid = +Math.min(marketBid, Math.max(3.0, acosCap)).toFixed(2);
 
-    // Daily Budget targeting ~45-60 daily clicks scaled by BSR demand & price tier
+    // Suggested daily budget aligned with Amazon.in Seller Central starter/scale campaigns (₹100 - ₹400/day)
     const bsr = Number(p.bsr) || 0;
-    const clicksTarget = bsr > 0 && bsr <= 500 ? 75 : bsr > 0 && bsr <= 3000 ? 60 : bsr > 0 && bsr <= 15000 ? 48 : 38;
-    const rawBudget = Math.max(450, Math.min(3500, baseBid * clicksTarget * modeMult));
-    const totalDailyBudget = Math.round(rawBudget / 50) * 50;
+    const baseBudget = bsr > 0 && bsr <= 500 ? 350 : bsr > 0 && bsr <= 3000 ? 250 : sp >= 2000 ? 250 : 200;
+    const totalDailyBudget = Math.max(100, Math.round((baseBudget * modeMult) / 50) * 50);
 
     const exactBudget = Math.round(totalDailyBudget * 0.45);
     const phraseBudget = Math.round(totalDailyBudget * 0.35);
@@ -3371,8 +3370,7 @@
     const competitionLevel = serpAdTypes.length >= 3 ? 'High' : 'Moderate';
     const isTopSlot = isSponsored && slotIdx < 4;
     const baseBid = computeMarketCpc({ sp, competitionLevel, isTopSlot, modeMult: 1.0, maxBreakEvenCpc, goal: 'balanced' });
-    const clicksTarget = isTopSlot ? 55 : isSponsored ? 45 : 38;
-    const totalDailyBudget = Math.round(Math.max(400, Math.min(2800, baseBid * clicksTarget)) / 50) * 50;
+    const totalDailyBudget = isTopSlot ? 250 : (sp >= 2000 ? 200 : 150);
     const placement = isSponsored
       ? (slotIdx < 4 ? 'Top of Search (#1 Row)' : slotIdx < 12 ? 'Mid Search Feed' : 'Rest of Search')
       : 'Organic Rank · Ad Opportunity';

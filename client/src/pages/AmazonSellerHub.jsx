@@ -349,15 +349,15 @@ function computeProductAdsModel(p, opts = {}) {
   const modeMult = goal === 'launch' ? 1.22 : goal === 'profit' ? 0.82 : 1.0;
 
   const maxBreakEvenCpc = Math.max(2, +(sp * (breakEvenAcos / 100) * (cvrPct / 100)).toFixed(2));
-  const tierBase = sp <= 400 ? 5.5 : sp <= 900 ? 8.2 : sp <= 1800 ? 11.2 : sp <= 3500 ? 14.2 : sp <= 7000 ? 17.5 : 21.0;
-  const compMult = saved?.competitionLevel === 'High' ? 1.14 : saved?.competitionLevel === 'Low' ? 0.88 : 1.0;
-  const marketBid = Math.max(2.5, +Math.min(goal === 'launch' ? maxBreakEvenCpc * 1.05 : maxBreakEvenCpc * 0.85, tierBase * compMult * modeMult).toFixed(2));
+  const tierBase = sp <= 450 ? 3.8 : sp <= 1000 ? 4.5 : sp <= 1900 ? 5.2 : sp <= 3200 ? 6.0 : sp <= 6000 ? 7.4 : 9.2;
+  const compMult = saved?.competitionLevel === 'High' ? 1.12 : saved?.competitionLevel === 'Low' ? 0.88 : 1.0;
+  const marketBid = Math.max(2.0, +Math.min(goal === 'launch' ? maxBreakEvenCpc * 1.05 : maxBreakEvenCpc * 0.85, tierBase * compMult * modeMult).toFixed(2));
   const acosCap = Math.max(2.5, +(sp * (targetAcos / 100) * (cvrPct / 100) * modeMult).toFixed(2));
-  const suggestedBid = +Math.min(marketBid, Math.max(4, acosCap * 1.1)).toFixed(2);
+  const suggestedBid = +Math.min(marketBid, Math.max(3.0, acosCap)).toFixed(2);
 
   const bsr = Number(p?.bsr) || 0;
-  const clicksTarget = bsr > 0 && bsr <= 500 ? 75 : bsr > 0 && bsr <= 3000 ? 60 : bsr > 0 && bsr <= 15000 ? 48 : 40;
-  const estDailyBudget = Math.round(Math.max(450, Math.min(3500, suggestedBid * clicksTarget * modeMult)) / 50) * 50;
+  const baseBudget = bsr > 0 && bsr <= 500 ? 350 : bsr > 0 && bsr <= 3000 ? 250 : sp >= 2000 ? 250 : 200;
+  const estDailyBudget = Math.max(100, Math.round((baseBudget * modeMult) / 50) * 50);
 
   const detectedAdTypes = Array.isArray(saved?.detectedAdTypes) && saved.detectedAdTypes.length
     ? saved.detectedAdTypes
@@ -1794,8 +1794,8 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                             <strong>Ads Intel &rarr;</strong>
                           </div>
                           <div className="amz-ads-quick-vals">
-                            <span>Est. Bid: <strong>₹{adsQuick.suggestedBid}</strong></span>
-                            <span>Budget: <strong>₹{adsQuick.estDailyBudget.toLocaleString('en-IN')}/d</strong></span>
+                            <span>Est. Market CPC: <strong>₹{adsQuick.suggestedBid}</strong></span>
+                            <span>Camp. Budget: <strong>₹{adsQuick.estDailyBudget.toLocaleString('en-IN')}/d</strong></span>
                             <span>Kw: <strong>{adsQuick.topKeywords.length}</strong></span>
                           </div>
                         </div>
