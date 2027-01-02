@@ -3328,7 +3328,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                         </button>
                       </div>
 
-                      <div className="amz-ads-modal-ctrls">
+                      <div className="amz-ads-modal-ctrls" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
                         <label>
                           <span>Target ACoS (%)</span>
                           <input
@@ -3362,6 +3362,44 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                           </select>
                         </label>
                       </div>
+
+                      {Array.isArray(ap.adsAnalysis?.reverseChecks) && ap.adsAnalysis.reverseChecks.length > 0 && (
+                        <div>
+                          <strong style={{ fontSize: 13 }}>
+                            Live Competitor Ad Scan ({ap.adsAnalysis.reverseChecks.length} Keywords Checked on Amazon.in)
+                          </strong>
+                          <div className="table-wrap" style={{ marginTop: 8 }}>
+                            <table className="data-table">
+                              <thead>
+                                <tr>
+                                  <th>Keyword</th>
+                                  <th>Ad Status</th>
+                                  <th>Organic Rank</th>
+                                  <th>Page-1 Ads</th>
+                                  <th>Counter-Ad Strategy</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {ap.adsAnalysis.reverseChecks.map((rc, ri) => (
+                                  <tr key={`${rc.keyword}-${ri}`}>
+                                    <td><strong>{rc.keyword}</strong></td>
+                                    <td>
+                                      {rc.isSponsored ? (
+                                        <span className="badge pending">● Sponsored #{rc.sponsoredPos}</span>
+                                      ) : (
+                                        <span className="badge">No Ad Seen</span>
+                                      )}
+                                    </td>
+                                    <td>{rc.organicPos > 0 ? `#${rc.organicPos}` : '—'}</td>
+                                    <td>{rc.totalSpAds} SP · {(rc.adFormats || ['SP']).join('/')}</td>
+                                    <td style={{ fontSize: 12 }}>{rc.counterAction}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
 
                       <div className="amz-metrics-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
                         <div>

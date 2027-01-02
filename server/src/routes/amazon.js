@@ -143,6 +143,19 @@ function cleanAdsAnalysis(raw) {
           priority: String(k?.priority || 'Scale').trim().slice(0, 24),
         })).filter(k => k.term)
       : [],
+    reverseChecks: Array.isArray(raw.reverseChecks)
+      ? raw.reverseChecks.slice(0, 15).map(r => ({
+          keyword: String(r?.keyword || '').trim().slice(0, 80),
+          isSponsored: !!r?.isSponsored,
+          sponsoredPos: cleanNum(r?.sponsoredPos, 0),
+          organicPos: cleanNum(r?.organicPos, 0),
+          totalSpAds: cleanNum(r?.totalSpAds, 0),
+          adFormats: cleanStrings(r?.adFormats, 6).map(s => s.slice(0, 8)),
+          estBid: cleanNum(r?.estBid, 0),
+          counterAction: String(r?.counterAction || '').trim().slice(0, 140),
+          checkedAt: String(r?.checkedAt || '').trim().slice(0, 24),
+        })).filter(r => r.keyword)
+      : [],
   };
 }
 

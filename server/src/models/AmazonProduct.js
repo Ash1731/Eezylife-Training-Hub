@@ -37,6 +37,18 @@ const adsFormatSchema = new mongoose.Schema({
   note: { type: String, trim: true, default: '' },
 }, { _id: false });
 
+const reverseAdCheckSchema = new mongoose.Schema({
+  keyword: { type: String, trim: true, default: '' },
+  isSponsored: { type: Boolean, default: false },
+  sponsoredPos: { type: Number, default: 0 },
+  organicPos: { type: Number, default: 0 },
+  totalSpAds: { type: Number, default: 0 },
+  adFormats: { type: [String], default: [] },
+  estBid: { type: Number, default: 0 },
+  counterAction: { type: String, trim: true, default: '' },
+  checkedAt: { type: String, trim: true, default: '' },
+}, { _id: false });
+
 const adsAnalysisSchema = new mongoose.Schema({
   detectedAdTypes: { type: [String], default: [] },
   placement: { type: String, trim: true, default: '' },
@@ -50,6 +62,7 @@ const adsAnalysisSchema = new mongoose.Schema({
   estDailyBudget: { type: Number, default: 0 },
   adFormats: { type: [adsFormatSchema], default: [] },
   topKeywords: { type: [adsKeywordSchema], default: [] },
+  reverseChecks: { type: [reverseAdCheckSchema], default: [] },
 }, { _id: false });
 
 const amazonProductSchema = new mongoose.Schema({

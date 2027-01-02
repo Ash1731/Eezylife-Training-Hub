@@ -1163,6 +1163,7 @@
     const pincode = pinMatch ? pinMatch[1] : '';
 
     const keywordRows = extractKeywordRows(title, bullets, description);
+    const breadcrumbText = cleanNodeText(document.querySelector('#wayfinding-breadcrumbs_feature_div, #wayfinding-breadcrumbs_container'));
     const adsContext = scrapeAdsContext(asin);
     const reviews = scrapeReviews();
     const imageUrl = extractMainImage();
@@ -1172,6 +1173,7 @@
       title,
       imageUrl,
       brandName,
+      breadcrumbText,
       sellingPrice,
       mrp,
       discountPct,
@@ -1275,12 +1277,35 @@
     };
   }
 
-  function computeMarketCpc({ sp, competitionLevel = 'Moderate', isTopSlot = false, modeMult = 1.0, maxBreakEvenCpc = 15, goal = 'balanced' }) {
-    // Realistic Amazon.in Seller Central India CPC curve (verified ₹3.8 - ₹8.5 range across consumer tiers)
+  const CATEGORY_AD_BENCHMARKS = {
+    auto: { label: 'Auto (Detected Category + Price)', cpcMult: 1.0, budgetDefault: 200 },
+    heaters: { label: 'Heaters & Winter Appliances (₹4.1–₹6.8 CPC)', cpcMult: 0.96, baseCpc: 5.4, budgetDefault: 150 },
+    home_kitchen: { label: 'Home & Kitchen Appliances (₹4.5–₹8.5 CPC)', cpcMult: 1.05, baseCpc: 6.0, budgetDefault: 200 },
+    kitchen_tools: { label: 'Kitchen Tools & Storage (₹3.5–₹6.5 CPC)', cpcMult: 0.88, baseCpc: 4.8, budgetDefault: 150 },
+    electronics: { label: 'Electronics & Tech (₹6.5–₹14.0 CPC)', cpcMult: 1.45, baseCpc: 8.8, budgetDefault: 300 },
+    beauty: { label: 'Beauty & Personal Care (₹7.5–₹16.0 CPC)', cpcMult: 1.65, baseCpc: 10.2, budgetDefault: 350 },
+    fashion: { label: 'Fashion, Bags & Footwear (₹4.0–₹9.0 CPC)', cpcMult: 1.02, baseCpc: 5.8, budgetDefault: 200 },
+  };
+
+  function inferCategoryPreset(title = '', breadcrumbText = '') {
+    const hay = `${title} ${breadcrumbText}`.toLowerCase();
+    if (/heater|geyser|blower|warmer|kettle/i.test(hay)) return 'heaters';
+    if (/headphone|earbud|speaker|mouse|keyboard|charger|cable|camera|smartwatch|laptop|electronics/i.test(hay)) return 'electronics';
+    if (/serum|cream|shampoo|lipstick|face wash|perfume|supplement|beauty|skin/i.test(hay)) return 'beauty';
+    if (/kurta|shirt|shoe|sneaker|bag|backpack|watch|apparel|fashion/i.test(hay)) return 'fashion';
+    if (/container|jar|bottle|organizer|chopper|spoon|pan|cookware/i.test(hay)) return 'kitchen_tools';
+    return 'home_kitchen';
+  }
+
+  function computeMarketCpc({ sp, competitionLevel = 'Moderate', isTopSlot = false, modeMult = 1.0, maxBreakEvenCpc = 15, goal = 'balanced', catPreset = 'auto', title = '', breadcrumb = '' }) {
+    const presetKey = catPreset && catPreset !== 'auto' ? catPreset : inferCategoryPreset(title, breadcrumb);
+    const preset = CATEGORY_AD_BENCHMARKS[presetKey] || CATEGORY_AD_BENCHMARKS.home_kitchen;
+    // Realistic Amazon.in Seller Central India CPC curve calibrated to category & selling price tier
     const tierBase = sp <= 450 ? 3.8 : sp <= 1000 ? 4.5 : sp <= 1900 ? 5.2 : sp <= 3200 ? 6.0 : sp <= 6000 ? 7.4 : 9.2;
+    const blendedBase = preset.baseCpc ? (tierBase * 0.55 + preset.baseCpc * 0.45) : (tierBase * (preset.cpcMult || 1));
     const compMult = competitionLevel === 'High' ? 1.12 : competitionLevel === 'Low' ? 0.88 : 1.0;
     const slotMult = isTopSlot ? 1.10 : 1.0;
-    const rawMarket = +(tierBase * compMult * slotMult * modeMult).toFixed(2);
+    const rawMarket = +(blendedBase * compMult * slotMult * modeMult).toFixed(2);
     const ceiling = goal === 'launch' ? maxBreakEvenCpc * 1.05 : maxBreakEvenCpc * 0.85;
     return Math.max(2.0, +Math.min(Math.max(3.5, ceiling), rawMarket).toFixed(2));
   }
@@ -1292,11 +1317,12 @@
     const targetAcos = Math.max(4, Math.min(80, Number(aState.targetAcos) || 18));
     const cvr = Math.max(2, Math.min(35, Number(aState.cvrPct) || 10));
     const goal = aState.goal || 'balanced';
+    const catPreset = aState.catPreset || 'auto';
     const modeMult = goal === 'launch' ? 1.22 : goal === 'profit' ? 0.82 : 1.0;
 
     // Max Break-Even CPC (strict math from Selling Price, Profit Margin & CVR)
     const maxBreakEvenCpc = Math.max(2, +(sp * (breakEvenAcos / 100) * (cvr / 100)).toFixed(2));
-    // Realistic Amazon.in India Market Bid benchmark (calibrated to ₹4-₹8 Seller Central CPCs)
+    // Realistic Amazon.in India Market Bid benchmark (calibrated to ₹4-₹14 Seller Central CPCs by category)
     const marketBid = computeMarketCpc({
       sp,
       competitionLevel: p.adsContext?.competitionLevel || 'Moderate',
@@ -1304,14 +1330,19 @@
       modeMult,
       maxBreakEvenCpc,
       goal,
+      catPreset,
+      title: p.title || '',
+      breadcrumb: p.breadcrumbText || '',
     });
     const acosCap = Math.max(2.5, +(sp * (targetAcos / 100) * (cvr / 100) * modeMult).toFixed(2));
     const baseBid = +Math.min(marketBid, Math.max(3.0, acosCap)).toFixed(2);
 
-    // Suggested daily budget aligned with Amazon.in Seller Central starter/scale campaigns (₹100 - ₹400/day)
+    // Suggested daily budget aligned with Amazon.in Seller Central starter/scale campaigns (₹100 - ₹450/day)
     const bsr = Number(p.bsr) || 0;
-    const baseBudget = bsr > 0 && bsr <= 500 ? 350 : bsr > 0 && bsr <= 3000 ? 250 : sp >= 2000 ? 250 : 200;
-    const totalDailyBudget = Math.max(100, Math.round((baseBudget * modeMult) / 50) * 50);
+    const effectiveCat = catPreset !== 'auto' ? catPreset : inferCategoryPreset(p.title || '', p.breadcrumbText || '');
+    const catBudget = CATEGORY_AD_BENCHMARKS[effectiveCat]?.budgetDefault || 200;
+    const velBoost = bsr > 0 && bsr <= 500 ? 150 : bsr > 0 && bsr <= 3000 ? 50 : 0;
+    const totalDailyBudget = Math.max(100, Math.round(((catBudget + velBoost) * modeMult) / 50) * 50);
 
     const exactBudget = Math.round(totalDailyBudget * 0.45);
     const phraseBudget = Math.round(totalDailyBudget * 0.35);
@@ -1632,6 +1663,7 @@
               adFormats: plan.adFormats,
               campaigns: plan.campaigns,
               topKeywords: plan.topKeywords.slice(0, 20),
+              reverseChecks: Array.isArray(reverseAdScansMap[product.asin]) ? reverseAdScansMap[product.asin].slice(0, 12) : [],
             };
           })(),
         }),
@@ -1658,7 +1690,119 @@
   let customKeywords = [];
   let kwSearch = '';
   let profitState = { cogs: 350, refPct: 9, ship: 65, gstPct: 0, misc: 2, adPct: 5, zeroRefUnder1k: true, brandTag: '' };
-  let adsState = { targetAcos: 18, cvrPct: 10, goal: 'balanced', matchFilter: 'all', kwSearch: '' };
+  let adsState = { targetAcos: 18, cvrPct: 10, goal: 'balanced', catPreset: 'auto', matchFilter: 'all', kwSearch: '' };
+  let reverseAdScansMap = {}; // { [ASIN]: [{ keyword, isSponsored, sponsoredPos, organicPos, totalSpAds, adFormats, counterAction, estBid, checkedAt }] }
+  let reverseScanBusy = false;
+  let reverseScanMsg = '';
+
+  async function scanCompetitorKeywordLive(targetAsin, keyword, baseBid = 5.4) {
+    const cleanTerm = String(keyword || '').trim();
+    if (!cleanTerm) return null;
+    try {
+      const url = `${window.location.origin}/s?k=${encodeURIComponent(cleanTerm)}`;
+      const res = await window.fetch(url, { credentials: 'include' });
+      if (!res.ok) return null;
+      const html = await res.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const cards = Array.from(doc.querySelectorAll('div[data-component-type="s-search-result"][data-asin]'))
+        .filter(c => /^[A-Z0-9]{10}$/i.test((c.getAttribute('data-asin') || '').trim()) && !c.closest('.a-carousel-card'));
+
+      let spIdx = 0;
+      let orgIdx = 0;
+      let sponsoredPos = 0;
+      let organicPos = 0;
+      let totalSpAds = 0;
+
+      for (const c of cards) {
+        const cAsin = (c.getAttribute('data-asin') || '').trim().toUpperCase();
+        const isSp = !!(
+          c.classList.contains('AdHolder') ||
+          c.querySelector('[data-component-type="sp-sponsored-result"], .puis-sponsored-label-text, a[href*="/sspa/click"]')
+        );
+        if (isSp) {
+          totalSpAds += 1;
+          spIdx += 1;
+          if (cAsin === targetAsin && !sponsoredPos) sponsoredPos = spIdx;
+        } else {
+          orgIdx += 1;
+          if (cAsin === targetAsin && !organicPos) organicPos = orgIdx;
+        }
+      }
+
+      const adFormats = ['SP'];
+      if (doc.querySelector('[data-component-type="s-ads-metrics"], [data-cel-widget*="TOP_BANNER"], .s-sponsored-header, [data-component-type="sb-desktop-grid"]')) adFormats.push('SB');
+      if (doc.querySelector('[data-component-type="sbv-video-single-product"], .sbv-video-container')) adFormats.push('SBV');
+      if (doc.querySelector('[data-cel-widget*="ape_Search"], [id*="ape_Search"]')) adFormats.push('SD');
+
+      const recBid = +(baseBid * (sponsoredPos > 0 && sponsoredPos <= 3 ? 1.15 : totalSpAds >= 8 ? 1.08 : 0.92)).toFixed(2);
+      const counterAction = sponsoredPos > 0 && sponsoredPos <= 3
+        ? `Challenge Top Ad (#${sponsoredPos}): Exact Bid ₹${recBid} (+20% ToS)`
+        : sponsoredPos > 0
+          ? `Rival bidding (#${sponsoredPos} Ad): Outbid at Exact ₹${recBid}`
+          : organicPos > 0
+            ? `No Ad by Rival (Org #${organicPos}): Capture Top Ad cheaply at ₹${recBid}`
+            : `Ad Opportunity: Test Phrase/Exact at ₹${recBid} (₹100/d)`;
+
+      return {
+        keyword: cleanTerm,
+        isSponsored: sponsoredPos > 0,
+        sponsoredPos,
+        organicPos,
+        totalSpAds,
+        adFormats,
+        estBid: recBid,
+        counterAction,
+        checkedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function runCompetitorReverseScan(p, extraTerms = [], force = false) {
+    if (!p?.asin || reverseScanBusy) return;
+    const existing = reverseAdScansMap[p.asin] || [];
+    const seeds = [];
+    const seen = new Set();
+    const pushSeed = t => {
+      const clean = String(t || '').trim().toLowerCase();
+      if (!clean || clean.length < 3 || seen.has(clean)) return;
+      seen.add(clean);
+      seeds.push(clean);
+    };
+    for (const t of extraTerms) pushSeed(t);
+    for (const t of customKeywords) pushSeed(t);
+    const plan = computeAdsAnalysis(p, currentLqi || computeLqi(p), profitState, adsState);
+    for (const k of plan.topKeywords.filter(row => row.matchType !== 'Broad' || row.ngram >= 2)) {
+      pushSeed(k.term);
+      if (seeds.length >= 5) break;
+    }
+    if (seeds.length === 0 && p.keywordRows?.[0]?.term) pushSeed(p.keywordRows[0].term);
+
+    const toScan = force ? seeds : seeds.filter(t => !existing.some(e => e.keyword === t));
+    if (toScan.length === 0) return;
+
+    reverseScanBusy = true;
+    reverseScanMsg = `Checking live Amazon.in Search Ads for ${p.asin} (${toScan.length} keywords)…`;
+    if (modalOpen && activeModalTab === 'ads') renderModal();
+
+    const merged = [...existing];
+    for (let i = 0; i < toScan.length; i++) {
+      reverseScanMsg = `Checking keyword ${i + 1}/${toScan.length}: "${toScan[i]}"…`;
+      if (modalOpen && activeModalTab === 'ads') renderModal();
+      const hit = await scanCompetitorKeywordLive(p.asin, toScan[i], plan.baseBid);
+      if (hit) {
+        const idx = merged.findIndex(m => m.keyword === hit.keyword);
+        if (idx >= 0) merged[idx] = hit;
+        else merged.unshift(hit);
+      }
+    }
+
+    reverseAdScansMap[p.asin] = merged;
+    reverseScanBusy = false;
+    reverseScanMsg = `Live check complete: scanned ${merged.length} keywords directly on Amazon.in Search.`;
+    if (modalOpen && activeModalTab === 'ads') renderModal();
+  }
   let deliveryView = 'map'; // 'map' | 'table'
   let selectedStateCode = '';
   let stateOrdersMap = {}; // { [ASIN]: { [stateCode]: unitsSold } }
@@ -1927,6 +2071,9 @@
     renderModal();
     if (tab === 'delivery') {
       autoScanAllLocations(currentProduct.asin, false);
+    }
+    if (tab === 'ads' && !(reverseAdScansMap[currentProduct.asin]?.length)) {
+      runCompetitorReverseScan(currentProduct);
     }
     if (tab === 'reviews' && currentProduct.reviews.items.length === 0) {
       fetchLiveReviewsForAsin(currentProduct.asin, false);
@@ -2309,7 +2456,13 @@
                 </div>
               </div>
 
-              <div class="eezy-ads-ctrl-bar">
+              <div class="eezy-ads-ctrl-bar" style="grid-template-columns:repeat(5, minmax(0, 1fr));">
+                <div class="eezy-fld">
+                  <label>Category CPC Preset</label>
+                  <select id="ea-cat">
+                    ${Object.entries(CATEGORY_AD_BENCHMARKS).map(([k, v]) => `<option value="${k}" ${adsState.catPreset === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}
+                  </select>
+                </div>
                 <div class="eezy-fld">
                   <label>Target ACoS (%)</label>
                   <input id="ea-acos" type="number" min="4" max="80" step="1" value="${adsState.targetAcos}" />
@@ -2330,6 +2483,56 @@
                     <option value="profit" ${adsState.goal === 'profit' ? 'selected' : ''}>Profit Defense (Low ACoS)</option>
                   </select>
                 </div>
+              </div>
+
+              <div class="eezy-spy-section">
+                <div class="eezy-spy-top">
+                  <div>
+                    <strong style="font-size:13px;color:#2E1A2E;">🔍 Live Competitor Ad Detector (Which Keywords ${esc(p.asin)} Runs Ads On)</strong>
+                    <div style="font-size:11px;color:#563054;">${esc(reverseScanMsg || 'Checks live Amazon.in Page-1 search results to detect where this competitor is actually running Sponsored Ads vs Organic rank.')}</div>
+                  </div>
+                  <div class="eezy-spy-ctrl">
+                    <input id="ea-spy-inp" type="text" placeholder="Test any keyword (e.g. room heater)…" />
+                    <button type="button" class="eezy-sbtn" id="ea-spy-check-btn" ${reverseScanBusy ? 'disabled' : ''}>+ Check Live</button>
+                    <button type="button" class="eezy-sbtn primary" id="ea-spy-rescan-btn" ${reverseScanBusy ? 'disabled' : ''}>${reverseScanBusy ? 'Scanning…' : '↻ Scan Top 5 Keywords'}</button>
+                  </div>
+                </div>
+                ${(reverseAdScansMap[p.asin] || []).length > 0 ? `
+                  <div class="eezy-kw-table-wrap" style="margin-top:8px;">
+                    <table class="eezy-kw-table">
+                      <thead>
+                        <tr>
+                          <th>Keyword Tested Live</th>
+                          <th style="text-align:center;">Competitor Ad Status</th>
+                          <th style="text-align:center;">Organic Rank</th>
+                          <th style="text-align:center;">Page-1 Ads Density</th>
+                          <th>Your Counter-Ad Action &amp; Bid</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${(reverseAdScansMap[p.asin] || []).map(r => `
+                          <tr>
+                            <td><strong>${esc(r.keyword)}</strong> <span style="font-size:10px;color:#64748b;">(${esc(r.checkedAt)})</span></td>
+                            <td style="text-align:center;">
+                              ${r.isSponsored
+                                ? `<span class="eezy-spy-badge is-ad">● Sponsored #${r.sponsoredPos}</span>`
+                                : '<span class="eezy-spy-badge is-none">No Ad Seen</span>'}
+                            </td>
+                            <td style="text-align:center;">
+                              ${r.organicPos ? `<span class="eezy-spy-badge is-org">#${r.organicPos} Organic</span>` : '<span style="font-size:11px;color:#94a3b8;">Not in P1</span>'}
+                            </td>
+                            <td style="text-align:center;">
+                              <strong>${r.totalSpAds} SP</strong> · ${esc((r.adFormats || ['SP']).join('/'))}
+                            </td>
+                            <td style="font-size:11.5px;color:#2E1A2E;font-weight:600;">${esc(r.counterAction)}</td>
+                          </tr>
+                        `).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                ` : `
+                  <div style="font-size:11.5px;color:#563054;margin-top:6px;">${reverseScanBusy ? 'Scanning live Amazon.in search pages…' : 'Click "Scan Top 5 Keywords" above to check live Sponsored & Organic slots for this ASIN.'}</div>
+                `}
               </div>
 
               <div class="eezy-deliv-kpis">
@@ -2865,6 +3068,25 @@
 
       const goalEl = document.getElementById('ea-goal');
       if (goalEl) goalEl.onchange = () => { adsState.goal = goalEl.value; renderModal(); };
+
+      const catEl = document.getElementById('ea-cat');
+      if (catEl) catEl.onchange = () => { adsState.catPreset = catEl.value; renderModal(); };
+
+      const spyCheckBtn = document.getElementById('ea-spy-check-btn');
+      const spyInp = document.getElementById('ea-spy-inp');
+      if (spyCheckBtn && spyInp) {
+        const triggerSpy = () => {
+          const val = spyInp.value.trim();
+          if (!val) return;
+          if (!customKeywords.includes(val.toLowerCase())) customKeywords.unshift(val.toLowerCase());
+          spyInp.value = '';
+          runCompetitorReverseScan(p, [val], true);
+        };
+        spyCheckBtn.onclick = triggerSpy;
+        spyInp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); triggerSpy(); } };
+      }
+      const spyRescanBtn = document.getElementById('ea-spy-rescan-btn');
+      if (spyRescanBtn) spyRescanBtn.onclick = () => runCompetitorReverseScan(p, [], true);
 
       const kwSrch = document.getElementById('ea-kw-search');
       if (kwSrch) {
@@ -3825,8 +4047,10 @@
       profitState.cogs = Math.round(fresh.sellingPrice * 0.35) || 250;
       profitState.brandTag = fresh.brandName;
       adsState.cvrPct = currentLqi.score >= 8 ? 12 : currentLqi.score >= 6 ? 9 : 6;
+      adsState.catPreset = 'auto';
       adsState.matchFilter = 'all';
       adsState.kwSearch = '';
+      reverseScanMsg = '';
       selectedTopicLabel = '';
       reviewsNote = '';
       if (fresh.pincode) selectedStateCode = pincodeToStateCode(fresh.pincode) || selectedStateCode;
@@ -3894,6 +4118,7 @@
         targetAcos: 18,
         cvrPct: currentLqi.score >= 8 ? 12 : currentLqi.score >= 6 ? 9 : 6,
         goal: 'balanced',
+        catPreset: 'auto',
         matchFilter: 'all',
         kwSearch: '',
       };

@@ -2161,3 +2161,62 @@
   font-weight: 700;
   vertical-align: middle;
 }
+
+.eezy-spy-section {
+  border: 1.5px solid #D2A7C8;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: linear-gradient(180deg, #FFFDF7 0%, #FAF4FC 100%);
+}
+
+.eezy-spy-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.eezy-spy-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.eezy-spy-ctrl input {
+  padding: 6px 10px;
+  border: 1px solid #D2A7C8;
+  border-radius: 8px;
+  font-size: 12px;
+  min-width: 195px;
+  background: #ffffff;
+}
+
+.eezy-spy-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.eezy-spy-badge.is-ad {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+
+.eezy-spy-badge.is-org {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.eezy-spy-badge.is-none {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #cbd5e1;
+}
