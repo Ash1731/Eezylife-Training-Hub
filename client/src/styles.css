@@ -11392,6 +11392,15 @@ body {
   background: #fdf9fe;
 }
 
+.badge.amz-bestseller-pill {
+  background: linear-gradient(135deg, #c45500 0%, #e77600 100%);
+  color: #ffffff;
+  border: 1px solid #b44b00;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 3px 10px -4px rgba(196, 85, 0, 0.55);
+}
+
 @media (max-width: 640px) {
   .amz-ads-modal-ctrls,
   .amz-adformats-grid {

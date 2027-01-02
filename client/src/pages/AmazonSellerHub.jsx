@@ -1648,6 +1648,14 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                             {p.asin} ↗
                           </a>
                           <span className="badge info">{p.fulfillment}</span>
+                          {(p.isBestSeller || Boolean(p.bestSellerBadge) || p.bsr === 1 || p.bsrSubRank === 1) && (
+                            <span
+                              className="badge amz-bestseller-pill"
+                              title={p.bestSellerBadge || '#1 Best Seller'}
+                            >
+                              {p.bestSellerBadge || `#1 Best Seller${p.bsrSubCategory ? ` in ${p.bsrSubCategory}` : (p.bsrCategory ? ` in ${p.bsrCategory}` : '')}`}
+                            </span>
+                          )}
                           {oos && (
                             <span className="badge" style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontWeight: 700 }}>
                               Out of Stock · No Buy Box
@@ -3185,6 +3193,11 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                       <span className="badge acct-name-pill">{ap.brandName}</span>
                       <a href={`https://www.amazon.in/dp/${ap.asin}`} target="_blank" rel="noreferrer" className="badge amz-asin-pill">{ap.asin} ↗</a>
                       <span className="badge info">{ap.fulfillment}</span>
+                      {(ap.isBestSeller || Boolean(ap.bestSellerBadge) || ap.bsr === 1 || ap.bsrSubRank === 1) && (
+                        <span className="badge amz-bestseller-pill">
+                          {ap.bestSellerBadge || `#1 Best Seller${ap.bsrSubCategory ? ` in ${ap.bsrSubCategory}` : (ap.bsrCategory ? ` in ${ap.bsrCategory}` : '')}`}
+                        </span>
+                      )}
                       {apOos ? (
                         <span className="badge" style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontWeight: 700 }}>
                           Out of Stock · No Buy Box

@@ -76,6 +76,8 @@ const amazonProductSchema = new mongoose.Schema({
   bsrCategory: { type: String, default: '', trim: true },
   bsrSubRank: { type: Number, default: 0, min: 0 },
   bsrSubCategory: { type: String, default: '', trim: true },
+  isBestSeller: { type: Boolean, default: false },
+  bestSellerBadge: { type: String, default: '', trim: true },
   boughtText: { type: String, default: '', trim: true },
   rating: { type: Number, default: 4.2, min: 0, max: 5 },
   reviewCount: { type: Number, default: 0, min: 0 },

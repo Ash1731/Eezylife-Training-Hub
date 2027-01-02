@@ -438,6 +438,8 @@ router.post('/', async (req, res) => {
       bsrCategory: String(req.body.bsrCategory || '').trim().slice(0, 120),
       bsrSubRank: cleanNum(req.body.bsrSubRank, 0),
       bsrSubCategory: String(req.body.bsrSubCategory || '').trim().slice(0, 120),
+      isBestSeller: !!req.body.isBestSeller || cleanNum(req.body.bsr, 0) === 1 || cleanNum(req.body.bsrSubRank, 0) === 1,
+      bestSellerBadge: String(req.body.bestSellerBadge || '').trim().slice(0, 80),
       boughtText: String(req.body.boughtText || '').trim().slice(0, 80),
       rating: Math.min(5, cleanNum(req.body.rating, 4.2)),
       reviewCount: cleanNum(req.body.reviewCount, 0),
@@ -465,6 +467,10 @@ router.post('/', async (req, res) => {
     if (existing) {
       if (fields.deliveryTimelines.length === 0 && Array.isArray(existing.deliveryTimelines) && existing.deliveryTimelines.length > 0) {
         fields.deliveryTimelines = existing.deliveryTimelines;
+      }
+      if (req.body.isBestSeller === undefined && existing.isBestSeller) {
+        fields.isBestSeller = existing.isBestSeller;
+        fields.bestSellerBadge = existing.bestSellerBadge || fields.bestSellerBadge;
       }
       if (!fields.adsAnalysis && existing.adsAnalysis) {
         fields.adsAnalysis = existing.adsAnalysis;
@@ -572,6 +578,8 @@ router.patch('/:id', async (req, res) => {
     if (req.body.bsrCategory !== undefined) item.bsrCategory = String(req.body.bsrCategory || '').trim().slice(0, 120);
     if (req.body.bsrSubRank !== undefined) item.bsrSubRank = cleanNum(req.body.bsrSubRank, item.bsrSubRank);
     if (req.body.bsrSubCategory !== undefined) item.bsrSubCategory = String(req.body.bsrSubCategory || '').trim().slice(0, 120);
+    if (req.body.isBestSeller !== undefined) item.isBestSeller = !!req.body.isBestSeller;
+    if (req.body.bestSellerBadge !== undefined) item.bestSellerBadge = String(req.body.bestSellerBadge || '').trim().slice(0, 80);
     if (req.body.boughtText !== undefined) item.boughtText = String(req.body.boughtText || '').trim().slice(0, 80);
     if (req.body.rating !== undefined) item.rating = Math.min(5, cleanNum(req.body.rating, item.rating));
     if (req.body.reviewCount !== undefined) item.reviewCount = cleanNum(req.body.reviewCount, item.reviewCount);

@@ -1084,6 +1084,20 @@
     const boughtBadgeEl = document.querySelector('#social-proofing-faceout-title-tk_bought span, [id*="social-proofing"] span');
     const boughtText = (boughtBadgeEl?.textContent || '').replace(/\s+/g, ' ').trim();
 
+    const bsRoot = document.querySelector('#zeitgeistBadge_feature_div, [id*="zeitgeistBadge"]');
+    const bsBadgeEl = bsRoot?.querySelector('.p13n-best-seller-badge, a.badge-link, span.a-badge-text, span.badge-label') ||
+      document.querySelector('#centerCol .p13n-best-seller-badge, a.badge-link[href*="/gp/bestsellers/"]');
+    const bsFullText = cleanNodeText(bsRoot || bsBadgeEl).replace(/\s+/g, ' ').trim();
+    let bestSellerBadge = '';
+    if (/#?\s*\d*\s*Best\s*Seller/i.test(bsFullText)) {
+      const m = bsFullText.match(/(#?\d+\s*Best\s*Seller(?:\s+in\s+[A-Za-z0-9 &,'\-/]{2,45})?|Best\s*Seller(?:\s+in\s+[A-Za-z0-9 &,'\-/]{2,45})?)/i);
+      bestSellerBadge = (m ? m[1] : bsFullText).replace(/^Best/i, '#1 Best').trim().slice(0, 80);
+    } else if (bsBadgeEl) {
+      const rawBs = cleanNodeText(bsBadgeEl);
+      if (/Best\s*Seller/i.test(rawBs)) bestSellerBadge = rawBs.slice(0, 80);
+    }
+    const isBestSeller = Boolean(bestSellerBadge);
+
     const bullets = Array.from(document.querySelectorAll('#feature-bullets ul li span.a-list-item'))
       .map(el => el.textContent.trim())
       .filter(t => t && !/Make sure this fits/i.test(t))
@@ -1161,6 +1175,8 @@
       description,
       bsrEntries,
       bsr: bsrEntries[0]?.rank || 0,
+      isBestSeller: isBestSeller || bsrEntries[0]?.rank === 1 || bsrEntries[1]?.rank === 1,
+      bestSellerBadge: bestSellerBadge || (bsrEntries[0]?.rank === 1 ? `#1 Best Seller${bsrEntries[0]?.category ? ` in ${bsrEntries[0].category}` : ''}` : (bsrEntries[1]?.rank === 1 ? `#1 Best Seller${bsrEntries[1]?.category ? ` in ${bsrEntries[1].category}` : ''}` : '')),
       variations,
       soldBy,
       sellerCount,
@@ -1547,6 +1563,8 @@
           bsrCategory: product.bsrEntries?.[0]?.category || '',
           bsrSubRank: product.bsrEntries?.[1]?.rank || 0,
           bsrSubCategory: product.bsrEntries?.[1]?.category || '',
+          isBestSeller: !!product.isBestSeller,
+          bestSellerBadge: product.bestSellerBadge || '',
           boughtText: product.boughtText || '',
           rating: product.rating || 0,
           reviewCount: product.reviewCount || 0,
@@ -3097,6 +3115,7 @@
           <div class="eezy-strip-brand">
             <span class="eezy-logo-pill">${logoImg('eezy-logo-img')}</span>
             <button type="button" class="eezy-asin-tag" id="eezy-s-copy-asin" data-tip="Click to copy ASIN">ASIN: ${p.asin}</button>
+            ${p.isBestSeller ? `<span class="eezy-bestseller-tag" title="${esc(p.bestSellerBadge || '#1 Best Seller')}">${esc(p.bestSellerBadge || '#1 Best Seller')}</span>` : ''}
             ${p.isOutOfStock
               ? '<span class="eezy-live-tag" style="background:#fef2f2;color:#b91c1c;border-color:#fecaca;">● Out of Stock · No Buy Box</span>'
               : (!p.hasBuyBox
@@ -3497,6 +3516,10 @@
         /^\s*Sponsored\b|\bSponsored\b/i.test(topZoneText) ||
         /^\s*Sponsored\b/i.test(cardText)
       );
+      const topBadgeText = cleanNodeText(card.querySelector('.a-badge-label, .s-badge-text, span.a-badge-text, a[href*="/gp/bestsellers/"]'));
+      const bsCardMatch = topBadgeText.match(/(#?\d*\s*Best\s*Seller(?:\s+in\s+[A-Za-z0-9 &,'\-/]{2,40})?)/i);
+      const bestSellerBadge = bsCardMatch ? bsCardMatch[1].replace(/^\s*Best\s*Seller/i, '#1 Best Seller').trim() : '';
+      const isBestSeller = Boolean(bestSellerBadge);
       const boughtText = (cardText.match(/\b(\d+[K+]?\+?\s*bought in past month)/i) || [])[1] || '';
       const delivMatch = cardText.match(/((?:FREE\s+)?delivery\s+(?:Today|Tomorrow|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),?\s+\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)))\b/i);
       const delivText = delivMatch ? delivMatch[1].replace(/^(?:FREE\s+)?delivery\s+/i, '').trim() : '';
@@ -3517,6 +3540,7 @@
           </div>
           <div class="eezy-sc-asin-row">
             <span class="eezy-sc-asin">ASIN: <strong>${asin}</strong> <span class="eezy-sc-copy" data-copy="${asin}">Copy</span></span>
+            ${isBestSeller ? `<span class="eezy-bestseller-tag">${esc(bestSellerBadge)}</span>` : ''}
             ${isSponsored ? '<span class="eezy-spon-tag">Sponsored · SP</span>' : ''}
           </div>
         </div>
@@ -3627,7 +3651,9 @@
           sellingPrice: price,
           mrp,
           discountPct,
-          bsr: 0,
+          bsr: isBestSeller ? 1 : 0,
+          isBestSeller,
+          bestSellerBadge,
           rating: ratingNum,
           reviewCount,
           imageCount: 1,
