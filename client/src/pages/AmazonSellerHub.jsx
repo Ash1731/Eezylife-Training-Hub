@@ -1302,49 +1302,63 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                         }
                       }}
                     >
-                      {canDeleteBrand && (
-                        <button
-                          type="button"
-                          className="amz-brand-del-btn"
-                          title={`Delete brand ${brand.name}`}
-                          aria-label={`Delete brand ${brand.name}`}
-                          onClick={e => {
-                            e.stopPropagation();
-                            setConfirmDelBrand(brand);
-                          }}
-                        >
-                          <IconTrash size={14} />
-                        </button>
-                      )}
-                      <div className="amz-brand-crest-wrap">
-                        <div className="amz-brand-crest">
-                          {logoSrc ? (
-                            <img src={logoSrc} alt={brand.name} className="amz-brand-logo-img" />
-                          ) : (
-                            <span className="amz-brand-avatar">{brand.name.slice(0, 2).toUpperCase()}</span>
+                      <div className="amz-brand-card-top">
+                        <span className="amz-brand-badge">
+                          <span className="amz-brand-badge-dot" aria-hidden="true" />
+                          Amazon.in
+                        </span>
+                        <div className="amz-brand-card-actions" onClick={e => e.stopPropagation()}>
+                          <label
+                            className="amz-logo-upload-btn"
+                            title={logoSrc ? 'Change brand logo' : 'Upload brand logo'}
+                          >
+                            <IconUpload size={11} />
+                            <span>{logoSrc ? 'Change' : 'Logo'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              hidden
+                              onChange={e => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                if (f) handleBrandLogoUpload(brand.name, f);
+                              }}
+                            />
+                          </label>
+                          {canDeleteBrand && (
+                            <button
+                              type="button"
+                              className="amz-brand-del-btn"
+                              title={`Delete brand ${brand.name}`}
+                              aria-label={`Delete brand ${brand.name}`}
+                              onClick={e => {
+                                e.stopPropagation();
+                                setConfirmDelBrand(brand);
+                              }}
+                            >
+                              <IconTrash size={13} />
+                            </button>
                           )}
                         </div>
-                        <label
-                          className="amz-logo-upload-btn"
-                          title="Upload / change brand logo"
-                          onClick={e => e.stopPropagation()}
-                        >
-                          <IconUpload size={12} />
-                          <span>{logoSrc ? 'Logo' : '+ Logo'}</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            hidden
-                            onChange={e => {
-                              const f = e.target.files?.[0];
-                              e.target.value = '';
-                              if (f) handleBrandLogoUpload(brand.name, f);
-                            }}
-                          />
-                        </label>
                       </div>
-                      <h3 title={brand.name}>{brand.name}</h3>
-                      <span className="amz-brand-sub">Amazon.in Brand</span>
+
+                      <div className="amz-brand-stage">
+                        <div className="amz-brand-crest">
+                          <div className="amz-brand-logo-box">
+                            {logoSrc ? (
+                              <img src={logoSrc} alt={brand.name} className="amz-brand-logo-img" />
+                            ) : (
+                              <span className="amz-brand-avatar">{brand.name.slice(0, 2).toUpperCase()}</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="amz-brand-meta">
+                        <h3 title={brand.name}>{brand.name}</h3>
+                        <span className="amz-brand-sub">Brand Workspace</span>
+                      </div>
+
                       <div className="amz-brand-cta">
                         <span>Open Brand</span>
                         <span className="amz-brand-arrow-pill" aria-hidden="true">&rarr;</span>
