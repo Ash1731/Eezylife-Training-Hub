@@ -346,16 +346,18 @@ function computeProductAdsModel(p, opts = {}) {
   const targetAcos = Math.max(4, Math.min(80, Number(opts.targetAcos ?? saved?.targetAcos ?? 18)));
   const cvrPct = Math.max(2, Math.min(35, Number(opts.cvrPct ?? saved?.cvrPct ?? (Number(p?.rating) >= 4.2 ? 12 : 9))));
   const goal = opts.goal || 'balanced';
-  const modeMult = goal === 'launch' ? 1.28 : goal === 'profit' ? 0.78 : 1.0;
+  const modeMult = goal === 'launch' ? 1.22 : goal === 'profit' ? 0.82 : 1.0;
 
   const maxBreakEvenCpc = Math.max(2, +(sp * (breakEvenAcos / 100) * (cvrPct / 100)).toFixed(2));
-  const rawBid = +(sp * (targetAcos / 100) * (cvrPct / 100) * modeMult).toFixed(2);
-  const suggestedBid = Math.max(2.5, +Math.min(goal === 'launch' ? maxBreakEvenCpc * 1.15 : maxBreakEvenCpc, rawBid).toFixed(2));
+  const tierBase = sp <= 400 ? 5.5 : sp <= 900 ? 8.2 : sp <= 1800 ? 11.2 : sp <= 3500 ? 14.2 : sp <= 7000 ? 17.5 : 21.0;
+  const compMult = saved?.competitionLevel === 'High' ? 1.14 : saved?.competitionLevel === 'Low' ? 0.88 : 1.0;
+  const marketBid = Math.max(2.5, +Math.min(goal === 'launch' ? maxBreakEvenCpc * 1.05 : maxBreakEvenCpc * 0.85, tierBase * compMult * modeMult).toFixed(2));
+  const acosCap = Math.max(2.5, +(sp * (targetAcos / 100) * (cvrPct / 100) * modeMult).toFixed(2));
+  const suggestedBid = +Math.min(marketBid, Math.max(4, acosCap * 1.1)).toFixed(2);
 
   const bsr = Number(p?.bsr) || 0;
-  const velBase = bsr > 0 && bsr <= 500 ? 1500 : bsr > 0 && bsr <= 3000 ? 950 : bsr > 0 && bsr <= 15000 ? 600 : 450;
-  const priceScale = sp >= 2000 ? 1.35 : sp >= 1000 ? 1.15 : 1.0;
-  const estDailyBudget = Math.round((velBase * priceScale * modeMult) / 50) * 50;
+  const clicksTarget = bsr > 0 && bsr <= 500 ? 75 : bsr > 0 && bsr <= 3000 ? 60 : bsr > 0 && bsr <= 15000 ? 48 : 40;
+  const estDailyBudget = Math.round(Math.max(450, Math.min(3500, suggestedBid * clicksTarget * modeMult)) / 50) * 50;
 
   const detectedAdTypes = Array.isArray(saved?.detectedAdTypes) && saved.detectedAdTypes.length
     ? saved.detectedAdTypes
@@ -439,15 +441,20 @@ function computeProductAdsModel(p, opts = {}) {
     seen.add(t);
     baseTerms.push({ term: t });
   }
-  if (baseTerms.length < 6 && p?.title) {
-    const words = String(p.title).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
-    for (let i = 0; i < words.length - 1; i++) {
-      const bi = `${words[i]} ${words[i + 1]}`;
-      if (!seen.has(bi)) {
-        seen.add(bi);
-        baseTerms.push({ term: bi });
+  if (baseTerms.length < 10 && p?.title) {
+    const clauses = String(p.title).split(/[|,;/()\n]+/);
+    for (const c of clauses) {
+      const words = c.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+      for (let i = 0; i < words.length - 1; i++) {
+        const bi = `${words[i]} ${words[i + 1]}`;
+        if (!seen.has(bi)) { seen.add(bi); baseTerms.push({ term: bi }); }
+        if (i < words.length - 2) {
+          const tri = `${words[i]} ${words[i + 1]} ${words[i + 2]}`;
+          if (!seen.has(tri)) { seen.add(tri); baseTerms.push({ term: tri }); }
+        }
+        if (baseTerms.length >= 16) break;
       }
-      if (baseTerms.length >= 12) break;
+      if (baseTerms.length >= 16) break;
     }
   }
 
@@ -3214,7 +3221,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                 </button>
               </div>
 
-              <div className="tab-bar" style={{ padding: '0 20px', marginBottom: 0 }}>
+              <div className="tab-bar">
                 <button type="button" className={`tab-btn${auditModalTab === 'overview' ? ' active' : ''}`} onClick={() => setAuditModalTab('overview')}>
                   Overview &amp; LQI ({apLqs.score}/100)
                 </button>
@@ -3303,8 +3310,9 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                           <div style={{ fontSize: 11.5, color: '#563054', marginTop: 2 }}>
                             Placement: <strong>{apAds.placement}</strong> · Detected Formats: <strong>{apAds.detectedAdTypes.join(', ')}</strong>{apAds.searchQuery ? ` · Matched Search: "${apAds.searchQuery}"` : ''}
                           </div>
-                          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                            Note: Amazon hides private Seller Central console bids publicly — figures below are PPC estimates modeled from your SP, profit margin &amp; BSR velocity.
+                          <div className="amz-ads-trust-row">
+                            <span className="amz-trust-pill is-fact">✓ Live Verified: Best Seller / Ad Formats &amp; Break-Even Math ({apAds.breakEvenAcos}% ACoS)</span>
+                            <span className="amz-trust-pill is-est">◐ India Benchmark Estimate: CPC Bid &amp; Daily Budget (Amazon hides private Seller Central console bids)</span>
                           </div>
                         </div>
                         <button

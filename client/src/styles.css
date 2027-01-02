@@ -2394,6 +2394,12 @@ tbody tr:hover td {
   max-width: 520px;
 }
 
+.modal-structured > .tab-bar {
+  flex-shrink: 0;
+  margin: 12px 20px 0;
+  padding: 5px;
+}
+
 .confirm-modal {
   max-width: 430px;
   display: grid;
@@ -11399,6 +11405,34 @@ body {
   font-weight: 800;
   letter-spacing: 0.01em;
   box-shadow: 0 3px 10px -4px rgba(196, 85, 0, 0.55);
+}
+
+.amz-ads-trust-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.amz-trust-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.amz-trust-pill.is-fact {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.amz-trust-pill.is-est {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
 }
 
 @media (max-width: 640px) {

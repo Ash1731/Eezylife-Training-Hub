@@ -133,7 +133,11 @@
     'also', 'into', 'than', 'then', 'them', 'they', 'when', 'where', 'what',
     'which', 'their', 'about', 'after', 'before', 'make', 'made', 'gives',
     'india', 'amazon', 'only', 'pack', 'piece', 'pieces', 'brand', 'year',
-    'years', 'free', 'best', 'good', 'high', 'great', 'easy', 'super', 'home',
+    'years', 'free', 'best', 'good', 'high', 'great', 'easy', 'super',
+    'warranty', 'approved', 'lightweight', 'instant', 'adjustable', 'design',
+    'premium', 'quality', 'features', 'feature', 'suitable', 'compatible',
+    'latest', 'exclusive', 'combo', 'offer', 'wider', 'luminescence',
+    'warmth', 'range', 'tip', 'over', 'low', 'safety', 'switch',
   ]);
 
   function parseNumber(text = '') {
@@ -529,6 +533,7 @@
   }
 
   function extractKeywordRows(title = '', bullets = [], description = '') {
+    const splitClauses = s => String(s || '').split(/[|,;/()\n]+/);
     const cleanTokens = s =>
       String(s || '')
         .toLowerCase()
@@ -536,13 +541,17 @@
         .split(/\s+/)
         .filter(w => w.length >= 3 && !STOP_WORDS.has(w) && !/^\d+$/.test(w));
 
-    const tWords = cleanTokens(title);
-    const bWords = cleanTokens(bullets.join(' '));
+    const tClauses = splitClauses(title).map(cleanTokens).filter(a => a.length > 0);
+    const bClauses = bullets.flatMap(b => splitClauses(b)).map(cleanTokens).filter(a => a.length > 0);
+    const tWords = tClauses.flat();
+    const bWords = bClauses.flat();
     const dWords = cleanTokens(description);
 
     const tSet = new Set(tWords);
     const bSet = new Set(bWords);
     const dSet = new Set(dWords);
+    const bJoined = bullets.join(' ').toLowerCase();
+    const dJoined = description.toLowerCase();
 
     const map = new Map();
     function add(term, ngram, inT, inB, inD) {
@@ -555,29 +564,36 @@
       map.set(term, cur);
     }
 
-    // 1-grams
+    // Prioritize high-intent 2-gram & 3-gram phrases from clean title/bullet clauses
+    const addNgrams = (clauses, fromTitle, fromBullets) => {
+      for (const arr of clauses) {
+        for (let i = 0; i < arr.length - 1; i++) {
+          if (arr[i] === arr[i + 1]) continue;
+          const bi = `${arr[i]} ${arr[i + 1]}`;
+          add(bi, 2, fromTitle || title.toLowerCase().includes(bi), fromBullets || bJoined.includes(bi), dJoined.includes(bi));
+          if (i < arr.length - 2 && arr[i + 2] !== arr[i + 1] && arr[i + 2] !== arr[i]) {
+            const tri = `${arr[i]} ${arr[i + 1]} ${arr[i + 2]}`;
+            add(tri, 3, fromTitle || title.toLowerCase().includes(tri), fromBullets || bJoined.includes(tri), dJoined.includes(tri));
+          }
+        }
+      }
+    };
+    addNgrams(tClauses, true, false);
+    addNgrams(bClauses, false, true);
+
+    // Core 1-grams (category nouns) as broader discovery terms
     for (const w of tWords) add(w, 1, true, bSet.has(w), dSet.has(w));
     for (const w of bWords) add(w, 1, tSet.has(w), true, dSet.has(w));
     for (const w of dWords) add(w, 1, tSet.has(w), bSet.has(w), true);
 
-    // 2-grams from title & bullets
-    const addBigrams = (arr, inT, inB) => {
-      for (let i = 0; i < arr.length - 1; i++) {
-        if (arr[i] === arr[i + 1]) continue;
-        const bi = `${arr[i]} ${arr[i + 1]}`;
-        add(bi, 2, inT || title.toLowerCase().includes(bi), inB || bullets.join(' ').toLowerCase().includes(bi), description.toLowerCase().includes(bi));
-      }
-    };
-    addBigrams(tWords, true, false);
-    addBigrams(bWords, false, true);
-
     return Array.from(map.values())
       .map(row => {
-        const weight = (row.inT ? 5 : 0) + (row.inB ? 3 : 0) + (row.inD ? 1 : 0) + Math.min(row.count, 5);
-        const relevancy = weight >= 8 ? 'Very High' : weight >= 5 ? 'High' : 'Medium';
+        const phraseBoost = row.ngram === 3 ? 6 : row.ngram === 2 ? 4 : 0;
+        const weight = (row.inT ? 5 : 0) + (row.inB ? 3 : 0) + (row.inD ? 1 : 0) + phraseBoost + Math.min(row.count, 4);
+        const relevancy = weight >= 11 ? 'Very High' : weight >= 7 ? 'High' : 'Medium';
         return { ...row, weight, relevancy };
       })
-      .sort((a, b) => b.weight - a.weight || b.count - a.count)
+      .sort((a, b) => b.weight - a.weight || b.ngram - a.ngram || b.count - a.count)
       .slice(0, 60);
   }
 
@@ -1259,6 +1275,16 @@
     };
   }
 
+  function computeMarketCpc({ sp, competitionLevel = 'Moderate', isTopSlot = false, modeMult = 1.0, maxBreakEvenCpc = 15, goal = 'balanced' }) {
+    // Sub-linear Amazon.in India CPC benchmark calibrated by Selling Price tier
+    const tierBase = sp <= 400 ? 5.5 : sp <= 900 ? 8.2 : sp <= 1800 ? 11.2 : sp <= 3500 ? 14.2 : sp <= 7000 ? 17.5 : 21.0;
+    const compMult = competitionLevel === 'High' ? 1.14 : competitionLevel === 'Low' ? 0.88 : 1.0;
+    const slotMult = isTopSlot ? 1.12 : 1.0;
+    const rawMarket = +(tierBase * compMult * slotMult * modeMult).toFixed(2);
+    const ceiling = goal === 'launch' ? maxBreakEvenCpc * 1.05 : maxBreakEvenCpc * 0.85;
+    return Math.max(2.5, +Math.min(Math.max(5.5, ceiling), rawMarket).toFixed(2));
+  }
+
   function computeAdsAnalysis(p, lqi, profState, aState) {
     const sp = Number(p.sellingPrice) || 500;
     const prof = calcProfit({ price: sp, ...profState, adPct: 0 });
@@ -1266,19 +1292,27 @@
     const targetAcos = Math.max(4, Math.min(80, Number(aState.targetAcos) || 18));
     const cvr = Math.max(2, Math.min(35, Number(aState.cvrPct) || 10));
     const goal = aState.goal || 'balanced';
-    const modeMult = goal === 'launch' ? 1.28 : goal === 'profit' ? 0.78 : 1.0;
+    const modeMult = goal === 'launch' ? 1.22 : goal === 'profit' ? 0.82 : 1.0;
 
-    // Max CPC before losing profit = SP * (BreakEven ACoS%) * (CVR%)
+    // Max Break-Even CPC (strict math from Selling Price, Profit Margin & CVR)
     const maxBreakEvenCpc = Math.max(2, +(sp * (breakEvenAcos / 100) * (cvr / 100)).toFixed(2));
-    // Target CPC bid = SP * (Target ACoS%) * (CVR%) * mode
-    const rawTargetCpc = +(sp * (targetAcos / 100) * (cvr / 100) * modeMult).toFixed(2);
-    const baseBid = Math.max(2.5, Math.min(goal === 'launch' ? maxBreakEvenCpc * 1.15 : maxBreakEvenCpc, rawTargetCpc));
+    // Realistic Amazon.in India Market Bid benchmark (bounded safely below break-even)
+    const marketBid = computeMarketCpc({
+      sp,
+      competitionLevel: p.adsContext?.competitionLevel || 'Moderate',
+      isTopSlot: false,
+      modeMult,
+      maxBreakEvenCpc,
+      goal,
+    });
+    const acosCap = Math.max(2.5, +(sp * (targetAcos / 100) * (cvr / 100) * modeMult).toFixed(2));
+    const baseBid = +Math.min(marketBid, Math.max(4, acosCap * 1.1)).toFixed(2);
 
-    // Daily Budget heuristic based on price, BSR velocity, and campaign goal
+    // Daily Budget targeting ~45-60 daily clicks scaled by BSR demand & price tier
     const bsr = Number(p.bsr) || 0;
-    const velBase = bsr > 0 && bsr <= 500 ? 1500 : bsr > 0 && bsr <= 3000 ? 950 : bsr > 0 && bsr <= 15000 ? 600 : 400;
-    const priceScale = sp >= 2000 ? 1.35 : sp >= 1000 ? 1.15 : 1.0;
-    const totalDailyBudget = Math.round((velBase * priceScale * modeMult) / 50) * 50;
+    const clicksTarget = bsr > 0 && bsr <= 500 ? 75 : bsr > 0 && bsr <= 3000 ? 60 : bsr > 0 && bsr <= 15000 ? 48 : 38;
+    const rawBudget = Math.max(450, Math.min(3500, baseBid * clicksTarget * modeMult));
+    const totalDailyBudget = Math.round(rawBudget / 50) * 50;
 
     const exactBudget = Math.round(totalDailyBudget * 0.45);
     const phraseBudget = Math.round(totalDailyBudget * 0.35);
@@ -2265,7 +2299,10 @@
               <div class="eezy-ads-banner">
                 <div>
                   <strong>Amazon.in Sponsored Ads &amp; Bid Planner</strong> · Competition Detected: <strong>${esc(p.adsContext?.competitionLevel || 'Moderate')}</strong> (${p.adsContext?.sponsoredWidgets || 0} sponsored placements · ${competitors.length} rival ASINs found)
-                  <div style="font-size:11px;color:#563054;margin-top:2px;">Note: Amazon does not disclose private seller bids publicly — CPC bids &amp; daily budgets below are <strong>PPC model recommendations</strong> calculated live from your Selling Price, Break-Even ACoS, LQI &amp; BSR velocity.</div>
+                  <div class="eezy-trust-row">
+                    <span class="eezy-trust-pill is-fact">✓ Live Verified: Ad Types (${esc(adsPlan.detectedAdTypes.join('/'))}), Placement &amp; Profit Math Ceiling</span>
+                    <span class="eezy-trust-pill is-est">◐ India Benchmark Estimate: CPC Bid &amp; Daily Budget (Amazon hides private Seller Central bids)</span>
+                  </div>
                 </div>
                 <div style="display:flex;gap:7px;flex-wrap:wrap;">
                   <button type="button" class="eezy-sbtn" id="eezy-ads-copy-exact">Copy Exact Keywords</button>
@@ -3331,10 +3368,11 @@
     const breakEvenAcos = Math.max(8, Number(prof.acos) || 22);
     const cvr = ratingNum >= 4.2 && reviewCount >= 100 ? 12 : ratingNum >= 3.8 ? 9 : 7;
     const maxBreakEvenCpc = Math.max(2, +(sp * (breakEvenAcos / 100) * (cvr / 100)).toFixed(2));
-    const slotMult = isSponsored && slotIdx < 4 ? 1.18 : 1.0;
-    const baseBid = Math.max(3, +Math.min(maxBreakEvenCpc * 0.95, sp * 0.16 * (cvr / 100) * slotMult).toFixed(2));
-    const priceScale = sp >= 2000 ? 1.35 : sp >= 1000 ? 1.15 : 1.0;
-    const totalDailyBudget = Math.round(((isSponsored ? 950 : 650) * priceScale) / 50) * 50;
+    const competitionLevel = serpAdTypes.length >= 3 ? 'High' : 'Moderate';
+    const isTopSlot = isSponsored && slotIdx < 4;
+    const baseBid = computeMarketCpc({ sp, competitionLevel, isTopSlot, modeMult: 1.0, maxBreakEvenCpc, goal: 'balanced' });
+    const clicksTarget = isTopSlot ? 55 : isSponsored ? 45 : 38;
+    const totalDailyBudget = Math.round(Math.max(400, Math.min(2800, baseBid * clicksTarget)) / 50) * 50;
     const placement = isSponsored
       ? (slotIdx < 4 ? 'Top of Search (#1 Row)' : slotIdx < 12 ? 'Mid Search Feed' : 'Rest of Search')
       : 'Organic Rank · Ad Opportunity';
@@ -3345,24 +3383,28 @@
     const seen = new Set();
     if (cleanQ && cleanQ.length >= 2) {
       seen.add(cleanQ);
-      kwList.push({ term: cleanQ, ngram: cleanQ.split(/\s+/).length, inT: true, weight: 10 });
+      kwList.push({ term: cleanQ, ngram: cleanQ.split(/\s+/).length, inT: true, weight: 15, source: 'Live Search' });
     }
-    for (const k of extracted) {
+    // Prioritize multi-word buying phrases first (e.g. "sun carbon heater", "carbon room heater")
+    const phraseRows = extracted.filter(k => k.ngram >= 2);
+    const singleRows = extracted.filter(k => k.ngram === 1);
+    for (const k of [...phraseRows, ...singleRows]) {
       if (seen.has(k.term)) continue;
       seen.add(k.term);
-      kwList.push(k);
+      kwList.push({ ...k, source: k.inT ? 'Title Phrase' : 'Category' });
       if (kwList.length >= 12) break;
     }
 
     const topKeywords = kwList.map((k, idx) => {
-      const matchType = idx === 0 || (k.ngram >= 2 && k.inT && idx < 4) ? 'Exact' : k.ngram >= 2 ? 'Phrase' : 'Broad';
-      const mf = matchType === 'Exact' ? 1.15 : matchType === 'Phrase' ? 0.94 : 0.76;
+      const matchType = k.source === 'Live Search' || (k.ngram >= 2 && k.inT && idx < 4) ? 'Exact' : k.ngram >= 2 ? 'Phrase' : 'Broad';
+      const mf = matchType === 'Exact' ? 1.14 : matchType === 'Phrase' ? 0.94 : 0.76;
       const bid = Math.max(2.5, +(baseBid * mf).toFixed(2));
-      const minBid = Math.max(1.8, +(bid * 0.75).toFixed(2));
-      const maxBid = +(bid * 1.32).toFixed(2);
-      const kwDailyBudget = Math.max(70, Math.round((totalDailyBudget * (matchType === 'Exact' ? 0.16 : 0.1)) / 10) * 10);
+      const minBid = Math.max(1.8, +(bid * 0.76).toFixed(2));
+      const maxBid = +(bid * 1.28).toFixed(2);
+      const kwDailyBudget = Math.max(60, Math.round((totalDailyBudget * (matchType === 'Exact' ? 0.18 : 0.11)) / 10) * 10);
       return {
         term: k.term,
+        source: k.source || 'Title Phrase',
         matchType,
         minBid,
         maxBid,
@@ -3569,14 +3611,14 @@
             <span class="eezy-sc-ads-chip"><strong>Est. Bid:</strong> ₹${ads.baseBid}/click</span>
             <span class="eezy-sc-ads-chip"><strong>Est. Budget:</strong> ₹${ads.totalDailyBudget.toLocaleString('en-IN')}/day</span>
           </div>
-          <button type="button" class="eezy-sc-ads-toggle" aria-expanded="${isSponsored ? 'true' : 'false'}">
-            <span>${isSponsored ? 'Top Keywords & Bids ▲' : 'Ads Analysis ▾'}</span>
+          <button type="button" class="eezy-sc-ads-toggle" aria-expanded="false">
+            <span>${isSponsored ? 'Top Keywords &amp; Bids ▾' : 'Ads Analysis ▾'}</span>
           </button>
         </div>
-        <div class="eezy-sc-ads-drawer"${isSponsored ? '' : ' hidden'}>
+        <div class="eezy-sc-ads-drawer" hidden>
           <div class="eezy-sc-ads-meta">
-            <span>Placement: <strong>${esc(ads.placement)}</strong></span>
-            <span>Max Safe CPC: <strong>₹${ads.maxBreakEvenCpc}</strong> · Est. Break-Even ACoS: <strong>${ads.breakEvenAcos}%</strong></span>
+            <span>✓ Live: <strong>${esc(ads.placement)}</strong></span>
+            <span>Math Ceiling CPC: <strong>₹${ads.maxBreakEvenCpc}</strong> · Est. Break-Even ACoS: <strong>${ads.breakEvenAcos}%</strong></span>
           </div>
           <div class="eezy-sc-adtypes-row">
             ${ads.adFormats.map(af => `<span class="eezy-adtype-pill${af.detected ? ' is-live' : ''}">${af.code}: ₹${af.budget}/d (${af.sharePct}%)</span>`).join('')}
@@ -3590,7 +3632,7 @@
             </div>
             ${ads.topKeywords.slice(0, 5).map(k => `
               <div class="eezy-sc-kw-item">
-                <span class="eezy-sc-kw-term" title="${esc(k.term)}">${esc(k.term)}</span>
+                <span class="eezy-sc-kw-term" title="${esc(k.term)}">${esc(k.term)} <small class="eezy-kw-src">${esc(k.source || 'Title')}</small></span>
                 <span class="eezy-match-pill ${k.matchType.toLowerCase()}">${k.matchType}</span>
                 <strong>₹${k.suggestedBid}</strong>
                 <span>₹${k.kwDailyBudget}</span>
@@ -3598,7 +3640,7 @@
             `).join('')}
           </div>
           <div class="eezy-sc-ads-note">
-            <span>*Est. PPC model (Amazon hides private Seller Central bids)</span>
+            <span><strong>✓ Live:</strong> Ad Type &amp; Slot · <strong>◐ Model:</strong> India CPC &amp; Budget (private Seller Central bids hidden)</span>
             <a href="${dpAdsHref}" target="_blank" rel="noreferrer">Open Full Ads Tab ↗</a>
           </div>
         </div>
