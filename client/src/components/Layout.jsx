@@ -165,14 +165,7 @@ export default function Layout({
             )}
           </div>
         ) : (
-          <div className="topbar-center-spacer">
-            {activeNavLabel && (
-              <span className="topbar-context-pill">
-                <span className="topbar-ws-dot" aria-hidden="true" />
-                {activeNavLabel}
-              </span>
-            )}
-          </div>
+          <div className="topbar-center-spacer" />
         )}
 
         <div className="topbar-right">
