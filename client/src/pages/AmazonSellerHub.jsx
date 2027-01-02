@@ -88,11 +88,6 @@ const EXTENSION_FEATURES = [
     desc: 'Parses live pincode delivery promise dates, Buy Box seller, transit days, and state-wise coverage — zero estimated data.',
   },
   {
-    tag: 'ADS & PPC',
-    title: 'Ads & Keyword Bid Planner',
-    desc: 'Estimates Exact, Phrase & Broad keyword bids (₹), recommended campaign daily budgets, break-even CPC, negative keyword guardrails & competitor ASIN targeting.',
-  },
-  {
     tag: 'REAL-TIME SYNC',
     title: 'Direct Eezylife Hub Sync',
     desc: 'Heartbeats active status, ASIN saves, and ETA checks back to this portal automatically every 60s and on every focus/save.',
@@ -338,164 +333,6 @@ function fmtInr(n) {
   return `₹${val.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 }
 
-function computeProductAdsModel(p, opts = {}) {
-  const prof = computeProfit(p);
-  const saved = p?.adsAnalysis && typeof p.adsAnalysis === 'object' ? p.adsAnalysis : null;
-  const sp = Number(prof.price) || Number(p?.sellingPrice) || 500;
-  const breakEvenAcos = Math.max(5, Number(prof.breakevenAcos) || Number(saved?.breakEvenAcos) || 22);
-  const targetAcos = Math.max(4, Math.min(80, Number(opts.targetAcos ?? saved?.targetAcos ?? 18)));
-  const cvrPct = Math.max(2, Math.min(35, Number(opts.cvrPct ?? saved?.cvrPct ?? (Number(p?.rating) >= 4.2 ? 12 : 9))));
-  const goal = opts.goal || 'balanced';
-  const modeMult = goal === 'launch' ? 1.22 : goal === 'profit' ? 0.82 : 1.0;
-
-  const maxBreakEvenCpc = Math.max(2, +(sp * (breakEvenAcos / 100) * (cvrPct / 100)).toFixed(2));
-  const tierBase = sp <= 450 ? 3.8 : sp <= 1000 ? 4.5 : sp <= 1900 ? 5.2 : sp <= 3200 ? 6.0 : sp <= 6000 ? 7.4 : 9.2;
-  const compMult = saved?.competitionLevel === 'High' ? 1.12 : saved?.competitionLevel === 'Low' ? 0.88 : 1.0;
-  const marketBid = Math.max(2.0, +Math.min(goal === 'launch' ? maxBreakEvenCpc * 1.05 : maxBreakEvenCpc * 0.85, tierBase * compMult * modeMult).toFixed(2));
-  const acosCap = Math.max(2.5, +(sp * (targetAcos / 100) * (cvrPct / 100) * modeMult).toFixed(2));
-  const suggestedBid = +Math.min(marketBid, Math.max(3.0, acosCap)).toFixed(2);
-
-  const bsr = Number(p?.bsr) || 0;
-  const baseBudget = bsr > 0 && bsr <= 500 ? 350 : bsr > 0 && bsr <= 3000 ? 250 : sp >= 2000 ? 250 : 200;
-  const estDailyBudget = Math.max(100, Math.round((baseBudget * modeMult) / 50) * 50);
-
-  const detectedAdTypes = Array.isArray(saved?.detectedAdTypes) && saved.detectedAdTypes.length
-    ? saved.detectedAdTypes
-    : [
-        'SP',
-        ...(p?.hasBrandStore ? ['SB'] : []),
-        ...(p?.hasVideo ? ['SBV'] : []),
-      ];
-
-  const spBudget = Math.round(estDailyBudget * 0.55);
-  const sbBudget = Math.max(100, Math.round(estDailyBudget * 0.20));
-  const sbvBudget = Math.max(100, Math.round(estDailyBudget * 0.15));
-  const sdBudget = Math.max(80, estDailyBudget - spBudget - sbBudget - sbvBudget);
-
-  const adFormats = [
-    {
-      code: 'SP',
-      name: 'Sponsored Products (SP)',
-      status: detectedAdTypes.includes('SP') ? 'Active / Core' : 'Core Campaign',
-      detected: detectedAdTypes.includes('SP'),
-      sharePct: 55,
-      budget: spBudget,
-      bidRange: `₹${Math.max(2, +(suggestedBid * 0.8).toFixed(1))} – ₹${+(suggestedBid * 1.25).toFixed(1)}`,
-      suggestedBid,
-      placement: 'Top of Search (+25%) & Product Pages',
-    },
-    {
-      code: 'SB',
-      name: 'Sponsored Brands (SB)',
-      status: p?.hasBrandStore ? 'Store Linked' : (detectedAdTypes.includes('SB') ? 'Detected' : 'Needs Store'),
-      detected: detectedAdTypes.includes('SB') || !!p?.hasBrandStore,
-      sharePct: 20,
-      budget: sbBudget,
-      bidRange: `₹${Math.max(3, +(suggestedBid * 1.05).toFixed(1))} – ₹${+(suggestedBid * 1.55).toFixed(1)}`,
-      suggestedBid: +(suggestedBid * 1.22).toFixed(2),
-      placement: 'Top-of-Search Brand Headline Banner',
-    },
-    {
-      code: 'SBV',
-      name: 'Sponsored Brands Video (SBV)',
-      status: p?.hasVideo ? 'Video Ready' : (detectedAdTypes.includes('SBV') ? 'Rivals Active' : 'Add Video'),
-      detected: detectedAdTypes.includes('SBV') || !!p?.hasVideo,
-      sharePct: 15,
-      budget: sbvBudget,
-      bidRange: `₹${Math.max(2.5, +(suggestedBid * 0.9).toFixed(1))} – ₹${+(suggestedBid * 1.38).toFixed(1)}`,
-      suggestedBid: +(suggestedBid * 1.12).toFixed(2),
-      placement: 'Mid-Search Auto-Play Video Slot',
-    },
-    {
-      code: 'SD',
-      name: 'Sponsored Display (SD)',
-      status: detectedAdTypes.includes('SD') ? 'Detected' : 'Retargeting + PAT',
-      detected: detectedAdTypes.includes('SD'),
-      sharePct: 10,
-      budget: sdBudget,
-      bidRange: `₹${Math.max(2, +(suggestedBid * 0.72).toFixed(1))} – ₹${+(suggestedBid * 1.08).toFixed(1)}`,
-      suggestedBid: +(suggestedBid * 0.88).toFixed(2),
-      placement: 'PDP Buy-Box Defense & Retargeting',
-    },
-  ];
-
-  // Build keyword list from saved extension terms, p.keywords, or title words
-  const seen = new Set();
-  const baseTerms = [];
-  if (saved?.searchQuery) {
-    const q = String(saved.searchQuery).trim().toLowerCase();
-    if (q) {
-      seen.add(q);
-      baseTerms.push({ term: q, matchType: 'Exact', priority: 'Core Winner' });
-    }
-  }
-  for (const row of (saved?.topKeywords || [])) {
-    const t = String(row?.term || '').trim().toLowerCase();
-    if (!t || seen.has(t)) continue;
-    seen.add(t);
-    baseTerms.push({ term: t, matchType: row.matchType, priority: row.priority });
-  }
-  for (const rawKw of (p?.keywords || [])) {
-    const t = String(rawKw || '').trim().toLowerCase();
-    if (!t || seen.has(t)) continue;
-    seen.add(t);
-    baseTerms.push({ term: t });
-  }
-  if (baseTerms.length < 10 && p?.title) {
-    const clauses = String(p.title).split(/[|,;/()\n]+/);
-    for (const c of clauses) {
-      const words = c.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
-      for (let i = 0; i < words.length - 1; i++) {
-        const bi = `${words[i]} ${words[i + 1]}`;
-        if (!seen.has(bi)) { seen.add(bi); baseTerms.push({ term: bi }); }
-        if (i < words.length - 2) {
-          const tri = `${words[i]} ${words[i + 1]} ${words[i + 2]}`;
-          if (!seen.has(tri)) { seen.add(tri); baseTerms.push({ term: tri }); }
-        }
-        if (baseTerms.length >= 16) break;
-      }
-      if (baseTerms.length >= 16) break;
-    }
-  }
-
-  const topKeywords = baseTerms.slice(0, 20).map((item, idx) => {
-    const wc = item.term.split(/\s+/).length;
-    const matchType = item.matchType || (wc >= 2 && idx < 6 ? 'Exact' : wc >= 2 ? 'Phrase' : 'Broad');
-    const mf = matchType === 'Exact' ? 1.14 : matchType === 'Phrase' ? 0.94 : 0.76;
-    const kBid = Math.max(2, +(suggestedBid * mf).toFixed(2));
-    const minBid = Math.max(1.5, +(kBid * 0.72).toFixed(2));
-    const maxBid = +(kBid * 1.32).toFixed(2);
-    const pool = matchType === 'Exact' ? estDailyBudget * 0.45 : matchType === 'Phrase' ? estDailyBudget * 0.35 : estDailyBudget * 0.20;
-    const kwDailyBudget = Math.max(60, Math.round((pool / (matchType === 'Exact' ? 5 : 6)) / 10) * 10);
-    return {
-      term: item.term,
-      matchType,
-      minBid,
-      maxBid,
-      suggestedBid: kBid,
-      kwDailyBudget,
-      estClicks: Math.max(3, Math.round(kwDailyBudget / kBid)),
-      priority: item.priority || (idx < 5 ? 'Core Winner' : idx < 12 ? 'Scale' : 'Test'),
-    };
-  });
-
-  return {
-    source: saved ? 'Extension Synced' : 'Live Hub Estimate',
-    detectedAdTypes,
-    placement: saved?.placement || 'Product & Search Placements',
-    competitionLevel: saved?.competitionLevel || 'Moderate',
-    searchQuery: saved?.searchQuery || '',
-    targetAcos,
-    cvrPct,
-    breakEvenAcos,
-    maxBreakEvenCpc,
-    suggestedBid,
-    estDailyBudget,
-    adFormats,
-    topKeywords,
-  };
-}
-
 export default function AmazonSellerHub({ user, employees = [], isAdmin = false, isVisible = true }) {
   const toast = useToast();
   const [products, setProducts] = useState(() => getCached('amazon:products', []));
@@ -511,8 +348,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
   const [stockFilter, setStockFilter] = useState('all'); // all | in_stock | out_of_stock
   const [brandSort, setBrandSort] = useState('name'); // name | most | lqs | alerts
   const [auditModalProduct, setAuditModalProduct] = useState(null);
-  const [auditModalTab, setAuditModalTab] = useState('overview'); // overview | ads | keywords
-  const [modalAdsOpts, setModalAdsOpts] = useState({ targetAcos: 18, cvrPct: 10, goal: 'balanced', matchFilter: 'all' });
+  const [auditModalTab, setAuditModalTab] = useState('overview'); // overview | keywords
 
   // Add / Edit ASIN modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -1764,44 +1600,6 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                       </div>
                     </div>
 
-                    {(() => {
-                      const adsQuick = computeProductAdsModel(p);
-                      return (
-                        <div
-                          className="amz-ads-quick-strip"
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => {
-                            setAuditModalProduct(p);
-                            setAuditModalTab('ads');
-                            setModalAdsOpts({
-                              targetAcos: p.adsAnalysis?.targetAcos ?? 18,
-                              cvrPct: p.adsAnalysis?.cvrPct ?? (Number(p.rating) >= 4.2 ? 12 : 9),
-                              goal: 'balanced',
-                              matchFilter: 'all',
-                            });
-                          }}
-                          onKeyDown={e => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              setAuditModalProduct(p);
-                              setAuditModalTab('ads');
-                            }
-                          }}
-                        >
-                          <div className="amz-ads-quick-top">
-                            <span>Ads Model ({adsQuick.detectedAdTypes.join(' · ')})</span>
-                            <strong>Ads Intel &rarr;</strong>
-                          </div>
-                          <div className="amz-ads-quick-vals">
-                            <span>Est. Market CPC: <strong>₹{adsQuick.suggestedBid}</strong></span>
-                            <span>Camp. Budget: <strong>₹{adsQuick.estDailyBudget.toLocaleString('en-IN')}/d</strong></span>
-                            <span>Kw: <strong>{adsQuick.topKeywords.length}</strong></span>
-                          </div>
-                        </div>
-                      );
-                    })()}
-
                     <div className="amz-card-foot">
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <button
@@ -1810,31 +1608,9 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                           onClick={() => {
                             setAuditModalProduct(p);
                             setAuditModalTab('overview');
-                            setModalAdsOpts({
-                              targetAcos: p.adsAnalysis?.targetAcos ?? 18,
-                              cvrPct: p.adsAnalysis?.cvrPct ?? (Number(p.rating) >= 4.2 ? 12 : 9),
-                              goal: 'balanced',
-                              matchFilter: 'all',
-                            });
                           }}
                         >
                           Full Audit
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => {
-                            setAuditModalProduct(p);
-                            setAuditModalTab('ads');
-                            setModalAdsOpts({
-                              targetAcos: p.adsAnalysis?.targetAcos ?? 18,
-                              cvrPct: p.adsAnalysis?.cvrPct ?? (Number(p.rating) >= 4.2 ? 12 : 9),
-                              goal: 'balanced',
-                              matchFilter: 'all',
-                            });
-                          }}
-                        >
-                          Ads Intel
                         </button>
                         <button
                           type="button"
@@ -3225,9 +3001,6 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                 <button type="button" className={`tab-btn${auditModalTab === 'overview' ? ' active' : ''}`} onClick={() => setAuditModalTab('overview')}>
                   Overview &amp; LQI ({apLqs.score}/100)
                 </button>
-                <button type="button" className={`tab-btn${auditModalTab === 'ads' ? ' active' : ''}`} onClick={() => setAuditModalTab('ads')}>
-                  Ads &amp; PPC Intel
-                </button>
                 <button type="button" className={`tab-btn${auditModalTab === 'keywords' ? ' active' : ''}`} onClick={() => setAuditModalTab('keywords')}>
                   Keywords &amp; Bullets ({(ap.keywords || []).length})
                 </button>
@@ -3298,199 +3071,6 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
                     </div>
                   </>
                 )}
-
-                {auditModalTab === 'ads' && (() => {
-                  const apAds = computeProductAdsModel(ap, modalAdsOpts);
-                  const visibleAdsKw = apAds.topKeywords.filter(k => modalAdsOpts.matchFilter === 'all' || k.matchType.toLowerCase() === modalAdsOpts.matchFilter);
-                  return (
-                    <div style={{ display: 'grid', gap: 12 }}>
-                      <div className="amz-ads-modal-banner">
-                        <div>
-                          <strong>Amazon.in Ads &amp; Bid Intelligence ({apAds.source})</strong>
-                          <div style={{ fontSize: 11.5, color: '#563054', marginTop: 2 }}>
-                            Placement: <strong>{apAds.placement}</strong> · Detected Formats: <strong>{apAds.detectedAdTypes.join(', ')}</strong>{apAds.searchQuery ? ` · Matched Search: "${apAds.searchQuery}"` : ''}
-                          </div>
-                          <div className="amz-ads-trust-row">
-                            <span className="amz-trust-pill is-fact">✓ Live Verified: Best Seller / Ad Formats &amp; Break-Even Math ({apAds.breakEvenAcos}% ACoS)</span>
-                            <span className="amz-trust-pill is-est">◐ India Benchmark Estimate: CPC Bid &amp; Daily Budget (Amazon hides private Seller Central console bids)</span>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-primary"
-                          onClick={() => {
-                            const exactTerms = apAds.topKeywords.filter(k => k.matchType === 'Exact').map(k => k.term);
-                            navigator.clipboard?.writeText(exactTerms.join('\n'));
-                            toast?.success(`Copied ${exactTerms.length} Exact target keywords!`);
-                          }}
-                        >
-                          Copy Exact Keywords
-                        </button>
-                      </div>
-
-                      <div className="amz-ads-modal-ctrls" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-                        <label>
-                          <span>Target ACoS (%)</span>
-                          <input
-                            type="number"
-                            min="4"
-                            max="80"
-                            value={modalAdsOpts.targetAcos}
-                            onChange={e => setModalAdsOpts(o => ({ ...o, targetAcos: Number(e.target.value) || 18 }))}
-                          />
-                        </label>
-                        <label>
-                          <span>Est. CVR (%)</span>
-                          <input
-                            type="number"
-                            min="2"
-                            max="35"
-                            step="0.5"
-                            value={modalAdsOpts.cvrPct}
-                            onChange={e => setModalAdsOpts(o => ({ ...o, cvrPct: Number(e.target.value) || 10 }))}
-                          />
-                        </label>
-                        <label>
-                          <span>Strategy</span>
-                          <select
-                            value={modalAdsOpts.goal}
-                            onChange={e => setModalAdsOpts(o => ({ ...o, goal: e.target.value }))}
-                          >
-                            <option value="balanced">Balanced Scale</option>
-                            <option value="launch">Aggressive Launch</option>
-                            <option value="profit">Profit Defense</option>
-                          </select>
-                        </label>
-                      </div>
-
-                      {Array.isArray(ap.adsAnalysis?.reverseChecks) && ap.adsAnalysis.reverseChecks.length > 0 && (
-                        <div>
-                          <strong style={{ fontSize: 13 }}>
-                            Live Competitor Ad Scan ({ap.adsAnalysis.reverseChecks.length} Keywords Checked on Amazon.in)
-                          </strong>
-                          <div className="table-wrap" style={{ marginTop: 8 }}>
-                            <table className="data-table">
-                              <thead>
-                                <tr>
-                                  <th>Keyword</th>
-                                  <th>Ad Status</th>
-                                  <th>Organic Rank</th>
-                                  <th>Page-1 Ads</th>
-                                  <th>Counter-Ad Strategy</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {ap.adsAnalysis.reverseChecks.map((rc, ri) => (
-                                  <tr key={`${rc.keyword}-${ri}`}>
-                                    <td><strong>{rc.keyword}</strong></td>
-                                    <td>
-                                      {rc.isSponsored ? (
-                                        <span className="badge pending">● Sponsored #{rc.sponsoredPos}</span>
-                                      ) : (
-                                        <span className="badge">No Ad Seen</span>
-                                      )}
-                                    </td>
-                                    <td>{rc.organicPos > 0 ? `#${rc.organicPos}` : '—'}</td>
-                                    <td>{rc.totalSpAds} SP · {(rc.adFormats || ['SP']).join('/')}</td>
-                                    <td style={{ fontSize: 12 }}>{rc.counterAction}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="amz-metrics-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-                        <div>
-                          <small>Est. Daily Budget</small>
-                          <strong>{fmtInr(apAds.estDailyBudget)}/day</strong>
-                        </div>
-                        <div>
-                          <small>Suggested Target Bid</small>
-                          <strong>{fmtInr(apAds.suggestedBid)} / click</strong>
-                        </div>
-                        <div>
-                          <small>Max Break-Even CPC</small>
-                          <strong style={{ color: '#047857' }}>{fmtInr(apAds.maxBreakEvenCpc)} / click</strong>
-                        </div>
-                        <div>
-                          <small>Break-Even ACoS Ceiling</small>
-                          <strong>{apAds.breakEvenAcos}%</strong>
-                        </div>
-                      </div>
-
-                      <div>
-                        <strong style={{ fontSize: 13 }}>Ad Types Breakdown (SP · SB · SBV · SD)</strong>
-                        <div className="amz-adformats-grid" style={{ marginTop: 8 }}>
-                          {apAds.adFormats.map(af => (
-                            <div key={af.code} className={`amz-adformat-card${af.detected ? ' is-detected' : ''}`}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                                <strong>{af.name}</strong>
-                                <span className={`badge ${af.detected ? 'completed' : 'info'}`}>{af.status}</span>
-                              </div>
-                              <div style={{ fontSize: 17, fontWeight: 800, color: '#563054' }}>
-                                {fmtInr(af.budget)} <small style={{ fontSize: 11, fontWeight: 600 }}>/ day ({af.sharePct}%)</small>
-                              </div>
-                              <div style={{ fontSize: 11.5, color: '#047857', fontWeight: 700 }}>Bid Range: {af.bidRange}</div>
-                              <div style={{ fontSize: 11, color: '#64748b' }}>{af.placement}</div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-                          <strong style={{ fontSize: 13 }}>Top Targeting Keywords &amp; Bid Plan ({visibleAdsKw.length})</strong>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {['all', 'exact', 'phrase', 'broad'].map(m => (
-                              <button
-                                key={m}
-                                type="button"
-                                className={`chip${modalAdsOpts.matchFilter === m ? ' active' : ''}`}
-                                onClick={() => setModalAdsOpts(o => ({ ...o, matchFilter: m }))}
-                              >
-                                {m === 'all' ? 'All' : m.charAt(0).toUpperCase() + m.slice(1)}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        {visibleAdsKw.length === 0 ? (
-                          <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No keywords in this match filter.</div>
-                        ) : (
-                          <div className="table-wrap">
-                            <table className="data-table">
-                              <thead>
-                                <tr>
-                                  <th>Keyword</th>
-                                  <th>Match</th>
-                                  <th style={{ textAlign: 'right' }}>Bid Range</th>
-                                  <th style={{ textAlign: 'right' }}>Suggested Bid</th>
-                                  <th style={{ textAlign: 'right' }}>Daily Budget</th>
-                                  <th style={{ textAlign: 'center' }}>Est. Clicks/d</th>
-                                  <th>Priority</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {visibleAdsKw.map((k, idx) => (
-                                  <tr key={`${k.term}-${idx}`}>
-                                    <td><strong>{k.term}</strong></td>
-                                    <td><span className="badge info">{k.matchType}</span></td>
-                                    <td style={{ textAlign: 'right' }}>₹{k.minBid} – ₹{k.maxBid}</td>
-                                    <td style={{ textAlign: 'right' }}><strong>₹{k.suggestedBid}</strong></td>
-                                    <td style={{ textAlign: 'right' }}><strong>₹{k.kwDailyBudget}/d</strong></td>
-                                    <td style={{ textAlign: 'center' }}>~{k.estClicks}</td>
-                                    <td><span className={`badge ${k.priority === 'Core Winner' ? 'completed' : 'pending'}`}>{k.priority}</span></td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
 
                 {auditModalTab === 'keywords' && (
                   <>

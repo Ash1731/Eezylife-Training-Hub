@@ -104,61 +104,6 @@ function cleanStrings(raw, max = 30) {
     .slice(0, max);
 }
 
-function cleanAdsAnalysis(raw) {
-  if (!raw || typeof raw !== 'object') return undefined;
-  return {
-    detectedAdTypes: cleanStrings(raw.detectedAdTypes, 6).map(s => s.slice(0, 12)),
-    placement: String(raw.placement || '').trim().slice(0, 80),
-    competitionLevel: String(raw.competitionLevel || '').trim().slice(0, 24),
-    searchQuery: String(raw.searchQuery || '').trim().slice(0, 120),
-    targetAcos: cleanNum(raw.targetAcos, 18),
-    cvrPct: cleanNum(raw.cvrPct, 10),
-    breakEvenAcos: cleanNum(raw.breakEvenAcos, 22),
-    maxBreakEvenCpc: cleanNum(raw.maxBreakEvenCpc, 0),
-    suggestedBid: cleanNum(raw.suggestedBid, 0),
-    estDailyBudget: cleanNum(raw.estDailyBudget, 0),
-    adFormats: Array.isArray(raw.adFormats)
-      ? raw.adFormats.slice(0, 6).map(f => ({
-          code: String(f?.code || '').trim().slice(0, 8),
-          name: String(f?.name || '').trim().slice(0, 60),
-          status: String(f?.status || '').trim().slice(0, 40),
-          detected: !!f?.detected,
-          sharePct: cleanNum(f?.sharePct, 0),
-          budget: cleanNum(f?.budget, 0),
-          bidRange: String(f?.bidRange || '').trim().slice(0, 40),
-          suggestedBid: cleanNum(f?.suggestedBid, 0),
-          placement: String(f?.placement || '').trim().slice(0, 80),
-          note: String(f?.note || '').trim().slice(0, 180),
-        }))
-      : [],
-    topKeywords: Array.isArray(raw.topKeywords)
-      ? raw.topKeywords.slice(0, 30).map(k => ({
-          term: String(k?.term || '').trim().slice(0, 80),
-          matchType: String(k?.matchType || 'Exact').trim().slice(0, 16),
-          minBid: cleanNum(k?.minBid, 0),
-          maxBid: cleanNum(k?.maxBid, 0),
-          suggestedBid: cleanNum(k?.suggestedBid, 0),
-          kwDailyBudget: cleanNum(k?.kwDailyBudget, 0),
-          estClicks: cleanNum(k?.estClicks, 0),
-          priority: String(k?.priority || 'Scale').trim().slice(0, 24),
-        })).filter(k => k.term)
-      : [],
-    reverseChecks: Array.isArray(raw.reverseChecks)
-      ? raw.reverseChecks.slice(0, 15).map(r => ({
-          keyword: String(r?.keyword || '').trim().slice(0, 80),
-          isSponsored: !!r?.isSponsored,
-          sponsoredPos: cleanNum(r?.sponsoredPos, 0),
-          organicPos: cleanNum(r?.organicPos, 0),
-          totalSpAds: cleanNum(r?.totalSpAds, 0),
-          adFormats: cleanStrings(r?.adFormats, 6).map(s => s.slice(0, 8)),
-          estBid: cleanNum(r?.estBid, 0),
-          counterAction: String(r?.counterAction || '').trim().slice(0, 140),
-          checkedAt: String(r?.checkedAt || '').trim().slice(0, 24),
-        })).filter(r => r.keyword)
-      : [],
-  };
-}
-
 // List all tracked Amazon.in client ASINs (shared across team)
 router.get('/', async (req, res) => {
   const items = await AmazonProduct.find()
@@ -470,7 +415,6 @@ router.post('/', async (req, res) => {
       bullets: cleanStrings(req.body.bullets, 5),
       description: String(req.body.description || '').trim(),
       keywords: cleanStrings(req.body.keywords, 50),
-      adsAnalysis: cleanAdsAnalysis(req.body.adsAnalysis),
       notes: String(req.body.notes || '').trim(),
     };
 
@@ -484,9 +428,6 @@ router.post('/', async (req, res) => {
       if (req.body.isBestSeller === undefined && existing.isBestSeller) {
         fields.isBestSeller = existing.isBestSeller;
         fields.bestSellerBadge = existing.bestSellerBadge || fields.bestSellerBadge;
-      }
-      if (!fields.adsAnalysis && existing.adsAnalysis) {
-        fields.adsAnalysis = existing.adsAnalysis;
       }
       if (fields.mrp === 0 && Number(existing.mrp) > 0) {
         fields.mrp = existing.mrp;
@@ -610,7 +551,6 @@ router.patch('/:id', async (req, res) => {
     if (req.body.bullets !== undefined) item.bullets = cleanStrings(req.body.bullets, 5);
     if (req.body.description !== undefined) item.description = String(req.body.description || '').trim();
     if (req.body.keywords !== undefined) item.keywords = cleanStrings(req.body.keywords, 50);
-    if (req.body.adsAnalysis !== undefined) item.adsAnalysis = cleanAdsAnalysis(req.body.adsAnalysis);
     if (req.body.notes !== undefined) item.notes = String(req.body.notes || '').trim();
 
     await item.save();

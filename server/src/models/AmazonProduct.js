@@ -13,58 +13,6 @@ const deliveryTimelineSchema = new mongoose.Schema({
   checkedAt: { type: String, trim: true, default: '' },
 }, { _id: false });
 
-const adsKeywordSchema = new mongoose.Schema({
-  term: { type: String, trim: true, default: '' },
-  matchType: { type: String, trim: true, default: 'Exact' },
-  minBid: { type: Number, default: 0 },
-  maxBid: { type: Number, default: 0 },
-  suggestedBid: { type: Number, default: 0 },
-  kwDailyBudget: { type: Number, default: 0 },
-  estClicks: { type: Number, default: 0 },
-  priority: { type: String, trim: true, default: 'Scale' },
-}, { _id: false });
-
-const adsFormatSchema = new mongoose.Schema({
-  code: { type: String, trim: true, default: '' },
-  name: { type: String, trim: true, default: '' },
-  status: { type: String, trim: true, default: '' },
-  detected: { type: Boolean, default: false },
-  sharePct: { type: Number, default: 0 },
-  budget: { type: Number, default: 0 },
-  bidRange: { type: String, trim: true, default: '' },
-  suggestedBid: { type: Number, default: 0 },
-  placement: { type: String, trim: true, default: '' },
-  note: { type: String, trim: true, default: '' },
-}, { _id: false });
-
-const reverseAdCheckSchema = new mongoose.Schema({
-  keyword: { type: String, trim: true, default: '' },
-  isSponsored: { type: Boolean, default: false },
-  sponsoredPos: { type: Number, default: 0 },
-  organicPos: { type: Number, default: 0 },
-  totalSpAds: { type: Number, default: 0 },
-  adFormats: { type: [String], default: [] },
-  estBid: { type: Number, default: 0 },
-  counterAction: { type: String, trim: true, default: '' },
-  checkedAt: { type: String, trim: true, default: '' },
-}, { _id: false });
-
-const adsAnalysisSchema = new mongoose.Schema({
-  detectedAdTypes: { type: [String], default: [] },
-  placement: { type: String, trim: true, default: '' },
-  competitionLevel: { type: String, trim: true, default: '' },
-  searchQuery: { type: String, trim: true, default: '' },
-  targetAcos: { type: Number, default: 18 },
-  cvrPct: { type: Number, default: 10 },
-  breakEvenAcos: { type: Number, default: 22 },
-  maxBreakEvenCpc: { type: Number, default: 0 },
-  suggestedBid: { type: Number, default: 0 },
-  estDailyBudget: { type: Number, default: 0 },
-  adFormats: { type: [adsFormatSchema], default: [] },
-  topKeywords: { type: [adsKeywordSchema], default: [] },
-  reverseChecks: { type: [reverseAdCheckSchema], default: [] },
-}, { _id: false });
-
 const amazonProductSchema = new mongoose.Schema({
   brandName: { type: String, required: true, trim: true },
   asin: { type: String, required: true, uppercase: true, trim: true },
@@ -108,7 +56,6 @@ const amazonProductSchema = new mongoose.Schema({
   bullets: { type: [String], default: [] },
   description: { type: String, default: '', trim: true },
   keywords: { type: [String], default: [] },
-  adsAnalysis: { type: adsAnalysisSchema, default: undefined },
   notes: { type: String, default: '', trim: true },
   owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
 }, { timestamps: true });
