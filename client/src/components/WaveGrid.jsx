@@ -79,3 +79,17 @@ export default function WaveGrid({
 
   return <canvas ref={canvasRef} className="wave-grid-canvas" aria-hidden="true" />;
 }
+
+export function DarkWave({
+  color = 'rgba(220, 185, 218, 0.52)',
+  spacing = 22,
+  amplitude = 6,
+  speed = 0.0014,
+  dotSize = 1.4,
+}) {
+  return (
+    <div className="dark-wave-clip" aria-hidden="true">
+      <WaveGrid color={color} spacing={spacing} amplitude={amplitude} speed={speed} dotSize={dotSize} />
+    </div>
+  );
+}

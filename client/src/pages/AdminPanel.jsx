@@ -16,6 +16,7 @@ import AccountManagers from './AccountManagers.jsx';
 import BrandMeetings from './BrandMeetings.jsx';
 import AmazonSellerHub from './AmazonSellerHub.jsx';
 import AccountAudit from './AccountAudit.jsx';
+import { DarkWave } from '../components/WaveGrid.jsx';
 import { exportStyledTableWorkbook } from '../utils/excelExport.js';
 import {
   IconCheckCircle,
@@ -1137,6 +1138,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       {section === 'employees' && (
         <div style={{ display: 'grid', gap: 18 }}>
           <div className="amz-hub-hero">
+            <DarkWave />
             <div className="amz-hub-hero-left">
               <div className="amz-hub-badges">
                 <span className="amz-hub-badge-main">Eezylife Systems · Team Directory</span>
@@ -1214,6 +1216,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
                 onClick={e => e.stopPropagation()}
               >
                 <div className="emp-reg-head">
+                  <DarkWave />
                   <div className="emp-reg-head-left">
                     <span className="emp-reg-head-icon">
                       <IconUsers size={20} />
@@ -1583,6 +1586,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       {section === 'library' && (
         <div style={{ display: 'grid', gap: 18 }}>
           <div className="amz-hub-hero">
+            <DarkWave />
             <div className="amz-hub-hero-left">
               <div className="amz-hub-badges">
                 <span className="amz-hub-badge-main">Eezylife Systems · Content Hub</span>
@@ -1790,6 +1794,7 @@ export default function AdminPanel({ user, onLogout, onPasswordChanged }) {
       {section === 'create' && (
         <div style={{ display: 'grid', gap: 18 }}>
           <div className="amz-hub-hero">
+            <DarkWave />
             <div className="amz-hub-hero-left">
               <div className="amz-hub-badges">
                 <span className="amz-hub-badge-main">Eezylife Systems · Publish Session</span>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
+import { DarkWave } from '../components/WaveGrid.jsx';
 import {
   IconCheckCircle,
   IconAlertTriangle,
@@ -1057,6 +1058,7 @@ export default function AccountAudit({ user, employees = [], isAdmin = false, is
     <div className="aa-wrap">
       {/* Hero Banner */}
       <div className="aa-hero card">
+        <DarkWave />
         <div className="aa-hero-left">
           <div className="aa-hero-badge">Eezylife Systems · Seller Intelligence</div>
           <h1>Account Audit</h1>

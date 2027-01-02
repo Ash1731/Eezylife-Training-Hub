@@ -4,6 +4,7 @@ import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
+import { DarkWave } from '../components/WaveGrid.jsx';
 import { exportStyledTableWorkbook } from '../utils/excelExport.js';
 import {
   IconCalendar,
@@ -833,6 +834,7 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
   return (
     <div style={{ display: 'grid', gap: 18 }}>
       <div className="amz-hub-hero">
+        <DarkWave />
         <div className="amz-hub-hero-left">
           <div className="amz-hub-badges">
             <span className="amz-hub-badge-main">Eezylife Systems · Client Cadence</span>

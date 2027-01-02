@@ -5,7 +5,7 @@ import { IconSearch, IconLogout, IconEye, IconEyeOff, IconMenu, IconX, IconChevr
 import { initialsOf } from './VideoCard.jsx';
 import { Alert, useToast } from './Toast.jsx';
 import ProfileModal from './ProfileModal.jsx';
-import WaveGrid from './WaveGrid.jsx';
+import WaveGrid, { DarkWave } from './WaveGrid.jsx';
 
 export default function Layout({
   user,
@@ -116,10 +116,6 @@ export default function Layout({
 
   return (
     <>
-      <div className="global-wave-bg" aria-hidden="true">
-        <WaveGrid color="rgba(165, 107, 159, 0.34)" spacing={26} amplitude={8} speed={0.0011} dotSize={1.45} />
-      </div>
-
       <header className="topbar">
         <div className="topbar-left">
           {navItems.length > 0 && (
@@ -211,6 +207,7 @@ export default function Layout({
           onMouseDown={e => { if (e.target === e.currentTarget) setDrawerOpen(false); }}
         >
           <aside className="mobile-drawer" aria-label="Mobile navigation">
+            <DarkWave />
             <div className="mobile-drawer-head">
               <div className="sidebar-workspace" style={{ margin: 0, flex: 1 }}>
                 <span className="sidebar-ws-avatar">{initialsOf(user?.name)}</span>
@@ -267,6 +264,7 @@ export default function Layout({
       <div className="app-shell">
         {navItems.length > 0 && (
           <aside className={`sidebar${sidebarCollapsed ? ' is-collapsed' : ''}`} aria-label="Primary navigation">
+            <DarkWave />
             <div className="sidebar-top-row">
               <div
                 className="sidebar-workspace"
@@ -344,6 +342,7 @@ export default function Layout({
       </div>
 
       <footer className="app-footer-full">
+        <DarkWave spacing={24} amplitude={6} dotSize={1.35} />
         <div className="aff-inner">
           <div className="aff-brand-col">
             <div className="aff-brand-row">

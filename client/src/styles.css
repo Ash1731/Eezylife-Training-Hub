@@ -10186,10 +10186,7 @@ html, body {
 
 .app-footer,
 .app-footer-full {
-  background:
-    radial-gradient(rgba(242, 228, 243, 0.08) 1px, transparent 1px),
-    linear-gradient(125deg, #2e1a2e 0%, #4a2648 52%, #563054 100%);
-  background-size: 20px 20px, 100% 100%;
+  background: linear-gradient(125deg, #2e1a2e 0%, #4a2648 52%, #563054 100%);
   border-top: 2px solid #a56b9f;
   color: #f2e4f3;
   box-shadow: 0 -10px 30px -18px rgba(46, 26, 46, 0.45);
@@ -10393,10 +10390,7 @@ html, body {
   padding: 22px 26px;
   border-radius: 18px;
   color: #ffffff;
-  background:
-    radial-gradient(rgba(242, 228, 243, 0.12) 1px, transparent 1px),
-    linear-gradient(125deg, #2e1a2e 0%, #563054 48%, #7d4a78 82%, #a56b9f 100%);
-  background-size: 18px 18px, 100% 100%;
+  background: linear-gradient(125deg, #2e1a2e 0%, #563054 48%, #7d4a78 82%, #a56b9f 100%);
   border: 1.5px solid #d2a7c8;
   box-shadow: 0 16px 36px -16px rgba(86, 48, 84, 0.55);
 }
@@ -14082,10 +14076,7 @@ select {
 .sidebar {
   z-index: 90 !important;
   background-color: #2e1a2e;
-  background-image:
-    linear-gradient(180deg, rgba(165, 107, 159, 0.2) 0%, rgba(72, 36, 70, 0.55) 48%, rgba(36, 18, 36, 0.98) 100%),
-    radial-gradient(rgba(242, 228, 243, 0.06) 1px, transparent 1px);
-  background-size: 100% 100%, 20px 20px;
+  background-image: linear-gradient(180deg, rgba(165, 107, 159, 0.2) 0%, rgba(72, 36, 70, 0.55) 48%, rgba(36, 18, 36, 0.98) 100%);
   border-right: 1px solid rgba(210, 167, 200, 0.2);
   box-shadow: 6px 0 28px -18px rgba(46, 26, 46, 0.55);
 }
@@ -14556,27 +14547,42 @@ html, body {
   scrollbar-color: #d2a7c8 #faf4fa;
 }
 
-/* Global Animated Berry Plum Wave-Grid Background (Matches Login Page Everywhere) */
-.global-wave-bg {
-  position: fixed;
+/* Live WaveGrid Strictly Inside Dark Berry Plum Containers */
+.dark-wave-clip {
+  position: absolute;
   inset: 0;
-  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 88% 12%, rgba(210, 167, 200, 0.24) 0%, transparent 46%),
-    radial-gradient(circle at 14% 86%, rgba(165, 107, 159, 0.14) 0%, transparent 44%),
-    #faf6fb;
+  z-index: 0;
 }
 
-.app-shell {
+.mobile-drawer,
+.aa-hero,
+.amz-ext-hero,
+.emp-reg-head {
   position: relative;
-  z-index: 1;
 }
 
-.main-content {
+.aa-hero,
+.aa-report-banner,
+.amz-ext-hero {
+  background: linear-gradient(125deg, #2e1a2e 0%, #563054 48%, #7d4a78 82%, #a56b9f 100%);
+}
+
+.emp-reg-head {
+  background: linear-gradient(125deg, #2e1a2e 0%, #563054 55%, #7d4a78 100%);
+}
+
+.sidebar > *:not(.dark-wave-clip),
+.mobile-drawer > *:not(.dark-wave-clip),
+.app-footer-full > *:not(.dark-wave-clip),
+.amz-hub-hero > *:not(.dark-wave-clip),
+.aa-hero > *:not(.dark-wave-clip),
+.amz-ext-hero > *:not(.dark-wave-clip),
+.emp-reg-head > *:not(.dark-wave-clip) {
   position: relative;
   z-index: 1;
-  background: transparent !important;
 }
 
 .app-footer-full {

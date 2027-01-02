@@ -4,6 +4,7 @@ import api, { getCached, setCached } from '../api.js';
 import Layout from '../components/Layout.jsx';
 import VideoCard, { initialsOf } from '../components/VideoCard.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
+import { DarkWave } from '../components/WaveGrid.jsx';
 import {
   IconArrowLeft,
   IconGlobe,
@@ -118,6 +119,7 @@ export default function Feed({ user, onLogout, onPasswordChanged }) {
     >
       <div style={{ display: 'grid', gap: 18, marginBottom: 18 }}>
         <div className="amz-hub-hero">
+          <DarkWave />
           <div className="amz-hub-hero-left">
             <div className="amz-hub-badges">
               <span className="amz-hub-badge-main">Eezylife Systems · Learning Hub</span>

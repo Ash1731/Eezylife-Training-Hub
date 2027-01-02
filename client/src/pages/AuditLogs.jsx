@@ -3,6 +3,7 @@ import api, { getCached, setCached } from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
+import { DarkWave } from '../components/WaveGrid.jsx';
 import { IconDownload, IconSearch, IconTrash } from '../components/Icons.jsx';
 import { exportStyledTableWorkbook } from '../utils/excelExport.js';
 
@@ -171,6 +172,7 @@ export default function AuditLogs({ search = '' }) {
     <div className="audit-section" style={{ display: 'grid', gap: 18 }}>
       {/* Branded Berry Plum Hero matching the rest of the Admin Suite */}
       <div className="amz-hub-hero">
+        <DarkWave />
         <div className="amz-hub-hero-left">
           <div className="amz-hub-badges">
             <span className="amz-hub-badge-main">Eezylife Systems · Activity Trail</span>

@@ -6,6 +6,7 @@ import ConfirmModal from '../components/ConfirmModal.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
 import CompetitorAnalysisWorkspace from '../components/CompetitorAnalysisWorkspace.jsx';
 import { exportSettlementWorkbook, exportStyledTableWorkbook } from '../utils/excelExport.js';
+import { DarkWave } from '../components/WaveGrid.jsx';
 import {
   IconCheckCircle,
   IconDownload,
@@ -1005,6 +1006,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
     <div style={{ display: 'grid', gap: 18 }}>
       {/* Interactive Berry Plum Hero Header */}
       <div className="amz-hub-hero">
+        <DarkWave />
         <div className="amz-hub-hero-left">
           <div className="amz-hub-badges">
             <span className="amz-hub-badge-main">Eezylife Extension Sync</span>
@@ -2526,6 +2528,7 @@ export default function AmazonSellerHub({ user, employees = [], isAdmin = false,
       {tab === 'extension' && (
         <div className="amz-ext-page">
           <section className="panel amz-ext-hero">
+            <DarkWave />
             <div className="amz-ext-hero-main">
               <div className="amz-ext-badges">
                 <span className="amz-ext-pill navy">

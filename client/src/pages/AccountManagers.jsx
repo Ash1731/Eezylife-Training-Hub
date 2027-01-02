@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import api from '../api.js';
 import { useToast } from '../components/Toast.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
+import { DarkWave } from '../components/WaveGrid.jsx';
 import { IconDownload, IconSearch, IconX, IconEdit } from '../components/Icons.jsx';
 
 const DESIGNATION_OPTIONS = [
@@ -390,6 +391,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
     <div className="acct-page-wrap">
       {/* Branded Berry Plum Hero matching Seller Hub & Account Audit */}
       <div className="amz-hub-hero">
+        <DarkWave />
         <div className="amz-hub-hero-left">
           <div className="amz-hub-badges">
             <span className="amz-hub-badge-main">Eezylife Systems · Team Portfolio</span>
