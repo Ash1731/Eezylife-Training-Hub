@@ -136,6 +136,11 @@ function presetDateValue(kind) {
   } else if (kind === 'tomorrow') {
     d.setDate(d.getDate() + 1);
     d.setHours(11, 0, 0, 0);
+  } else if (kind === 'nextMonday') {
+    const day = d.getDay();
+    const offset = day === 0 ? 1 : (8 - day);
+    d.setDate(d.getDate() + offset);
+    d.setHours(11, 0, 0, 0);
   } else if (kind === 'nextWeek') {
     d.setDate(d.getDate() + 7);
     d.setHours(11, 0, 0, 0);
@@ -145,6 +150,49 @@ function presetDateValue(kind) {
   }
   return toLocalInput(d);
 }
+
+function applyClockTime(localStr, hours, mins) {
+  const d = localStr ? new Date(localStr) : new Date(Date.now() + 24 * 60 * 60 * 1000);
+  if (Number.isNaN(d.getTime())) return '';
+  d.setHours(hours, mins, 0, 0);
+  return toLocalInput(d);
+}
+
+function getReminderPreviewDates(localStr) {
+  if (!localStr) return null;
+  const d = new Date(localStr);
+  if (Number.isNaN(d.getTime())) return null;
+  const prev = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+  const dayLabel = prev.toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' });
+  return { dayLabel };
+}
+
+const AGENDA_TEMPLATES = [
+  {
+    key: 'weekly_sync',
+    label: 'Weekly Sync',
+    agenda: 'Weekly marketplace sales, Buy Box health, ACoS & pending actions',
+    items: ['Review last 7-day sales & Buy Box share', 'Check Sponsored Ads spend & ACoS', 'Audit OOS / low-stock SKUs', 'Confirm next week priorities'],
+  },
+  {
+    key: 'ads_roas',
+    label: 'Ads & ROAS',
+    agenda: 'Campaign ROAS, keyword bids, search term harvesting & negative keywords',
+    items: ['Review top spending campaigns & ACoS', 'Add non-converting terms to negative list', 'Scale winning Exact keywords', 'Approve weekly ad budget'],
+  },
+  {
+    key: 'qcom_stock',
+    label: 'Quick Comm Stock',
+    agenda: 'Blinkit / Zepto / Instamart dark-store fill rate & PO replenishment',
+    items: ['Check dark-store availability & OOS SKUs', 'Review PO dispatch & fill-rate %', 'Plan visibility / top-banner promo slots'],
+  },
+  {
+    key: 'monthly_qbr',
+    label: 'Monthly QBR',
+    agenda: 'Monthly revenue growth, settlement payout, catalog LQI & next-month roadmap',
+    items: ['Present monthly GMV & net settlement', 'Review LQI / A+ / Storefront upgrades', 'Finalize next month launch & promo calendar'],
+  },
+];
 
 export default function BrandMeetings({ user, employees = [], isAdmin = false }) {
   const toast = useToast();
@@ -220,17 +268,29 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
     };
   }, [modalOpen, remarkTarget, saving, remarkSaving]);
 
-  const brandSuggestions = useMemo(() => {
+  const { brandSuggestions, brandOwnerMap } = useMemo(() => {
     const set = new Set();
-    for (const m of meetings) {
-      if (m.brandName?.trim()) set.add(m.brandName.trim());
-    }
+    const ownerLookup = new Map();
     for (const emp of employees) {
       for (const acct of emp.managedAccounts || []) {
-        if (acct.accountName?.trim()) set.add(acct.accountName.trim());
+        const bn = acct.accountName?.trim();
+        if (bn) {
+          set.add(bn);
+          if (!ownerLookup.has(bn.toLowerCase())) ownerLookup.set(bn.toLowerCase(), emp._id);
+        }
       }
     }
-    return Array.from(set).sort((a, b) => a.localeCompare(b)).slice(0, 12);
+    for (const m of meetings) {
+      const bn = m.brandName?.trim();
+      if (bn) {
+        set.add(bn);
+        if (m.owner?._id && !ownerLookup.has(bn.toLowerCase())) ownerLookup.set(bn.toLowerCase(), m.owner._id);
+      }
+    }
+    return {
+      brandSuggestions: Array.from(set).sort((a, b) => a.localeCompare(b)).slice(0, 14),
+      brandOwnerMap: ownerLookup,
+    };
   }, [meetings, employees]);
 
   const stats = useMemo(() => {
@@ -891,6 +951,7 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
       {/* Spotlight Hero — shows ALL meetings scheduled for Today (or next upcoming) */}
       {spotlight.length > 0 && (
         <section className={`mtg-spotlight${spotlight.length > 1 ? ' is-multi' : ''}`}>
+          <DarkWave />
           <div className="mtg-spotlight-head">
             <div className="mtg-spotlight-kicker">
               <span className={`mtg-pulse-dot${todayMeetings.length > 0 || relativeInfo(spotlight[0].meetingDate, spotlight[0].status, spotlight[0].remarkStatus).bucket === 'urgent' ? ' urgent' : ''}`} />
@@ -1572,12 +1633,20 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
                   />
                   {brandSuggestions.length > 0 && (
                     <div className="mtg-quick-chips">
-                      {brandSuggestions.slice(0, 6).map(b => (
+                      {brandSuggestions.slice(0, 8).map(b => (
                         <button
                           key={b}
                           type="button"
                           className={`mtg-mini-chip${form.brandName === b ? ' active' : ''}`}
-                          onClick={() => setForm(f => ({ ...f, brandName: b }))}
+                          onClick={() => {
+                            const matchedOwner = brandOwnerMap.get(b.toLowerCase());
+                            setForm(f => ({
+                              ...f,
+                              brandName: b,
+                              ...(matchedOwner ? { ownerId: matchedOwner } : {}),
+                            }));
+                          }}
+                          title="Click to fill brand & auto-select its Account Manager"
                         >
                           {b}
                         </button>
@@ -1587,18 +1656,16 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
                 </div>
 
                 <div className="field">
-                  <label htmlFor="mtg-owner">Account Manager (Reminder sent here)</label>
-                  <select
-                    id="mtg-owner"
+                  <label>Account Manager (Reminder sent here)</label>
+                  <CustomSelect
                     value={form.ownerId}
-                    onChange={e => setForm(f => ({ ...f, ownerId: e.target.value }))}
-                  >
-                    {employees.map(emp => (
-                      <option key={emp._id} value={emp._id}>
-                        {emp.name}{emp.designation ? ` (${emp.designation})` : ''}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={val => setForm(f => ({ ...f, ownerId: val }))}
+                    ariaLabel="Account Manager"
+                    options={employees.map(emp => ({
+                      value: emp._id,
+                      label: `${emp.name}${emp.designation ? ` (${emp.designation})` : ''}`,
+                    }))}
+                  />
                 </div>
               </div>
 
@@ -1635,22 +1702,23 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
                 </div>
 
                 <div className="field">
-                  <label htmlFor="mtg-status">Status</label>
-                  <select
-                    id="mtg-status"
+                  <label>Status</label>
+                  <CustomSelect
                     value={form.status}
-                    onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
-                  >
-                    <option value="scheduled">Scheduled</option>
-                    <option value="completed">Done</option>
-                    <option value="rescheduled">Rescheduled</option>
-                    <option value="missed">Not Done</option>
-                  </select>
+                    onChange={val => setForm(f => ({ ...f, status: val }))}
+                    ariaLabel="Meeting status"
+                    options={[
+                      { value: 'scheduled', label: 'Scheduled' },
+                      { value: 'completed', label: 'Done' },
+                      { value: 'rescheduled', label: 'Rescheduled' },
+                      { value: 'missed', label: 'Not Done' },
+                    ]}
+                  />
                 </div>
               </div>
 
               <div className="field">
-                <label htmlFor="mtg-date">Meeting Date & Time *</label>
+                <label htmlFor="mtg-date">Meeting Date &amp; Time *</label>
                 <input
                   id="mtg-date"
                   type="datetime-local"
@@ -1661,10 +1729,58 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
                 <div className="mtg-quick-chips">
                   <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('today') }))}>Today 4 PM</button>
                   <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('tomorrow') }))}>Tomorrow 11 AM</button>
-                  <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('nextWeek') }))}>Next Week</button>
-                  <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('nextMonth') }))}>Next Month</button>
+                  <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('nextMonday') }))}>Next Monday</button>
+                  <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('nextWeek') }))}>+7 Days</button>
+                  <button type="button" className="mtg-mini-chip" onClick={() => setForm(f => ({ ...f, meetingDate: presetDateValue('nextMonth') }))}>+1 Month</button>
+                </div>
+                <div className="mtg-quick-chips" style={{ marginTop: 6 }}>
+                  <span className="mtg-time-hint">Quick Time:</span>
+                  {[
+                    [10, 30, '10:30 AM'],
+                    [11, 30, '11:30 AM'],
+                    [13, 0, '1:00 PM'],
+                    [15, 0, '3:00 PM'],
+                    [16, 30, '4:30 PM'],
+                    [18, 0, '6:00 PM'],
+                  ].map(([hh, mm, lbl]) => (
+                    <button
+                      key={lbl}
+                      type="button"
+                      className="mtg-mini-chip is-time"
+                      onClick={() => setForm(f => ({ ...f, meetingDate: applyClockTime(f.meetingDate, hh, mm) }))}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
                 </div>
               </div>
+
+              {(() => {
+                const ownerObj = employees.find(e => String(e._id) === String(form.ownerId));
+                const remPrev = getReminderPreviewDates(form.meetingDate);
+                return (
+                  <div className="mtg-sched-preview">
+                    <div className="mtg-sched-preview-head">
+                      <IconMail size={14} />
+                      <strong>Auto Reminder &amp; Call Preview</strong>
+                    </div>
+                    <div className="mtg-sched-preview-grid">
+                      <div>
+                        <small>Meeting Slot</small>
+                        <strong>{form.meetingDate ? formatDateTime(form.meetingDate) : 'Pick date & time'}</strong>
+                      </div>
+                      <div>
+                        <small>2× Day-Before Email Alerts</small>
+                        <strong>{remPrev ? `${remPrev.dayLabel} · 9:00 AM & 6:00 PM` : '—'}</strong>
+                      </div>
+                      <div>
+                        <small>Recipient Email</small>
+                        <strong>{ownerObj?.email || 'Registered user'}{form.secondaryEmail ? ` + ${form.secondaryEmail}` : ''}</strong>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="field">
                 <label htmlFor="mtg-link">Meeting Link (optional)</label>
@@ -1677,7 +1793,34 @@ export default function BrandMeetings({ user, employees = [], isAdmin = false })
               </div>
 
               <div className="mtg-builder-box">
-                <label htmlFor="mtg-new-item">Agenda Checklist (optional)</label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                  <label htmlFor="mtg-new-item" style={{ margin: 0 }}>Agenda Checklist &amp; Quick Templates</label>
+                  <div className="mtg-quick-chips" style={{ marginTop: 0 }}>
+                    {AGENDA_TEMPLATES.map(tpl => (
+                      <button
+                        key={tpl.key}
+                        type="button"
+                        className="mtg-mini-chip"
+                        onClick={() => {
+                          setForm(f => {
+                            const existingSet = new Set((f.actionItems || []).map(a => a.text.toLowerCase()));
+                            const merged = [
+                              ...(f.actionItems || []),
+                              ...tpl.items.filter(t => !existingSet.has(t.toLowerCase())).map(text => ({ text, done: false })),
+                            ];
+                            return {
+                              ...f,
+                              agenda: f.agenda.trim() ? f.agenda : tpl.agenda,
+                              actionItems: merged,
+                            };
+                          });
+                        }}
+                      >
+                        + {tpl.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="mtg-builder-row">
                   <input
                     id="mtg-new-item"

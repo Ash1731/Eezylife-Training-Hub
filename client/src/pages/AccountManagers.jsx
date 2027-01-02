@@ -21,9 +21,9 @@ const ECOM_PRESETS = ['Amazon', 'Flipkart', 'Meesho', 'Myntra', 'Ajio', 'Nykaa']
 const QCOM_PRESETS = ['Blinkit', 'Zepto', 'Swiggy Instamart', 'BigBasket'];
 const SOCIAL_PRESETS = ['Instagram', 'Facebook', 'LinkedIn'];
 
-function getDesignationRank(designation = '') {
+function getDesignationRank(designation = '', role = '') {
   const d = String(designation || '').trim().toLowerCase();
-  if (!d) return 99;
+  if (!d) return role === 'admin' ? 0 : 99;
   if (d.includes('director')) return 1;
   if (d.includes('manager')) return 2;
   if (d === 'tl' || d.includes('team lead') || /\btl\b/.test(d)) return 3;
@@ -31,28 +31,39 @@ function getDesignationRank(designation = '') {
   if (d.includes('senior') || d.includes('sr')) return 5;
   if (d.includes('executive') || d.includes('excutive') || d.includes('commerce')) return 6;
   if (d.includes('trainee') || d.includes('intern')) return 7;
-  return 8;
+  return role === 'admin' ? 0 : 8;
 }
 
 const CATEGORY_META = {
   ecommerce: { label: 'Ecommerce', cls: 'acct-ecom' },
   quickcommerce: { label: 'Quick Commerce', cls: 'acct-qcom' },
-  other: { label: 'Other', cls: 'acct-other' },
+  other: { label: 'Social / Other', cls: 'acct-other' },
 };
 
-function getRoleTheme(designation = '') {
+function getRoleTheme(designation = '', role = '') {
   const d = String(designation || '').trim().toLowerCase();
-  if (!d) return { badge: 'role-badge-default', avatar: '', card: '', text: 'role-text-default' };
-  if (d.includes('trainee') || d.includes('intern')) {
-    return { badge: 'role-badge-trainee', avatar: 'role-avatar-trainee', card: 'role-card-trainee', text: 'role-text-trainee' };
+  if (d.includes('director') || (!d && role === 'admin')) {
+    return { badge: 'role-badge-director', avatar: 'role-avatar-director', card: 'role-card-director', text: 'role-text-director', tierLabel: 'Director / Leadership' };
   }
-  if (d.includes('senior') || d.includes('sr.') || d.includes('sr ') || d.includes('lead') || d.includes('tl') || d.includes('manager')) {
-    return { badge: 'role-badge-senior', avatar: 'role-avatar-senior', card: 'role-card-senior', text: 'role-text-senior' };
+  if (d.includes('manager')) {
+    return { badge: 'role-badge-manager', avatar: 'role-avatar-manager', card: 'role-card-manager', text: 'role-text-manager', tierLabel: 'Manager' };
+  }
+  if (d === 'tl' || d.includes('team lead') || /\btl\b/.test(d)) {
+    return { badge: 'role-badge-tl', avatar: 'role-avatar-tl', card: 'role-card-tl', text: 'role-text-tl', tierLabel: 'Team Lead' };
+  }
+  if (d.includes('atl') || d.includes('assistant team lead')) {
+    return { badge: 'role-badge-atl', avatar: 'role-avatar-atl', card: 'role-card-atl', text: 'role-text-atl', tierLabel: 'Asst. Team Lead' };
+  }
+  if (d.includes('trainee') || d.includes('intern')) {
+    return { badge: 'role-badge-trainee', avatar: 'role-avatar-trainee', card: 'role-card-trainee', text: 'role-text-trainee', tierLabel: 'Trainee' };
+  }
+  if (d.includes('senior') || d.includes('sr.') || d.includes('sr ')) {
+    return { badge: 'role-badge-senior', avatar: 'role-avatar-senior', card: 'role-card-senior', text: 'role-text-senior', tierLabel: 'Senior Executive' };
   }
   if (d.includes('executive') || d.includes('excutive') || d.includes('exicutive') || d.includes('commerce')) {
-    return { badge: 'role-badge-exec', avatar: 'role-avatar-exec', card: 'role-card-exec', text: 'role-text-exec' };
+    return { badge: 'role-badge-exec', avatar: 'role-avatar-exec', card: 'role-card-exec', text: 'role-text-exec', tierLabel: 'Executive' };
   }
-  return { badge: 'role-badge-default', avatar: '', card: '', text: 'role-text-default' };
+  return { badge: 'role-badge-default', avatar: '', card: '', text: 'role-text-default', tierLabel: 'Member' };
 }
 
 function initials(name = '') {
@@ -88,11 +99,14 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
   const [draftDesignation, setDraftDesignation] = useState('');
   const [acctCustomDesig, setAcctCustomDesig] = useState(false);
   const [draftManagerName, setDraftManagerName] = useState('');
+  const [customManagerInput, setCustomManagerInput] = useState(false);
   const [brandInput, setBrandInput] = useState('');
   const [pickedEcom, setPickedEcom] = useState([]);
   const [pickedQcom, setPickedQcom] = useState([]);
+  const [pickedSocial, setPickedSocial] = useState([]);
   const [otherInput, setOtherInput] = useState('');
   const [saving, setSaving] = useState(false);
+  const [collapsedIds, setCollapsedIds] = useState({});
 
   useEffect(() => {
     if (readOnly) return;
@@ -168,7 +182,8 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
         );
       })
       .sort((a, b) =>
-        getDesignationRank(a.designation) - getDesignationRank(b.designation) ||
+        (a.role === 'admin' ? 0 : 1) - (b.role === 'admin' ? 0 : 1) ||
+        getDesignationRank(a.designation, a.role) - getDesignationRank(b.designation, b.role) ||
         (a.name || '').localeCompare(b.name || '')
       );
   }, [employees, search, catFilter]);
@@ -208,7 +223,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
     return '';
   }
 
-  const hierarchyRoots = useMemo(() => {
+  const hierarchyTree = useMemo(() => {
     const allowedIds = new Set(filtered.map(e => String(e._id)));
     const childrenMap = new Map();
     for (const emp of employees) {
@@ -218,28 +233,60 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
       childrenMap.get(pId).push(emp);
     }
 
-    const roots = [];
-    for (const emp of employees) {
-      const hasValidParent = !!resolveParentId(emp);
-      if (!hasValidParent) {
-        const directReports = childrenMap.get(String(emp._id)) || [];
-        const matchesSelf = allowedIds.has(String(emp._id));
-        const visibleReports = directReports.filter(r => allowedIds.has(String(r._id)));
-        if (matchesSelf || visibleReports.length > 0) {
-          roots.push({
-            leader: emp,
-            reports: visibleReports.length > 0 ? visibleReports : (matchesSelf ? directReports : []),
-            childrenMap,
-          });
-        }
-      }
+    const sortMembers = list =>
+      list.slice().sort((a, b) =>
+        (a.role === 'admin' ? 0 : 1) - (b.role === 'admin' ? 0 : 1) ||
+        getDesignationRank(a.designation, a.role) - getDesignationRank(b.designation, b.role) ||
+        (a.name || '').localeCompare(b.name || '')
+      );
+
+    for (const [k, arr] of childrenMap.entries()) {
+      childrenMap.set(k, sortMembers(arr));
     }
-    return roots.sort((a, b) =>
-      getDesignationRank(a.leader.designation) - getDesignationRank(b.leader.designation) ||
-      b.reports.length - a.reports.length ||
-      a.leader.name.localeCompare(b.leader.name)
+
+    function countDescendants(empId, visited = new Set()) {
+      const key = String(empId);
+      if (visited.has(key)) return 0;
+      const nextVisited = new Set(visited);
+      nextVisited.add(key);
+      const kids = childrenMap.get(key) || [];
+      let total = kids.length;
+      for (const k of kids) total += countDescendants(k._id, nextVisited);
+      return total;
+    }
+
+    function hasVisibleSubtree(empId, visited = new Set()) {
+      const key = String(empId);
+      if (allowedIds.has(key)) return true;
+      if (visited.has(key)) return false;
+      const nextVisited = new Set(visited);
+      nextVisited.add(key);
+      return (childrenMap.get(key) || []).some(ch => hasVisibleSubtree(ch._id, nextVisited));
+    }
+
+    const roots = sortMembers(
+      employees.filter(emp => !resolveParentId(emp) && hasVisibleSubtree(emp._id))
     );
+
+    return { roots, childrenMap, allowedIds, countDescendants, hasVisibleSubtree };
   }, [employees, empMap, empNameMap, filtered]);
+
+  function toggleNodeCollapse(empId) {
+    const key = String(empId);
+    setCollapsedIds(prev => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  function collapseAllHierarchy(collapse) {
+    if (!collapse) {
+      setCollapsedIds({});
+      return;
+    }
+    const next = {};
+    for (const [k, arr] of hierarchyTree.childrenMap.entries()) {
+      if (arr.length > 0) next[k] = true;
+    }
+    setCollapsedIds(next);
+  }
 
   const groupedDraft = useMemo(() => groupByBrand(draftAccounts), [draftAccounts]);
 
@@ -251,14 +298,18 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
       category: a.category || 'ecommerce',
     }));
     const desigVal = emp.designation || '';
+    const mgrLabel = getManagerLabel(emp);
+    const knownLeaderNames = employees.map(e => (e.name || '').trim().toLowerCase());
     setEditing(emp);
     setDraftAccounts(existing);
     setDraftDesignation(desigVal);
     setAcctCustomDesig(Boolean(desigVal && !DESIGNATION_OPTIONS.includes(desigVal)));
-    setDraftManagerName(getManagerLabel(emp));
+    setDraftManagerName(mgrLabel);
+    setCustomManagerInput(Boolean(mgrLabel && !knownLeaderNames.includes(mgrLabel.toLowerCase())));
     setBrandInput('');
     setPickedEcom([]);
     setPickedQcom([]);
+    setPickedSocial([]);
     setOtherInput('');
   }
 
@@ -277,6 +328,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
     const toAdd = [
       ...pickedEcom.map(name => ({ accountName: brand, name, category: 'ecommerce' })),
       ...pickedQcom.map(name => ({ accountName: brand, name, category: 'quickcommerce' })),
+      ...pickedSocial.map(name => ({ accountName: brand, name, category: 'other' })),
     ];
     const otherClean = otherInput.trim();
     if (otherClean) {
@@ -306,6 +358,7 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
     setBrandInput('');
     setPickedEcom([]);
     setPickedQcom([]);
+    setPickedSocial([]);
     setOtherInput('');
   }
 
@@ -321,9 +374,11 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
     setBrandInput(group.label === 'Untagged' ? '' : group.label);
     setPickedEcom(group.items.filter(a => a.category === 'ecommerce').map(a => a.name));
     setPickedQcom(group.items.filter(a => a.category === 'quickcommerce').map(a => a.name));
-    const other = group.items.find(a => a.category === 'other');
-    setOtherInput(other?.name || '');
-    toast?.info(`Loaded "${group.label}" — toggle channels and click Update.`);
+    const socialNames = group.items.filter(a => a.category === 'other').map(a => a.name);
+    setPickedSocial(socialNames.filter(n => SOCIAL_PRESETS.some(sp => sp.toLowerCase() === n.toLowerCase())));
+    const customOther = socialNames.find(n => !SOCIAL_PRESETS.some(sp => sp.toLowerCase() === n.toLowerCase()));
+    setOtherInput(customOther || '');
+    toast?.info(`Loaded "${group.label}" — toggle channels and click Add.`);
   }
 
   async function saveAccounts() {
@@ -385,7 +440,107 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
     toast?.success('Downloaded account-managers.xlsx');
   }
 
-  const pendingPickCount = pickedEcom.length + pickedQcom.length + (otherInput.trim() ? 1 : 0);
+  const pendingPickCount = pickedEcom.length + pickedQcom.length + pickedSocial.length + (otherInput.trim() ? 1 : 0);
+
+  function renderHierarchyNode(node, depth = 0, parentName = '', visited = new Set()) {
+    const nodeId = String(node._id);
+    if (visited.has(nodeId)) return null;
+    const nextVisited = new Set(visited);
+    nextVisited.add(nodeId);
+
+    const isLeader = depth === 0;
+    const isAdminUser = node.role === 'admin';
+    const theme = getRoleTheme(node.designation, node.role);
+    const groups = groupByBrand(node.managedAccounts || []);
+    const allDirect = hierarchyTree.childrenMap.get(nodeId) || [];
+    const directVisible = allDirect.filter(ch => hierarchyTree.hasVisibleSubtree(ch._id, nextVisited));
+    const totalTeam = hierarchyTree.countDescendants(nodeId);
+    const isCollapsed = !!collapsedIds[nodeId];
+
+    return (
+      <div
+        key={nodeId}
+        className={isLeader ? `panel team-tree-card ${theme.card}${isAdminUser ? ' is-admin-node' : ''}` : `team-member-card ${theme.card}${isAdminUser ? ' is-admin-node' : ''}`}
+      >
+        <div className={isLeader ? 'team-leader-row' : 'team-member-head'}>
+          <div className="emp-cell-user" style={{ flex: 1, minWidth: 180 }}>
+            <span
+              className={`emp-avatar ${theme.avatar}`}
+              style={isLeader ? undefined : { width: 34, height: 34, fontSize: 12 }}
+            >
+              {initials(node.name)}
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                <strong className={isAdminUser ? 'emp-name-admin' : ''} style={{ fontSize: isLeader ? 15.5 : 14, color: '#2e1a2e' }}>
+                  {node.name}
+                </strong>
+                {isAdminUser && <span className="badge role-admin-pill">ADMIN</span>}
+                {node.designation && <span className={`badge ${theme.badge}`}>{node.designation}</span>}
+                {directVisible.length > 0 && (
+                  <span className="badge info" title={`${directVisible.length} direct reports · ${totalTeam} total under`}>
+                    {directVisible.length} direct{totalTeam > directVisible.length ? ` · ${totalTeam} team` : ''}
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>
+                Tier {depth + 1} · {theme.tierLabel}
+                {parentName ? ` · Reports to ${parentName}` : (getManagerLabel(node) ? ` · Reports to ${getManagerLabel(node)}` : ' · Top Level')}
+                {` · ${groups.length} brand${groups.length === 1 ? '' : 's'}`}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            {directVisible.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-sm team-collapse-btn"
+                onClick={() => toggleNodeCollapse(nodeId)}
+                aria-expanded={!isCollapsed}
+                title={isCollapsed ? `Expand ${node.name}'s team` : `Collapse ${node.name}'s team`}
+              >
+                {isCollapsed ? `▸ Show ${directVisible.length}` : '▾ Collapse'}
+              </button>
+            )}
+            {!readOnly && (
+              <button type="button" className={`btn btn-sm ${isLeader ? 'btn-brand' : ''}`} onClick={() => openManage(node)}>
+                <IconEdit size={isLeader ? 13 : 12} />
+                Manage
+              </button>
+            )}
+          </div>
+        </div>
+
+        {groups.length > 0 ? (
+          <div className="team-brand-strip" style={!isLeader ? { paddingLeft: 0, borderTop: '1px dashed #e2cde3', paddingTop: 10 } : undefined}>
+            {groups.map(g => (
+              <div key={g.key || 'untagged'} className="team-brand-chip-row acct-brand-card">
+                <span className={`badge ${g.label === 'Untagged' ? 'acct-other' : 'acct-name-pill'}`}>{g.label}</span>
+                <div className="acct-pill-list">
+                  {g.items.map((a, i) => (
+                    <span key={`${a.name}-${i}`} className={`badge ${CATEGORY_META[a.category]?.cls || 'acct-other'}`}>
+                      {a.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <span className="acct-none" style={{ fontSize: 12, paddingLeft: isLeader ? 48 : 0 }}>
+            No brand accounts assigned yet
+          </span>
+        )}
+
+        {directVisible.length > 0 && !isCollapsed && (
+          <div className="team-children">
+            {directVisible.map(child => renderHierarchyNode(child, depth + 1, node.name, nextVisited))}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="acct-page-wrap">
@@ -498,117 +653,32 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
 
       {viewMode === 'hierarchy' ? (
         <div className="team-tree-list">
-          {hierarchyRoots.length === 0 ? (
+          {hierarchyTree.roots.length > 0 && (
+            <div className="team-hierarchy-bar">
+              <div className="team-hierarchy-summary">
+                <span><strong>{hierarchyTree.roots.length}</strong> Top Leader{hierarchyTree.roots.length === 1 ? '' : 's'}</span>
+                <span>·</span>
+                <span><strong>{filtered.length}</strong> Shown Members</span>
+                <span>·</span>
+                <span className="team-hierarchy-hint">Sorted Admin / Director → Manager → TL → ATL → Senior → Exec → Trainee</span>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button type="button" className="btn btn-sm" onClick={() => collapseAllHierarchy(false)}>
+                  Expand All
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => collapseAllHierarchy(true)}>
+                  Collapse All
+                </button>
+              </div>
+            </div>
+          )}
+          {hierarchyTree.roots.length === 0 ? (
             <div className="empty-state">
               <h3>No matching team members</h3>
               <p>Try resetting your search or category filter.</p>
             </div>
           ) : (
-            hierarchyRoots.map(({ leader, reports, childrenMap }) => {
-              const leaderGroups = groupByBrand(leader.managedAccounts || []);
-              const leaderTheme = getRoleTheme(leader.designation);
-              return (
-                <div key={leader._id} className={`panel team-tree-card ${leaderTheme.card}`}>
-                  <div className="team-leader-row">
-                    <div className="emp-cell-user" style={{ flex: 1, minWidth: 180 }}>
-                      <span className={`emp-avatar ${leaderTheme.avatar}`}>{initials(leader.name)}</span>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <strong style={{ fontSize: 15.5, color: '#2e1a2e' }}>{leader.name}</strong>
-                          {leader.designation && <span className={`badge ${leaderTheme.badge}`}>{leader.designation}</span>}
-                          {reports.length > 0 && (
-                            <span className="badge">{reports.length} member{reports.length === 1 ? '' : 's'} under</span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
-                          {leaderGroups.length} brand account{leaderGroups.length === 1 ? '' : 's'}
-                          {getManagerLabel(leader) ? ` · Reports to ${getManagerLabel(leader)}` : ''}
-                        </div>
-                      </div>
-                    </div>
-                    {!readOnly && (
-                      <button type="button" className="btn btn-sm btn-brand" onClick={() => openManage(leader)}>
-                        <IconEdit size={13} />
-                        Manage
-                      </button>
-                    )}
-                  </div>
-
-                  {leaderGroups.length > 0 && (
-                    <div className="team-brand-strip">
-                      {leaderGroups.map(g => (
-                        <div key={g.key || 'untagged'} className="team-brand-chip-row acct-brand-card">
-                          <span className={`badge ${g.label === 'Untagged' ? 'acct-other' : 'acct-name-pill'}`}>{g.label}</span>
-                          <div className="acct-pill-list">
-                            {g.items.map((a, i) => (
-                              <span key={`${a.name}-${i}`} className={`badge ${CATEGORY_META[a.category]?.cls || 'acct-other'}`}>
-                                {a.name}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {reports.length > 0 && (
-                    <div className="team-children">
-                      {reports.map(member => {
-                        const mGroups = groupByBrand(member.managedAccounts || []);
-                        const subReports = childrenMap.get(String(member._id)) || [];
-                        const memberTheme = getRoleTheme(member.designation);
-                        return (
-                          <div key={member._id} className={`team-member-card ${memberTheme.card}`}>
-                            <div className="team-member-head">
-                              <div className="emp-cell-user" style={{ flex: 1, minWidth: 160 }}>
-                                <span className={`emp-avatar ${memberTheme.avatar}`} style={{ width: 32, height: 32, fontSize: 12 }}>{initials(member.name)}</span>
-                                <div>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                    <strong style={{ color: '#2e1a2e' }}>{member.name}</strong>
-                                    {member.designation && <span className={`badge ${memberTheme.badge}`}>{member.designation}</span>}
-                                    {subReports.length > 0 && (
-                                      <span className="badge">{subReports.length} under</span>
-                                    )}
-                                  </div>
-                                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                                    Reports to {leader.name} · {mGroups.length} brand{mGroups.length === 1 ? '' : 's'}
-                                  </div>
-                                </div>
-                              </div>
-                              {!readOnly && (
-                                <button type="button" className="btn btn-sm" onClick={() => openManage(member)}>
-                                  <IconEdit size={12} />
-                                  Manage
-                                </button>
-                              )}
-                            </div>
-
-                            {mGroups.length > 0 ? (
-                              <div className="team-brand-strip" style={{ paddingLeft: 0, borderTop: '1px dashed #e2cde3', paddingTop: 10 }}>
-                                {mGroups.map(g => (
-                                  <div key={g.key || 'untagged'} className="team-brand-chip-row acct-brand-card">
-                                    <span className={`badge ${g.label === 'Untagged' ? 'acct-other' : 'acct-name-pill'}`}>{g.label}</span>
-                                    <div className="acct-pill-list">
-                                      {g.items.map((a, i) => (
-                                        <span key={`${a.name}-${i}`} className={`badge ${CATEGORY_META[a.category]?.cls || 'acct-other'}`}>
-                                          {a.name}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="acct-none" style={{ fontSize: 12 }}>No accounts assigned yet</span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })
+            hierarchyTree.roots.map(leader => renderHierarchyNode(leader, 0, '', new Set()))
           )}
         </div>
       ) : (
@@ -819,14 +889,46 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
                 </div>
 
                 <div className="field">
-                  <label htmlFor="acct-manager">Reports to (TL / Manager)</label>
-                  <input
-                    id="acct-manager"
-                    type="text"
-                    placeholder="Type TL name (or leave blank)"
-                    value={draftManagerName}
-                    onChange={e => setDraftManagerName(e.target.value)}
+                  <label>Reports to (TL / Manager)</label>
+                  <CustomSelect
+                    value={customManagerInput ? '__custom__' : (draftManagerName || '')}
+                    placeholder="Top Level (No Manager)"
+                    ariaLabel="Reports to manager"
+                    onChange={val => {
+                      if (val === '__custom__') {
+                        setCustomManagerInput(true);
+                      } else {
+                        setCustomManagerInput(false);
+                        setDraftManagerName(val);
+                      }
+                    }}
+                    options={[
+                      { value: '', label: 'Top Level (No Manager)' },
+                      ...employees
+                        .filter(e => String(e._id) !== String(editing._id))
+                        .slice()
+                        .sort((a, b) =>
+                          (a.role === 'admin' ? 0 : 1) - (b.role === 'admin' ? 0 : 1) ||
+                          getDesignationRank(a.designation, a.role) - getDesignationRank(b.designation, b.role) ||
+                          (a.name || '').localeCompare(b.name || '')
+                        )
+                        .map(e => ({
+                          value: e.name,
+                          label: `${e.name}${e.designation ? ` (${e.designation})` : ''}`,
+                        })),
+                      { value: '__custom__', label: 'Custom manager name…' },
+                    ]}
                   />
+                  {customManagerInput && (
+                    <input
+                      id="acct-manager"
+                      type="text"
+                      style={{ marginTop: 6 }}
+                      placeholder="Type manager name…"
+                      value={draftManagerName}
+                      onChange={e => setDraftManagerName(e.target.value)}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -885,19 +987,19 @@ export default function AccountManagers({ employees = [], onReload, readOnly = f
 
                 <div>
                   <div className="acct-preset-label" style={{ marginBottom: 6 }}>
-                    Select Social Media channels (quick add)
+                    Select Social Media channels (multi-select)
                   </div>
                   <div className="acct-toggle-row">
                     {SOCIAL_PRESETS.map(p => {
-                      const active = otherInput.toLowerCase() === p.toLowerCase();
+                      const on = pickedSocial.includes(p);
                       return (
                         <button
                           key={p}
                           type="button"
-                          className={`acct-toggle-chip${active ? ' selected' : ''}`}
-                          onClick={() => setOtherInput(active ? '' : p)}
+                          className={`acct-toggle-chip${on ? ' selected' : ''}`}
+                          onClick={() => togglePick(pickedSocial, setPickedSocial, p)}
                         >
-                          {active ? '✓ ' : '+ '}{p}
+                          {on ? '✓ ' : '+ '}{p}
                         </button>
                       );
                     })}

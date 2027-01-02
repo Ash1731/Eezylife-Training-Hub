@@ -3857,10 +3857,56 @@ tbody tr:hover td {
   gap: 16px;
 }
 
+.team-hierarchy-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #faf4fb 0%, #ffffff 100%);
+  border: 1px solid #e4cee5;
+}
+
+.team-hierarchy-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: #563054;
+}
+
+.team-hierarchy-hint {
+  font-size: 11.5px;
+  color: #7d4a78;
+  font-weight: 600;
+}
+
 .team-tree-card {
   border-top: 3px solid var(--brand);
   display: grid;
   gap: 14px;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.team-tree-card.is-admin-node,
+.team-member-card.is-admin-node {
+  box-shadow: 0 10px 28px -16px rgba(125, 74, 120, 0.42), 0 0 0 1px rgba(165, 107, 159, 0.28);
+}
+
+.team-collapse-btn {
+  background: #f5eaf6;
+  border-color: #d2a7c8;
+  color: #563054;
+  font-weight: 700;
+}
+
+.team-collapse-btn:hover {
+  background: #563054;
+  border-color: #563054;
+  color: #ffffff;
 }
 
 .team-leader-row {
@@ -3874,7 +3920,7 @@ tbody tr:hover td {
 .team-brand-strip {
   display: grid;
   gap: 7px;
-  padding-left: 50px;
+  padding-left: 48px;
 }
 
 .team-brand-chip-row {
@@ -3887,19 +3933,25 @@ tbody tr:hover td {
 .team-children {
   margin-left: 20px;
   padding-left: 20px;
-  border-left: 2px solid #cbddeb;
+  border-left: 2px solid #d7bdd8;
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .team-member-card {
   position: relative;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--canvas);
-  padding: 12px 14px;
+  border: 1px solid #e4d2e5;
+  border-radius: 12px;
+  background: #fdfafe;
+  padding: 13px 15px;
   display: grid;
-  gap: 8px;
+  gap: 10px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.team-member-card:hover {
+  border-color: #b785b2;
+  box-shadow: 0 8px 20px -16px rgba(86, 48, 84, 0.35);
 }
 
 .team-member-card::before {
@@ -3909,7 +3961,7 @@ tbody tr:hover td {
   top: 26px;
   width: 18px;
   height: 2px;
-  background: #cbddeb;
+  background: #d7bdd8;
 }
 
 .team-member-head {
@@ -4168,17 +4220,46 @@ tbody tr:hover td {
 }
 
 /* ---------- Designation Role Color Themes ---------- */
+.role-badge-director {
+  background: linear-gradient(135deg, #2e1a2e 0%, #7d4a78 100%);
+  color: #fffbeb;
+  border: 1px solid #f59e0b;
+  font-weight: 800;
+  box-shadow: 0 2px 10px -3px rgba(245, 158, 11, 0.45);
+}
+
+.role-badge-manager {
+  background: #f5eaf6;
+  color: #563054;
+  border: 1px solid #c997c5;
+  font-weight: 700;
+}
+
+.role-badge-tl {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border: 1px solid #d8b4fe;
+  font-weight: 700;
+}
+
+.role-badge-atl {
+  background: #eef2ff;
+  color: #3730a3;
+  border: 1px solid #c7d2fe;
+  font-weight: 700;
+}
+
 .role-badge-senior {
-  background: #f5f3ff;
-  color: #5b21b6;
-  border: 1px solid #ddd6fe;
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
   font-weight: 600;
 }
 
 .role-badge-exec {
-  background: #f0fdfa;
-  color: #0f766e;
-  border: 1px solid #99f6e4;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
   font-weight: 600;
 }
 
@@ -4196,16 +4277,50 @@ tbody tr:hover td {
   font-weight: 600;
 }
 
+.role-admin-pill {
+  background: linear-gradient(135deg, #b45309 0%, #f59e0b 100%);
+  color: #ffffff;
+  border: 1px solid #d97706;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  box-shadow: 0 2px 10px -2px rgba(245, 158, 11, 0.55);
+}
+
+.role-avatar-director {
+  background: linear-gradient(135deg, #2e1a2e 0%, #563054 100%) !important;
+  color: #fef3c7 !important;
+  border: 1.5px solid #f59e0b !important;
+}
+
+.role-avatar-manager {
+  background: #f2e4f3 !important;
+  color: #563054 !important;
+  border: 1px solid #c997c5 !important;
+}
+
+.role-avatar-tl {
+  background: #f3e8ff !important;
+  color: #6b21a8 !important;
+  border: 1px solid #d8b4fe !important;
+}
+
+.role-avatar-atl {
+  background: #e0e7ff !important;
+  color: #3730a3 !important;
+  border: 1px solid #a5b4fc !important;
+}
+
 .role-avatar-senior {
-  background: #ede9fe !important;
-  color: #5b21b6 !important;
-  border: 1px solid #c4b5fd !important;
+  background: #d1fae5 !important;
+  color: #065f46 !important;
+  border: 1px solid #6ee7b7 !important;
 }
 
 .role-avatar-exec {
-  background: #ccfbf1 !important;
-  color: #0f766e !important;
-  border: 1px solid #5eead4 !important;
+  background: #dbeafe !important;
+  color: #1d4ed8 !important;
+  border: 1px solid #93c5fd !important;
 }
 
 .role-avatar-trainee {
@@ -4214,45 +4329,30 @@ tbody tr:hover td {
   border: 1px solid #fcd34d !important;
 }
 
-.role-text-senior {
-  color: #5b21b6;
-}
+.role-text-director { color: #563054; }
+.role-text-manager { color: #7d4a78; }
+.role-text-tl { color: #6b21a8; }
+.role-text-atl { color: #3730a3; }
+.role-text-senior { color: #065f46; }
+.role-text-exec { color: #1d4ed8; }
+.role-text-trainee { color: #b45309; }
+.role-text-default { color: #334155; }
 
-.role-text-exec {
-  color: #0f766e;
-}
+.team-tree-card.role-card-director { border-top: 4px solid #f59e0b; }
+.team-tree-card.role-card-manager { border-top: 3px solid #563054; }
+.team-tree-card.role-card-tl { border-top: 3px solid #7c3aed; }
+.team-tree-card.role-card-atl { border-top: 3px solid #4338ca; }
+.team-tree-card.role-card-senior { border-top: 3px solid #059669; }
+.team-tree-card.role-card-exec { border-top: 3px solid #2563eb; }
+.team-tree-card.role-card-trainee { border-top: 3px solid #d97706; }
 
-.role-text-trainee {
-  color: #b45309;
-}
-
-.role-text-default {
-  color: #334155;
-}
-
-.team-tree-card.role-card-senior {
-  border-top: 3px solid #6d28d9;
-}
-
-.team-tree-card.role-card-exec {
-  border-top: 3px solid #0d9488;
-}
-
-.team-tree-card.role-card-trainee {
-  border-top: 3px solid #d97706;
-}
-
-.team-member-card.role-card-senior {
-  border-left: 3px solid #7c3aed;
-}
-
-.team-member-card.role-card-exec {
-  border-left: 3px solid #0d9488;
-}
-
-.team-member-card.role-card-trainee {
-  border-left: 3px solid #d97706;
-}
+.team-member-card.role-card-director { border-left: 3.5px solid #f59e0b; }
+.team-member-card.role-card-manager { border-left: 3.5px solid #563054; }
+.team-member-card.role-card-tl { border-left: 3.5px solid #7c3aed; }
+.team-member-card.role-card-atl { border-left: 3.5px solid #4338ca; }
+.team-member-card.role-card-senior { border-left: 3.5px solid #059669; }
+.team-member-card.role-card-exec { border-left: 3.5px solid #2563eb; }
+.team-member-card.role-card-trainee { border-left: 3.5px solid #d97706; }
 
 /* ---------- Brand Meetings ---------- */
 .meeting-grid {
@@ -4358,6 +4458,8 @@ tbody tr:hover td {
 }
 
 .mtg-spotlight {
+  position: relative;
+  overflow: hidden;
   display: grid;
   gap: 12px;
   padding: 20px 24px;
@@ -4369,6 +4471,11 @@ tbody tr:hover td {
   color: #f8fafc;
   box-shadow: 0 14px 32px -16px rgba(86, 48, 84, 0.5);
   border: 1.5px solid #d2a7c8;
+}
+
+.mtg-spotlight > *:not(.wg-layer) {
+  position: relative;
+  z-index: 2;
 }
 
 .mtg-spotlight-head {
@@ -4583,9 +4690,71 @@ tbody tr:hover td {
 
 .mtg-lane-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
   gap: 14px;
   align-items: stretch;
+}
+
+.mtg-time-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7d4a78;
+  align-self: center;
+}
+
+.mtg-mini-chip.is-time {
+  background: #faf5fa;
+  border-color: #d7bdd8;
+}
+
+.mtg-sched-preview {
+  border: 1.5px solid #d7bdd8;
+  border-left: 4px solid #563054;
+  border-radius: 12px;
+  padding: 11px 13px;
+  background: linear-gradient(135deg, #faf5fb 0%, #ffffff 100%);
+  display: grid;
+  gap: 8px;
+}
+
+.mtg-sched-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #2e1a2e;
+}
+
+.mtg-sched-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mtg-sched-preview-grid > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mtg-sched-preview-grid small {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #7d4a78;
+}
+
+.mtg-sched-preview-grid strong {
+  font-size: 11.5px;
+  color: #2e1a2e;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .mtg-sched-preview-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .mtg-card {
