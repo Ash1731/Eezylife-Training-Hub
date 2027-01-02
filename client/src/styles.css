@@ -10186,14 +10186,109 @@ html, body {
 
 .app-footer,
 .app-footer-full {
-  background: linear-gradient(120deg, #2e1a2e 0%, #563054 100%);
+  background:
+    radial-gradient(rgba(242, 228, 243, 0.08) 1px, transparent 1px),
+    linear-gradient(125deg, #2e1a2e 0%, #4a2648 52%, #563054 100%);
+  background-size: 20px 20px, 100% 100%;
   border-top: 2px solid #a56b9f;
   color: #f2e4f3;
+  box-shadow: 0 -10px 30px -18px rgba(46, 26, 46, 0.45);
+}
+
+.app-footer-full .aff-inner {
+  max-width: 1760px;
+  margin: 0 auto;
+  padding: 28px clamp(18px, 3vw, 40px) 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.app-footer-full .aff-brand-row span {
+  color: #d2a7c8;
+  font-weight: 600;
+}
+
+.app-footer-full .aff-desc {
+  color: rgba(242, 228, 243, 0.8);
+  max-width: 440px;
+}
+
+.app-footer-full .aff-col-title {
+  color: #d2a7c8;
+}
+
+.app-footer-full .aff-links {
+  gap: 10px 24px;
+}
+
+.app-footer-full .aff-links a,
+.app-footer-full .aff-links button {
+  color: #f2e4f3;
+  font-weight: 600;
+}
+
+.app-footer-full .aff-links a:hover,
+.app-footer-full .aff-links button:hover {
+  color: #ffffff;
+}
+
+.app-footer-full .aff-status-card {
+  background: rgba(242, 228, 243, 0.08);
+  border: 1px solid rgba(210, 167, 200, 0.28);
+  border-radius: 14px;
+  padding: 14px 16px;
+  backdrop-filter: blur(8px);
+}
+
+.app-footer-full .aff-status-sub {
+  color: rgba(242, 228, 243, 0.84);
+}
+
+.app-footer-full .aff-status-sub strong {
+  color: #ffffff;
 }
 
 .app-footer-full .aff-bottom {
-  border-top-color: rgba(210, 167, 200, 0.22);
+  max-width: 1760px;
+  padding: 13px clamp(18px, 3vw, 40px) max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(210, 167, 200, 0.22);
   color: #d2a7c8;
+}
+
+.aff-bottom-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(242, 228, 243, 0.1);
+  border: 1px solid rgba(210, 167, 200, 0.26);
+  color: #f2e4f3;
+}
+
+@media (max-width: 960px) {
+  .app-footer-full .aff-inner {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .app-footer-full .aff-status-card {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .app-footer-full .aff-inner {
+    grid-template-columns: 1fr;
+    padding: 22px 16px 18px;
+    gap: 18px;
+  }
+  .app-footer-full .aff-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  }
 }
 
 /* ---- Fix duplicate desktop search bar & improve sidebar tooltip + Brand Cards + Employee Table ---- */

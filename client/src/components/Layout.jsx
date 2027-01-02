@@ -350,24 +350,47 @@ export default function Layout({
               </div>
             </div>
             <p className="aff-desc">
-              Internal workspace for monthly employee trainings, account management, and weekly/monthly client brand meetings.
+              Unified operations portal for Amazon.in Seller Intelligence, Quick Commerce &amp; Social Audits, Brand Meetings, and monthly team trainings.
             </p>
           </div>
 
           <div className="aff-col">
-            <div className="aff-col-title">Portal</div>
+            <div className="aff-col-title">Workspace Navigation</div>
             <nav className="aff-links" aria-label="Footer links">
               <Link to="/dashboard">Dashboard</Link>
               <Link to="/feed">All Videos Feed</Link>
-              <button type="button" onClick={() => setProfileOpen(true)}>My Profile</button>
+              <button type="button" onClick={() => setProfileOpen(true)}>Profile &amp; Settings</button>
+              <button
+                type="button"
+                onClick={() => {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  document.querySelector('.main-content')?.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                Back to Top ↑
+              </button>
               <button type="button" className="aff-signout" onClick={handleLogout}>Sign out</button>
             </nav>
+          </div>
+
+          <div className="aff-status-card">
+            <div className="aff-status-row">
+              <span className={`aff-dot${inWindow ? '' : ' is-notice'}`} aria-hidden="true" />
+              <strong>{user?.role === 'admin' ? 'Admin Operations Suite' : 'Employee Growth Portal'}</strong>
+            </div>
+            <p className="aff-status-sub">
+              Signed in as <strong>{user?.name || 'Team Member'}</strong>
+              {user?.designation ? ` (${user.designation})` : ''}.{' '}
+              {inWindow
+                ? 'Monthly training window (1st–15th) is currently open.'
+                : 'Monthly trainings run on the 1st–15th schedule.'}
+            </p>
           </div>
         </div>
 
         <div className="aff-bottom">
           <span>© {new Date().getFullYear()} Eezylife Systems · All rights reserved</span>
-          <span>Internal Learning &amp; Operations Portal</span>
+          <span className="aff-bottom-pill">E-Commerce · Quick Commerce · Team Intelligence</span>
         </div>
       </footer>
 
